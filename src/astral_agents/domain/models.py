@@ -136,6 +136,9 @@ class ResourceDefinition(FrozenAstralModel):
     maximum: float
     unit: str = ""
     public: bool = True
+    # Whether a use_resource action may restore it. The resolution's evidence
+    # resource is never repairable regardless of this flag.
+    repairable: bool = True
 
     @model_validator(mode="after")
     def validate_bounds(self) -> ResourceDefinition:
@@ -310,6 +313,8 @@ class ObservationPacket(FrozenAstralModel):
     active_goals: list[Goal]
     open_threads: list[str]
     allowed_actions: list[ActionType]
+    adjacent_locations: list[str] = Field(default_factory=list)
+    repairable_resources: list[str] = Field(default_factory=list)
 
 
 class Memory(AstralModel):
@@ -419,6 +424,15 @@ class ModelCallTrace(AstralModel):
     output_tokens: int = 0
     retries: int = 0
     error: str | None = None
+    # True when the model's answer was not used and the offline policy decided.
+    fallback: bool = False
+    fallback_reason: str | None = None
+    notes: list[str] = Field(default_factory=list)
+
+    @property
+    def fell_back(self) -> bool:
+        # Traces written before ``fallback`` existed only carried an error string.
+        return self.fallback or bool(self.error)
 
 
 class NarrativeEpisode(AstralModel):

@@ -9,13 +9,14 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from astral_agents.companion import StoryStore
 from astral_agents.companion_models import IngestEvent, NodeDraft, StoryArchive
+from astral_agents.env import companion_database
 
 
 def create_app(database: Path | None = None, token: str | None = None):
     secret = token or os.getenv("WHATIF_BRIDGE_TOKEN", "")
     if len(secret) < 24:
         raise ValueError("WHATIF_BRIDGE_TOKEN 必须至少 24 个字符")
-    store = StoryStore(database or Path(os.getenv("ASTRAL_COMPANION_DATABASE", "runs/companion.sqlite")))
+    store = StoryStore(database or companion_database())
     bearer = HTTPBearer(auto_error=False)
 
     def authenticate(credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]):

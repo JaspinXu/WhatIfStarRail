@@ -17,6 +17,11 @@ def check_information_boundaries(
     bundle: ScenarioBundle,
     round_no: int,
 ) -> list[ValidationFinding]:
+    """Audit model-authored text for private-memory leakage.
+
+    Evidence visibility is checked once, in the adjudicator, against each actor's
+    citable event set (observation window plus own memories).
+    """
     findings: list[ValidationFinding] = []
     canary_owners = {
         fact.canary: character.id
@@ -24,20 +29,12 @@ def check_information_boundaries(
         for fact in character.private_facts
         if fact.canary
     }
+    private_facts = [
+        (fact.content, character.id)
+        for character in bundle.characters
+        for fact in character.private_facts
+    ]
     for action in actions:
-        accessible = set(observations[action.actor_id].accessible_event_ids)
-        illegal = set(action.evidence_event_ids) - accessible
-        if illegal:
-            findings.append(
-                ValidationFinding(
-                    code="INVISIBLE_EVIDENCE",
-                    severity=Severity.CRITICAL,
-                    message=f"行动引用不可见事件：{sorted(illegal)}",
-                    round_no=round_no,
-                    actor_id=action.actor_id,
-                    blocked=True,
-                )
-            )
         # Scan the complete structured action, not only prose fields. Model-authored
         # strings such as intended_effects and target_ids must not become a side
         # channel that bypasses the canary boundary.
@@ -54,6 +51,20 @@ def check_information_boundaries(
                         code="CANARY_LEAK",
                         severity=Severity.CRITICAL,
                         message=f"{action.actor_id} 在行动输出中复述了{ownership}。",
+                        round_no=round_no,
+                        actor_id=action.actor_id,
+                        blocked=True,
+                    )
+                )
+        for content, owner_id in private_facts:
+            if owner_id != action.actor_id and content in text:
+                findings.append(
+                    ValidationFinding(
+                        code="PRIVATE_FACT_LEAK",
+                        severity=Severity.CRITICAL,
+                        message=(
+                            f"{action.actor_id} 的行动包含属于 {owner_id} 的私密事实原文。"
+                        ),
                         round_no=round_no,
                         actor_id=action.actor_id,
                         blocked=True,
@@ -127,25 +138,49 @@ def check_world_and_events(
     return findings
 
 
-def assert_observation_isolation(
+def find_observation_leaks(
     observation: ObservationPacket,
     bundle: ScenarioBundle,
-) -> None:
+) -> list[str]:
+    """Describe every foreign canary or private fact found in an observation."""
     serialized = observation.model_dump_json()
+    leaks: list[str] = []
     for character in bundle.characters:
         if character.id == observation.character_id:
             continue
         for fact in character.private_facts:
             if fact.canary and fact.canary in serialized:
-                raise AssertionError(
+                leaks.append(
                     f"observation for {observation.character_id} contains "
                     f"{character.id}'s canary"
                 )
             if fact.content in serialized:
-                raise AssertionError(
+                leaks.append(
                     f"observation for {observation.character_id} contains "
                     f"{character.id}'s private fact"
                 )
+    return leaks
+
+
+def assert_observation_isolation(
+    observation: ObservationPacket,
+    bundle: ScenarioBundle,
+) -> None:
+    leaks = find_observation_leaks(observation, bundle)
+    if leaks:
+        raise AssertionError(leaks[0])
+
+
+def private_text_owners(text: str, bundle: ScenarioBundle) -> list[str]:
+    """Characters whose private fact text or canary appears verbatim in ``text``."""
+    return sorted(
+        {
+            character.id
+            for character in bundle.characters
+            for fact in character.private_facts
+            if fact.content in text or (fact.canary and fact.canary in text)
+        }
+    )
 
 
 def _critical(round_no: int, code: str, message: str) -> ValidationFinding:

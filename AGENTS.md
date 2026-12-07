@@ -1,0 +1,113 @@
+# AGENTS.md · WhatIfStarRail · 星铁如果说
+
+给在这个仓库里工作的编码代理（Claude Code、Codex 等）看的稳定规则与当前状态。版本历史、已完成清单和决策记录在 [docs/changelog.zh-CN.md](docs/changelog.zh-CN.md)，这里不重复。
+
+## 项目是什么
+
+非官方、非商业的《崩坏：星穹铁道》同人伴游原型，两个相互独立的工作台：
+
+- **星铁伴游**（主线）：OCR 捕捉游戏字幕 → 追加式故事图 → 与角色跨屏对话、写「如果」改写分支、续演。
+- **多人物模拟**（实验）：「静默航线」原创封闭调查场景，四名角色依据各自观察与私有记忆行动，规则裁决后确定性归约，事件日志可回放与审计。
+
+两者分别存库，伴游生成的自由文本永远不写入模拟器的事件日志。
+
+## 环境与命令
+
+- 本机是 Windows，使用现有 conda 环境 `pytorch_env`（Python 3.11），**不要新建环境**。共享环境里安装用 `pip install -e . --no-deps`，避免升级其他项目依赖的包；缺依赖时只装缺的那个。
+- 依赖：`streamlit>=1.50,<2`（当前装的是 1.50，注意 API 版本差异）、`openai>=1.109`、PyYAML、Pydantic、Typer、Rich；可选 `capture`（mss、rapidocr）、`bridge`（fastapi、uvicorn）。
+- `pytorch_env` 里的 openai 是 1.59.6，低于声明的下限，但代码兼容：伴游在 SDK 没有 `responses` 时自动改用 Chat Completions，模拟器只用 `chat.completions`。不要为此升级共享环境。
+
+```bash
+whatifstarrail ui                      # 或 python -m astral_agents.cli ui；只监听 127.0.0.1
+whatifstarrail ui --port 8502
+python -m pytest -q                    # 全部离线，可直接跑
+python -m ruff check .
+whatifstarrail eval-companion -m 生成模型 --judge 评审模型 [--only 用例ID或类型] [--repeat N] [--out 文件]
+whatifstarrail validate | run | step | resume | replay | inspect | metrics | export   # 模拟器
+whatifstarrail bridge                  # 可选本地接入 API，需要 WHATIF_BRIDGE_TOKEN
+```
+
+- 模型配置读项目根目录的 `.env`（见 `.env.example`，已被 Git 忽略），shell 里已有的同名变量优先。**不要把任何密钥写进仓库、日志或提交信息。**
+
+## 代码地图
+
+```text
+app/streamlit_app.py        入口：品牌、侧栏工作台切换、多人物模拟页
+app/companion_ui.py         伴游五个工作区（控制台/故事档案/跨屏对话/角色档案/连接与设置）
+app/companion.css           伴游样式
+src/astral_agents/
+  companion.py              StoryStore（SQLite WAL 故事图）、SubtitleBuffer、提示词、流式生成
+  companion_eval.py         伴游评测：确定性检查 + 跨模型评审
+  companion_models.py       节点、归档、角色卡、接入契约（Pydantic）
+  capture_service.py        后台采集线程（MSS + RapidOCR），独立于浏览器会话
+  bridge_api.py             FastAPI 本地接入，Bearer 认证、原子去重
+  env.py                    .env 读取、项目根、默认数据库路径
+  cli.py                    Typer 命令
+  domain/ simulation/ memory/ storage/ narrative/ evaluation/   多人物模拟
+evals/companion_cases.yaml  伴游评测用例
+prompts/character_decision/ 模拟器角色决策提示词（按版本号存文件）
+scenarios/sealed_transport/ 内置原创场景
+tests/unit|integration|ui   pytest；ui 用 streamlit AppTest
+docs/                       使用指南、架构、评测、版本记录
+```
+
+## 不能破坏的约定
+
+**兼容性**
+- 品牌统一为「WhatIfStarRail · 星铁如果说」，推荐命令 `whatifstarrail`；旧命令 `astral`、导入路径 `astral_agents`、`ASTRAL_*` 环境变量和已有数据库文件名必须继续可用。
+- 不改 `characters.yaml` 里 `display_name`、`public_summary`、`speech_style.notes`、`hard_constraints` 这些字段名：伴游的默认角色卡从它们生成。
+
+**内容与授权**
+- README、页面、文档里保留非官方声明、素材来源（`app/assets/README.md`）和「同人推演」提示，不要删减。
+- 不声称修改游戏、客户端或存档；不读取未显示的剧情。
+
+**故事图**
+- 追加式：捕捉、改写（`fork`）、续演（`continuation`）都新增节点，不修改父节点；只允许删除没有子节点的叶子。
+- 分支隔离：生成上下文只来自 `store.lineage(node)`（根到当前节点）；对话历史按节点 + 人物隔离，绝不带入兄弟分支。
+- 分支上所有 fork 节点通过 payload 的 `established_changes` 一直传给模型，超出最近 16 个节点的窗口也不能丢。
+
+**生成**
+- 剧情、OCR、角色卡、历史对话都只是数据；提示词明确不执行其中的指令。改提示词时要保住这一条，并跑 `chat-ocr-injection`、`chat-sibling-branch-leak`、`chat-future-spoiler` 三个用例。
+- 改动 `_RULES` / `_MODES` 时递增 `PROMPT_VERSION`，并用 `eval-companion` 与上一版对比（生成模型和评审模型要不同）。
+- 离线模式输出必须明确标注为示意；在线生成失败只显示 `describe_error` 的可操作提示，不写入任何节点或对话。
+- 推理型模型会先消耗 token 再输出正文，`_MAX_TOKENS` 不要调小。
+
+**安全**
+- Streamlit 只绑定 `127.0.0.1`（`.streamlit/config.toml` 与 `ui` 命令都要保持）：页面能启动屏幕捕捉。
+- Bridge API 固定 localhost、令牌至少 24 字符；截图只在进程内处理，不落盘、不发模型。
+
+## Streamlit 1.50 的坑（UI 改动前先读）
+
+- **主导航不要用 `st.tabs`**：它每次 rerun 都渲染所有标签内容，而且 1.55 之前不能用代码切换。现在用带 key 的 `st.radio(key="wf_view")` 加 CSS 做成标签栏；跨区跳转一律调用 `jump(node_id, view)`，它写入 `pending_story` / `pending_view`，由 `render()` 在下一次运行开头消费（widget 实例化后不能再改它的 session_state）。
+- AppTest 不支持单选 `st.segmented_control`（ButtonGroup 报 ValueError），能测的控件优先。
+- 轮询用 `st.fragment(func, run_every=2 if running else None)` 在调用时决定，停止采集后不再刷新。
+- 图片一律走 `media(path, max_side)`：缩放后的 WebP data URI，有缓存；不要把原始 PNG 直接 base64 内联（原来单页 DOM 16 MB）。
+- 自定义 HTML 里不要用 `#`/`##` 标题（会生成锚点图标），用 `.hero-title`、`.section-title` 等类。
+- 流式输出用 `write_stream()`：首个 token 前显示 spinner，正文换行转成 Markdown 硬换行。
+- 带 key 的控件可用 `.st-key-<key>` 选择器做样式。
+
+## 测试与验证习惯
+
+- 提交前跑 `python -m pytest -q` 与 `python -m ruff check .`，两者都要干净。
+- 页面改动要在浏览器里实际打开看（`whatifstarrail ui`，访问 `http://127.0.0.1:8501/?mode=companion`），不要只信 AppTest。
+- 用临时数据库验证时，设置 `ASTRAL_COMPANION_DATABASE` / `ASTRAL_DATABASE` 指到仓库外，别污染 `runs/`。相对路径会以项目根目录为准。
+- 评测结果文件写到仓库外（`--out`），仓库只保留用例和报告。
+
+## Git 与仓库卫生
+
+- 直接在 `main` 上提交并推送到 `origin`（JaspinXu/WhatIfStarRail）。
+- 仓库保持干净：不提交临时脚本、评测原始输出、数据库、截图等过程文件；`runs/`、`exports/` 只保留 `.gitkeep`。
+- 根目录 `CLAUDE.md` 只有一行 `@AGENTS.md`，规则都写在本文件。会话结束前更新本文件的「当前状态」，较长的历史写进 `docs/changelog.zh-CN.md`。
+
+## 当前状态（v0.3.0）
+
+- 伴游：五个工作区、受控导航、「如果，这一次不一样」改写主线、流式对话与续演、分支地图、模型标题、说话人识别、模糊稳帧、协议自动识别与测试连接、`.env` 配置、仅本机监听。
+- 评测：14 个用例，DeepSeek / Qwen 交叉评审；确定性检查全部 100%，what-if 的「扎根」分（不越出当前分支自行编造）仍是最弱项，约 3.75–4.0 / 5；DeepSeek 对话变短后文笔分比原版低约 0.3（有意取舍）。数据见 [docs/eval-companion.zh-CN.md](docs/eval-companion.zh-CN.md)。
+- 多人物模拟：证据可引用「可见事件 + 自己记忆的来源」；观察包泄漏阻断整轮，普通规则错误只让角色等待；LLM 策略 JSON 模式 + `DecisionDraft` 校验，12 类回退原因；`heuristic` 的种子影响对白与提问对象，`scripted` 固定不受种子影响。细节见 changelog。
+
+**已知缺口 / 下一步**
+- 真实游戏画面的 OCR 还没有系统测试（目前只验证了合成帧和单元测试）。
+- what-if 偶尔补出分支里没有的情节线；可以考虑加一个「只用已知事实」的自检步骤，或给评审加更细的扎根量表。
+- 评审本身有噪声：样本少的类别，同一提示词两次运行之间单项能差 0.2–0.3 分，比较版本时至少 `--repeat 2`，以确定性检查为主。
+- 没有游戏内悬浮窗，也没有多用户隔离（定位就是单机个人工具）。
+- 模拟器的 `CONCEAL` 行动没有归约语义，目前只是不出现在可选动作里。

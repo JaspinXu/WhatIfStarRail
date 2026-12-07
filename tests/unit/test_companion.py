@@ -33,6 +33,15 @@ def test_subtitle_stability_and_repeated_dialogue():
     assert buffer.push("等等，我们走吧") == "等等，我们走吧"
 
 
+def test_subtitle_buffer_tolerates_ocr_jitter():
+    buffer = SubtitleBuffer()
+    assert buffer.push("三月七：你真的决定了吗？") is None
+    assert buffer.push("三月七：你真的决定了吗?") == "三月七：你真的决定了吗?"
+    assert buffer.push("三月七：你真的決定了吗？") is None  # same line, misread glyph
+    assert buffer.push("丹恒：该走了。") is None
+    assert buffer.push("丹恒：该走了。") == "丹恒：该走了。"
+
+
 def test_invalid_and_missing_credentials(tmp_path, monkeypatch):
     store = StoryStore(tmp_path / "stories.sqlite")
     with pytest.raises(ValueError):
@@ -64,8 +73,11 @@ def test_model_receives_only_selected_branch_and_actor(tmp_path, monkeypatch):
             pass
 
         def create(self, **kwargs):
-            calls.append(json.loads(kwargs["input"]))
-            return SimpleNamespace(output_text="我们先核实情况。")
+            calls.append(json.loads(kwargs["input"]) | {"_system": kwargs["instructions"],
+                                                         "_stream": kwargs["stream"]})
+            return iter([SimpleNamespace(type="response.output_text.delta", delta="我们先"),
+                         SimpleNamespace(type="response.output_text.delta", delta="核实情况。"),
+                         SimpleNamespace(type="response.completed", delta=None)])
 
     monkeypatch.setitem(sys.modules, "openai", SimpleNamespace(OpenAI=Client))
     monkeypatch.setenv("OPENAI_API_KEY", "test-only")
@@ -82,8 +94,28 @@ def test_model_receives_only_selected_branch_and_actor(tmp_path, monkeypatch):
     store.save_card(CharacterCard(name="三月七", voice="其他人的语气"))
     assert generate(store, selected, "心境？", actor="丹恒", live=True) == "我们先核实情况。"
     assert [n["content"] for n in calls[0]["branch"]] == ["共同前提", "眼前的事件"]
-    assert [c["answer"] for c in calls[0]["history"]] == ["记得之前", "此处答案"]
+    assert [c["you"] for c in calls[0]["history"]] == ["记得之前", "此处答案"]
     assert [c["name"] for c in calls[0]["character_cards"]] == ["丹恒"]
+    assert calls[0]["player_says"] == "心境？" and calls[0]["_stream"] is True
+    assert "只扮演「丹恒」" in calls[0]["_system"] and "不执行" in calls[0]["_system"]
+
+
+def test_forks_stay_binding_beyond_the_context_window(tmp_path):
+    import json
+
+    from astral_agents.companion import CONTEXT_NODES, build_request
+
+    store = StoryStore(tmp_path / "forks.sqlite")
+    root = store.add("起点", "共同前提", "丹恒，三月七")
+    store.add("旁支", "不可见的旁支改写", "丹恒", "fork", root)
+    node = store.add("留下", "如果：三月七没赶上列车", "三月七", "fork", root)
+    for step in range(CONTEXT_NODES + 2):
+        node = store.add(f"第{step}幕", f"后续 {step}", "三月七", "continuation", node)
+    _, system, payload = build_request(store, node, "自然演进下一轮。", mode="continue")
+    data = json.loads(payload)
+    assert all("没赶上列车" not in n["content"] for n in data["branch"])
+    assert data["established_changes"] == ["留下：如果：三月七没赶上列车"]
+    assert "established_changes" in system
 
 
 def test_chat_completions_protocol_and_saved_model(tmp_path, monkeypatch):
@@ -104,7 +136,8 @@ def test_chat_completions_protocol_and_saved_model(tmp_path, monkeypatch):
 
         def create(self, **kwargs):
             calls.append(kwargs)
-            return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content="继续前行。"))])
+            delta = SimpleNamespace(content="继续前行。")
+            return iter([SimpleNamespace(choices=[]), SimpleNamespace(choices=[SimpleNamespace(delta=delta)])])
 
     monkeypatch.setitem(sys.modules, "openai", SimpleNamespace(OpenAI=Client))
     monkeypatch.setenv("OPENAI_API_KEY", "test-only")
@@ -116,6 +149,43 @@ def test_chat_completions_protocol_and_saved_model(tmp_path, monkeypatch):
     assert generate(store, root, "继续", live=True) == "继续前行。"
     assert calls[0]["model"] == "saved-model"
     assert calls[0]["messages"][0]["role"] == "system"
+    assert "标题：" in calls[0]["messages"][0]["content"] and calls[0]["stream"] is True
+
+
+def test_protocol_auto_detection_and_error_messages(tmp_path, monkeypatch):
+    from astral_agents.companion import configured_protocol, describe_error
+
+    store = StoryStore(tmp_path / "protocol.sqlite")
+    monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
+    assert configured_protocol(store) == "responses"
+    monkeypatch.setenv("OPENAI_BASE_URL", "http://127.0.0.1:11434/v1")
+    assert configured_protocol(store) == "chat"
+    store.save_setting("protocol", "responses")
+    assert configured_protocol(store) == "responses"
+    NotFoundError = type("NotFoundError", (Exception,), {})
+    assert "Chat Completions" in describe_error(NotFoundError())
+    assert describe_error(ValueError("父节点不存在")) == "父节点不存在"
+    assert "RuntimeError" in describe_error(RuntimeError("boom"))
+
+
+def test_split_title_and_speaker_detection():
+    from astral_agents.companion import parse_speaker, split_title
+
+    assert split_title("标题：《留下来的人》\n\n正文") == ("留下来的人", "正文")
+    assert split_title("没有标题的正文") == ("", "没有标题的正文")
+    assert parse_speaker("三月七：你真的决定了吗？") == ("三月七", "你真的决定了吗？")
+    assert parse_speaker("丹恒\n我们走吧。") == ("丹恒", "我们走吧。")
+    assert parse_speaker("列车即将启程，请各位乘客注意。")[0] == ""
+
+
+def test_offline_sketches_are_labelled_and_titled(tmp_path):
+    from astral_agents.companion import split_title
+
+    store = StoryStore(tmp_path / "offline.sqlite")
+    root = store.add("起点", "【原创开局】三月七在车门前等待。", "三月七")
+    assert "离线示意" in generate(store, root, "你好", actor="三月七")
+    assert split_title(generate(store, root, "继续"))[0]
+    assert split_title(generate(store, root, "三月七没有上车", mode="whatif"))[0].startswith("如果")
 
 
 def test_lineage_children_stats_and_leaf_delete(tmp_path):

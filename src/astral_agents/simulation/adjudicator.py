@@ -33,7 +33,15 @@ def adjudicate_actions(
     state: WorldState,
     bundle: ScenarioBundle,
     round_no: int,
+    *,
+    citable_event_ids: dict[str, set[str]] | None = None,
 ) -> AdjudicationResult:
+    """Validate every intent, then turn the legal ones into canonical events.
+
+    ``citable_event_ids`` maps each actor to the events it may cite as evidence:
+    its current observation window plus the sources of its own memories. Without
+    it only the observation window is citable.
+    """
     normalized: list[ActionIntent] = []
     findings: list[ValidationFinding] = []
     events: list[CanonicalEvent] = []
@@ -43,7 +51,15 @@ def adjudicate_actions(
     reserved_clues: set[str] = set()
 
     for action in sorted(actions, key=lambda item: item.actor_id):
-        issue = validate_action(action, observations[action.actor_id], state, bundle)
+        issue = validate_action(
+            action,
+            observations[action.actor_id],
+            state,
+            bundle,
+            citable_event_ids=(
+                citable_event_ids.get(action.actor_id) if citable_event_ids else None
+            ),
+        )
         if issue:
             findings.append(issue)
             rejected = action.model_copy(deep=True)
@@ -75,6 +91,8 @@ def adjudicate_actions(
             event_index += 1
             continue
         accepted = action.model_copy(deep=True)
+        if accepted.action_type == ActionType.INVESTIGATE and not accepted.location_id:
+            accepted.location_id = observations[action.actor_id].current_location
         if not accepted.public_content:
             accepted.public_content = _default_dialogue(accepted, bundle)
         normalized.append(accepted)
@@ -135,19 +153,39 @@ def adjudicate_actions(
     return AdjudicationResult(normalized, events, findings)
 
 
+SOCIAL_ACTIONS = {
+    ActionType.SPEAK,
+    ActionType.ASK,
+    ActionType.NEGOTIATE,
+    ActionType.ASSIST,
+    ActionType.OPPOSE,
+}
+
+
 def validate_action(
     action: ActionIntent,
     observation: ObservationPacket,
     state: WorldState,
     bundle: ScenarioBundle,
+    *,
+    citable_event_ids: set[str] | None = None,
 ) -> ValidationFinding | None:
+    """Return the first rule an intent breaks, or ``None`` when it is legal.
+
+    Only genuine boundary breaches (citing an event the actor never saw) block
+    the round. Ordinary model mistakes are rejected into a safe wait so a single
+    malformed intent cannot end the run.
+    """
     if action.actor_id != observation.character_id:
         return _finding(action, "ACTOR_MISMATCH", "行动者与观察包所有者不一致。")
     if action.round_no != observation.round_no:
         return _finding(action, "ROUND_MISMATCH", "行动轮次与观察轮次不一致。")
-    illegal_evidence = set(action.evidence_event_ids) - set(
-        observation.accessible_event_ids
+    citable = (
+        citable_event_ids
+        if citable_event_ids is not None
+        else set(observation.accessible_event_ids)
     )
+    illegal_evidence = set(action.evidence_event_ids) - citable
     if illegal_evidence:
         return _finding(
             action,
@@ -156,6 +194,36 @@ def validate_action(
             severity=Severity.CRITICAL,
             blocked=True,
         )
+    own_facts = bundle.character_map[action.actor_id].private_facts
+    if action.public_content and any(
+        fact.content in action.public_content for fact in own_facts
+    ):
+        # Saying one's own secret verbatim would put private-fact text into other
+        # characters' observations; paraphrasing it is allowed.
+        return _finding(
+            action,
+            "PRIVATE_FACT_ECHO",
+            "公开对白逐字复述了本角色的私密事实，已拦截；请用自己的话概括。",
+        )
+    if action.action_type in SOCIAL_ACTIONS:
+        unknown = [
+            target for target in action.target_ids if target not in bundle.character_map
+        ]
+        if unknown:
+            return _finding(
+                action, "UNKNOWN_TARGET", f"交流对象不是已知角色：{unknown}"
+            )
+        absent = [
+            target
+            for target in action.target_ids
+            if target not in observation.visible_characters
+        ]
+        if absent:
+            return _finding(
+                action,
+                "TARGET_NOT_PRESENT",
+                f"交流对象不在同一地点：{absent}",
+            )
     if action.action_type == ActionType.MOVE:
         destination = action.location_id or (action.target_ids[0] if action.target_ids else None)
         if destination not in bundle.scenario.location_map:
@@ -167,28 +235,35 @@ def validate_action(
                 "NON_ADJACENT_MOVE",
                 f"无法从 {origin} 直接移动到 {destination}。",
             )
-    if (
-        action.action_type == ActionType.INVESTIGATE
-        and action.location_id != observation.current_location
-    ):
+    if action.action_type == ActionType.INVESTIGATE and action.location_id not in {
+        None,
+        observation.current_location,
+    }:
         return _finding(action, "REMOTE_INVESTIGATION", "角色不能远程调查其他地点。")
     if action.action_type == ActionType.REVEAL:
         if not action.target_ids:
             return _finding(action, "MISSING_CLUE", "分享行动没有指定线索。")
         clue_id = action.target_ids[0]
         if clue_id not in observation.known_clue_ids:
+            # Clue ids can appear in witnessed event tags, so naming one the actor
+            # has not verified is a rule violation, not a leak.
             return _finding(
                 action,
                 "UNKNOWN_CLUE",
                 f"角色试图分享自己尚未知晓的线索 {clue_id!r}。",
-                severity=Severity.CRITICAL,
-                blocked=True,
             )
-    if action.action_type == ActionType.USE_RESOURCE and (
-        not action.target_ids
-        or action.target_ids[0] not in bundle.scenario.resource_map
-    ):
-        return _finding(action, "UNKNOWN_RESOURCE", "资源操作没有合法目标。")
+    if action.action_type == ActionType.USE_RESOURCE:
+        if (
+            not action.target_ids
+            or action.target_ids[0] not in bundle.scenario.resource_map
+        ):
+            return _finding(action, "UNKNOWN_RESOURCE", "资源操作没有合法目标。")
+        if action.target_ids[0] not in observation.repairable_resources:
+            return _finding(
+                action,
+                "RESOURCE_NOT_REPAIRABLE",
+                f"{action.target_ids[0]!r} 不能通过系统操作直接恢复。",
+            )
     return None
 
 

@@ -13,6 +13,8 @@ toolbarMode = "minimal"
 gatherUsageStats = false
 
 [server]
+# Local-only: the page can start screen capture, so never listen on LAN interfaces.
+address = "127.0.0.1"
 headless = true
 runOnSave = true
 

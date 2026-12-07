@@ -15,7 +15,6 @@ from astral_agents.domain.models import (
     NarrativeEpisode,
     RoundRecord,
     RunManifest,
-    RunStatus,
     ValidationFinding,
     WorldState,
 )
@@ -674,21 +673,3 @@ class SQLiteRepository:
     def _all(self, sql: str, params: tuple[Any, ...]) -> list[sqlite3.Row]:
         with closing(self._connect()) as connection:
             return list(connection.execute(sql, params).fetchall())
-
-    def update_status(self, run_id: str, status: RunStatus) -> None:
-        with self.transaction() as connection:
-            result = connection.execute(
-                "UPDATE runs SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE run_id = ?",
-                (status.value, run_id),
-            )
-            if result.rowcount != 1:
-                raise RunNotFoundError(run_id)
-            row = connection.execute(
-                "SELECT state_json FROM runs WHERE run_id = ?", (run_id,)
-            ).fetchone()
-            state = WorldState.model_validate_json(row["state_json"])
-            state.status = status
-            connection.execute(
-                "UPDATE runs SET state_json = ? WHERE run_id = ?",
-                (self._dump(state), run_id),
-            )

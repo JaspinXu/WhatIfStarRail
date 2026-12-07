@@ -125,3 +125,87 @@ def test_cli_validate_and_one_round_run(tmp_path: Path) -> None:
     assert result.exit_code == 0, result.output
     assert "运行完成" in result.output
     assert database.exists()
+    # Follow-up hints must point at the same database, or they fail.
+    assert f"-d {database}" in result.output
+
+
+def _single_run_id(database: Path) -> str:
+    from astral_agents.storage.repository import SQLiteRepository
+
+    runs = SQLiteRepository(database).list_runs()
+    assert len(runs) == 1
+    return runs[0]["run_id"]
+
+
+def test_cli_rejects_negative_rounds_before_creating_a_run(tmp_path: Path) -> None:
+    database = tmp_path / "cli.sqlite"
+
+    result = runner.invoke(app, ["run", "-d", str(database), "--rounds", "-1"])
+
+    assert result.exit_code == 2
+    assert not database.exists()
+
+
+def test_cli_inspect_and_step_report_readable_errors(tmp_path: Path) -> None:
+    database = tmp_path / "cli.sqlite"
+    runner.invoke(app, ["run", "-d", str(database), "--rounds", "1"])
+    run_id = _single_run_id(database)
+
+    bad_round = runner.invoke(app, ["inspect", run_id, "-d", str(database), "--round", "99"])
+    unknown_run = runner.invoke(app, ["step", "missing-run", "-d", str(database)])
+    ok = runner.invoke(
+        app, ["inspect", run_id, "-d", str(database), "--round", "1", "-c", "himeko"]
+    )
+
+    assert bad_round.exit_code == 2
+    assert "0–1" in bad_round.output
+    assert unknown_run.exit_code == 1
+    assert "missing-run" in unknown_run.output
+    assert "Traceback" not in unknown_run.output
+    assert ok.exit_code == 0, ok.output
+
+
+def test_cli_llm_without_key_says_it_uses_the_offline_policy(
+    tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.setattr("astral_agents.cli.load_local_env", lambda: [])
+    database = tmp_path / "cli.sqlite"
+
+    result = runner.invoke(
+        app, ["run", "-d", str(database), "--policy", "llm", "--rounds", "1"]
+    )
+
+    assert result.exit_code == 0, result.output
+    assert "OPENAI_API_KEY" in result.output
+    from astral_agents.storage.repository import SQLiteRepository
+
+    assert SQLiteRepository(database).list_runs()[0]["policy"] == "heuristic"
+
+
+def test_cli_reports_llm_fallback_counts(tmp_path: Path, monkeypatch) -> None:
+    from astral_agents.simulation.policies import OpenAIDecisionProvider
+
+    class BrokenClient:
+        def __init__(self) -> None:
+            self.chat = self
+            self.completions = self
+
+        def create(self, **kwargs):
+            raise RuntimeError("endpoint unavailable")
+
+        def close(self) -> None:
+            pass
+
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+    monkeypatch.setattr(OpenAIDecisionProvider, "_create_client", lambda self: BrokenClient())
+    database = tmp_path / "cli.sqlite"
+
+    result = runner.invoke(
+        app,
+        ["run", "-d", str(database), "--policy", "llm", "--model", "m", "--rounds", "1"],
+    )
+
+    assert result.exit_code == 0, result.output
+    assert "回退离线策略 4" in result.output
+    assert "模型调用失败×4" in result.output

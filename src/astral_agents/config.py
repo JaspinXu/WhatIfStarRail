@@ -174,13 +174,19 @@ def _validate_cross_references(
                 f"character {character.id!r} has unknown location priorities: "
                 f"{sorted(unknown_priorities)}"
             )
-        if (
-            character.strategy.repair_resource
-            and character.strategy.repair_resource not in resource_ids
-        ):
+        repair_resource = character.strategy.repair_resource
+        if repair_resource and repair_resource not in resource_ids:
             raise ScenarioConfigError(
                 f"character {character.id!r} repairs unknown resource "
-                f"{character.strategy.repair_resource!r}"
+                f"{repair_resource!r}"
+            )
+        if repair_resource and (
+            repair_resource == scenario.resolution.evidence_resource
+            or not scenario.resource_map[repair_resource].repairable
+        ):
+            raise ScenarioConfigError(
+                f"character {character.id!r} repairs non-repairable resource "
+                f"{repair_resource!r}"
             )
 
     for clue in scenario.clues:

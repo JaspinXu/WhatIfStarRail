@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 import hashlib
-import random
 import time
 import uuid
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 
 from astral_agents.domain.models import (
@@ -24,14 +25,21 @@ from astral_agents.memory.service import MemoryService
 from astral_agents.narrative.writer import TemplateNarrativeWriter
 from astral_agents.simulation.adjudicator import adjudicate_actions
 from astral_agents.simulation.checks import (
-    assert_observation_isolation,
     check_information_boundaries,
     check_world_and_events,
+    find_observation_leaks,
+    private_text_owners,
 )
 from astral_agents.simulation.observation import build_observation
-from astral_agents.simulation.policies import provider_for
+from astral_agents.simulation.policies import (
+    DecisionProvider,
+    DecisionRandom,
+    provider_for,
+)
 from astral_agents.simulation.reducer import apply_event, create_initial_state
 from astral_agents.storage.repository import SQLiteRepository
+
+TERMINAL_STATUSES = {RunStatus.SUCCEEDED, RunStatus.FAILED, RunStatus.BLOCKED}
 
 
 @dataclass(frozen=True)
@@ -48,6 +56,14 @@ class ReplayResult:
 
 class IncompatibleRunError(ValueError):
     """Raised when a stored run does not belong to the loaded scenario bundle."""
+
+
+class StoryBackgroundError(ValueError):
+    """Raised when a shared story background would expose a character's private fact."""
+
+
+class RunTerminalError(RuntimeError):
+    """Raised when stepping a run that has already ended or used all its rounds."""
 
 
 class SimulationEngine:
@@ -77,6 +93,16 @@ class SimulationEngine:
         story_background = (
             config.story_background or self.bundle.scenario.premise
         ).strip()
+        exposed = private_text_owners(story_background, self.bundle)
+        if exposed:
+            names = "、".join(
+                self.bundle.character_map[owner].display_name for owner in exposed
+            )
+            # The background reaches every observation, so it must not carry a
+            # character's private fact or audit canary.
+            raise StoryBackgroundError(
+                f"故事背景包含{names}的私密事实原文或审计标记，请改写后再新建运行。"
+            )
         state = create_initial_state(
             self.bundle,
             run_id,
@@ -111,22 +137,38 @@ class SimulationEngine:
         return run_id
 
     def step(self, run_id: str) -> RoundRecord:
-        started = time.perf_counter()
         manifest = self.repository.get_manifest(run_id)
         self._assert_run_compatibility(manifest)
+        with self._decision_provider(manifest) as provider:
+            return self._step(run_id, manifest, provider)
+
+    @contextmanager
+    def _decision_provider(self, manifest: RunManifest) -> Iterator[DecisionProvider]:
+        """One provider (and at most one model client) per run/step call."""
+        provider = provider_for(manifest.policy, manifest.model)
+        try:
+            yield provider
+        finally:
+            close = getattr(provider, "close", None)
+            if callable(close):
+                close()
+
+    def _step(
+        self,
+        run_id: str,
+        manifest: RunManifest,
+        provider: DecisionProvider,
+    ) -> RoundRecord:
+        started = time.perf_counter()
         state_before = self.repository.get_state(run_id)
-        if state_before.status in {
-            RunStatus.SUCCEEDED,
-            RunStatus.FAILED,
-            RunStatus.BLOCKED,
-        }:
-            raise RuntimeError(
+        if state_before.status in TERMINAL_STATUSES:
+            raise RunTerminalError(
                 f"run {run_id} is terminal ({state_before.status.value})"
             )
         round_no = state_before.round_no + 1
         max_rounds = manifest.max_rounds or self.bundle.scenario.max_rounds
         if round_no > max_rounds:
-            raise RuntimeError(f"run {run_id} already reached max rounds")
+            raise RunTerminalError(f"run {run_id} already reached max rounds")
 
         recent_events = self.repository.get_recent_events(run_id)
         observations = {
@@ -135,81 +177,113 @@ class SimulationEngine:
             )
             for character in self.bundle.characters
         }
-        for observation in observations.values():
-            assert_observation_isolation(observation, self.bundle)
+        findings: list[ValidationFinding] = [
+            ValidationFinding(
+                code="OBSERVATION_LEAK",
+                severity=Severity.CRITICAL,
+                message=leak,
+                round_no=round_no,
+                actor_id=character_id,
+                blocked=True,
+            )
+            for character_id, observation in observations.items()
+            for leak in find_observation_leaks(observation, self.bundle)
+        ]
 
-        provider = provider_for(manifest.policy, manifest.model)
+        leaked = bool(findings)
         actions = []
+        events: list[CanonicalEvent] = []
         retrievals = {}
         model_calls = []
-        for character in sorted(self.bundle.characters, key=lambda item: item.id):
-            retrieved, hits = self.memory.retrieve(
-                run_id,
-                character,
-                observations[character.id],
-                manifest.memory_strategy,
-            )
-            retrievals[character.id] = hits
-            rng = random.Random(
-                _derived_seed(manifest.seed, round_no, character.id)
-            )
-            outcome = provider.decide(
-                character,
-                observations[character.id],
-                retrieved,
-                self.bundle,
-                rng,
-            )
-            actions.append(outcome.action)
-            if outcome.trace:
-                model_calls.append(outcome.trace)
+        if not leaked:
+            # A leaked observation must never reach a policy; the round is then
+            # committed as blocked below instead of raising on every retry.
+            for character in sorted(self.bundle.characters, key=lambda item: item.id):
+                retrieved, hits = self.memory.retrieve(
+                    run_id,
+                    character,
+                    observations[character.id],
+                    manifest.memory_strategy,
+                )
+                retrievals[character.id] = hits
+                rng = DecisionRandom(
+                    _derived_seed(manifest.seed, round_no, character.id)
+                )
+                rng.run_seed = manifest.seed
+                outcome = provider.decide(
+                    character,
+                    observations[character.id],
+                    retrieved,
+                    self.bundle,
+                    rng,
+                )
+                actions.append(outcome.action)
+                if outcome.trace:
+                    model_calls.append(outcome.trace)
 
-        findings = check_information_boundaries(
-            actions, observations, self.bundle, round_no
-        )
-        adjudication = adjudicate_actions(
-            actions, observations, state_before, self.bundle, round_no
-        )
-        actions = adjudication.actions
-        events = adjudication.events
-        findings.extend(adjudication.findings)
+            # Characters may cite anything they observed or remember, even after it
+            # has scrolled out of the recent-event window.
+            citable = {
+                character_id: set(observation.accessible_event_ids)
+                | {
+                    event_id
+                    for memory in self.repository.get_memories(run_id, character_id)
+                    for event_id in memory.source_event_ids
+                }
+                for character_id, observation in observations.items()
+            }
+            findings = check_information_boundaries(
+                actions, observations, self.bundle, round_no
+            )
+            adjudication = adjudicate_actions(
+                actions,
+                observations,
+                state_before,
+                self.bundle,
+                round_no,
+                citable_event_ids=citable,
+            )
+            actions = adjudication.actions
+            events = adjudication.events
+            findings.extend(adjudication.findings)
 
         state_after = state_before.model_copy(deep=True)
         diffs: list[StateDiff] = []
-        try:
-            for event in events:
-                state_after, event_diffs = apply_event(
-                    state_after, event, self.bundle
+        if not leaked:
+            try:
+                for event in events:
+                    state_after, event_diffs = apply_event(
+                        state_after, event, self.bundle
+                    )
+                    diffs.extend(event_diffs)
+                resolution_event = self._resolution_event(
+                    state_after,
+                    round_no,
+                    len(events) + 1,
+                    max_rounds,
                 )
-                diffs.extend(event_diffs)
-            resolution_event = self._resolution_event(
-                state_after,
-                round_no,
-                len(events) + 1,
-                max_rounds,
-            )
-            if resolution_event:
-                state_after, event_diffs = apply_event(
-                    state_after, resolution_event, self.bundle
+                if resolution_event:
+                    state_after, event_diffs = apply_event(
+                        state_after, resolution_event, self.bundle
+                    )
+                    events.append(resolution_event)
+                    diffs.extend(event_diffs)
+            except Exception as exc:
+                findings.append(
+                    ValidationFinding(
+                        code="REDUCER_REJECTED",
+                        severity=Severity.CRITICAL,
+                        message=str(exc),
+                        round_no=round_no,
+                        blocked=True,
+                    )
                 )
-                events.append(resolution_event)
-                diffs.extend(event_diffs)
-        except Exception as exc:
-            findings.append(
-                ValidationFinding(
-                    code="REDUCER_REJECTED",
-                    severity=Severity.CRITICAL,
-                    message=str(exc),
-                    round_no=round_no,
-                    blocked=True,
-                )
-            )
 
-        findings.extend(
-            check_world_and_events(
-                state_before, state_after, events, self.bundle, round_no
+            findings.extend(
+                check_world_and_events(
+                    state_before, state_after, events, self.bundle, round_no
+                )
             )
-        )
         if any(finding.blocked for finding in findings):
             block_event = CanonicalEvent(
                 id=f"R{round_no:03d}-E99-audit-block",
@@ -256,7 +330,18 @@ class SimulationEngine:
         )
         return record
 
-    def run(self, run_id: str, rounds: int | None = None) -> list[RoundRecord]:
+    def run(
+        self,
+        run_id: str,
+        rounds: int | None = None,
+        *,
+        on_round: Callable[[RoundRecord], None] | None = None,
+    ) -> list[RoundRecord]:
+        """Advance up to ``rounds`` rounds (default: until the run ends).
+
+        All rounds share one decision provider, so an LLM run opens one client.
+        ``on_round`` is called after each committed round, e.g. for live display.
+        """
         if rounds is not None and rounds < 0:
             raise ValueError("rounds must be non-negative")
         manifest = self.repository.get_manifest(run_id)
@@ -265,15 +350,17 @@ class SimulationEngine:
         max_rounds = manifest.max_rounds or self.bundle.scenario.max_rounds
         records: list[RoundRecord] = []
         remaining = max_rounds - state.round_no if rounds is None else rounds
-        for _ in range(remaining):
-            state = self.repository.get_state(run_id)
-            if state.status in {
-                RunStatus.SUCCEEDED,
-                RunStatus.FAILED,
-                RunStatus.BLOCKED,
-            }:
-                break
-            records.append(self.step(run_id))
+        if remaining <= 0:
+            return records
+        with self._decision_provider(manifest) as provider:
+            for _ in range(remaining):
+                state = self.repository.get_state(run_id)
+                if state.status in TERMINAL_STATUSES:
+                    break
+                record = self._step(run_id, manifest, provider)
+                records.append(record)
+                if on_round:
+                    on_round(record)
         return records
 
     def replay(self, run_id: str) -> ReplayResult:

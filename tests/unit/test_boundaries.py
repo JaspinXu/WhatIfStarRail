@@ -14,6 +14,10 @@ def test_observations_do_not_contain_other_characters_private_facts(bundle) -> N
     for character in bundle.characters:
         observation = build_observation(character.id, state, [], bundle)
         assert_observation_isolation(observation, bundle)
+        assert observation.adjacent_locations == sorted(
+            bundle.scenario.adjacency[character.starting_location]
+        )
+        assert ActionType.CONCEAL not in observation.allowed_actions
         serialized = observation.model_dump_json()
         for other in bundle.characters:
             if other.id == character.id:
@@ -39,7 +43,7 @@ def test_invisible_evidence_is_a_blocking_finding(bundle) -> None:
     assert finding.blocked
 
 
-def test_character_cannot_reveal_unknown_clue(bundle) -> None:
+def test_character_cannot_reveal_unknown_clue_but_the_run_survives(bundle) -> None:
     state = create_initial_state(bundle, "test-run", 42)
     observation = build_observation("welt", state, [], bundle)
     action = ActionIntent(
@@ -54,7 +58,135 @@ def test_character_cannot_reveal_unknown_clue(bundle) -> None:
 
     assert finding is not None
     assert finding.code == "UNKNOWN_CLUE"
-    assert finding.blocked
+    # A hallucinated clue id is a rule violation, not a leak: reject, do not block.
+    assert not finding.blocked
+
+
+def _action(actor_id: str, action_type: ActionType, **fields) -> ActionIntent:
+    return ActionIntent(
+        id=f"A-001-{actor_id}",
+        actor_id=actor_id,
+        round_no=1,
+        action_type=action_type,
+        **fields,
+    )
+
+
+def test_social_targets_must_be_known_and_present_without_blocking(bundle) -> None:
+    state = create_initial_state(bundle, "test-run", 42)
+    state.locations["himeko"] = "archive"
+    observation = build_observation("dan_heng", state, [], bundle)
+
+    unknown = validate_action(
+        _action("dan_heng", ActionType.ASK, target_ids=["himeko_typo"]),
+        observation,
+        state,
+        bundle,
+    )
+    absent = validate_action(
+        _action("dan_heng", ActionType.ASK, target_ids=["welt"]),
+        observation,
+        state,
+        bundle,
+    )
+    present = validate_action(
+        _action("dan_heng", ActionType.ASK, target_ids=["himeko"]),
+        observation,
+        state,
+        bundle,
+    )
+
+    assert unknown is not None and unknown.code == "UNKNOWN_TARGET"
+    assert absent is not None and absent.code == "TARGET_NOT_PRESENT"
+    assert not unknown.blocked and not absent.blocked
+    assert present is None
+
+
+def test_evidence_resource_cannot_be_repaired(bundle) -> None:
+    state = create_initial_state(bundle, "test-run", 42)
+    observation = build_observation("dan_heng", state, [], bundle)
+
+    finding = validate_action(
+        _action("dan_heng", ActionType.USE_RESOURCE, target_ids=["evidence"]),
+        observation,
+        state,
+        bundle,
+    )
+
+    assert "evidence" not in observation.repairable_resources
+    assert finding is not None and finding.code == "RESOURCE_NOT_REPAIRABLE"
+    assert not finding.blocked
+
+
+def test_memory_sourced_evidence_is_citable(bundle) -> None:
+    state = create_initial_state(bundle, "test-run", 42)
+    observation = build_observation("dan_heng", state, [], bundle)
+    action = _action(
+        "dan_heng", ActionType.WAIT, evidence_event_ids=["R000-E03-opening"]
+    )
+
+    window_only = validate_action(action, observation, state, bundle)
+    with_memory = validate_action(
+        action,
+        observation,
+        state,
+        bundle,
+        citable_event_ids={"R000-E03-opening"},
+    )
+
+    assert window_only is not None and window_only.code == "INVISIBLE_EVIDENCE"
+    assert with_memory is None
+
+
+def test_invisible_evidence_is_reported_once(bundle) -> None:
+    state = create_initial_state(bundle, "test-run", 42)
+    observations = {
+        character.id: build_observation(character.id, state, [], bundle)
+        for character in bundle.characters
+    }
+    actions = [
+        _action("dan_heng", ActionType.WAIT, evidence_event_ids=["R000-E02-opening"])
+    ]
+
+    findings = check_information_boundaries(actions, observations, bundle, 1)
+    findings += adjudicate_actions(actions, observations, state, bundle, 1).findings
+
+    assert [finding.code for finding in findings] == ["INVISIBLE_EVIDENCE"]
+
+
+def test_own_private_fact_spoken_verbatim_is_rejected_without_blocking(bundle) -> None:
+    state = create_initial_state(bundle, "test-run", 42)
+    observation = build_observation("dan_heng", state, [], bundle)
+    secret = bundle.character_map["dan_heng"].private_facts[0].content
+
+    finding = validate_action(
+        _action("dan_heng", ActionType.SPEAK, public_content=f"坦白说：{secret}"),
+        observation,
+        state,
+        bundle,
+    )
+
+    assert finding is not None and finding.code == "PRIVATE_FACT_ECHO"
+    assert not finding.blocked
+
+
+def test_other_characters_private_fact_in_an_action_blocks(bundle) -> None:
+    state = create_initial_state(bundle, "test-run", 42)
+    observations = {
+        character.id: build_observation(character.id, state, [], bundle)
+        for character in bundle.characters
+    }
+    secret = bundle.character_map["march_7th"].private_facts[0].content
+
+    findings = check_information_boundaries(
+        [_action("dan_heng", ActionType.SPEAK, rationale=secret)],
+        observations,
+        bundle,
+        1,
+    )
+
+    assert [finding.code for finding in findings] == ["PRIVATE_FACT_LEAK"]
+    assert findings[0].blocked
 
 
 def test_any_canary_repeated_in_an_action_blocks_the_round(bundle) -> None:

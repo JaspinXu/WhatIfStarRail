@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
-from astral_agents.companion import StoryStore, SubtitleBuffer, capture_subtitles
+from astral_agents.companion import StoryStore, SubtitleBuffer, capture_subtitles, parse_speaker
 from astral_agents.companion_models import CaptureProfile, IngestEvent
 
 
@@ -85,9 +85,12 @@ class CaptureService:
                                         latency_ms=round((time.perf_counter() - started) * 1000))
                     text = buffer.push(raw)
                     if text:
+                        # A detected speaker joins the scene cast so the chat tab can address them.
+                        speaker, line = parse_speaker(text)
+                        title = f"{speaker}：{line[:30]}" if speaker else f"实况 · {line[:36]}"
+                        cast = f"{profile.cast}，{speaker}" if speaker else profile.cast
                         event = IngestEvent(source="desktop-ocr", event_id=uuid4().hex,
-                                            timeline=timeline, title=f"实况 · {text[:36]}",
-                                            text=text, cast=profile.cast)
+                                            timeline=timeline, title=title, text=text, cast=cast)
                         node_id, _ = self.store.ingest(event)
                         self.store.save_setting("capture_last", {"timeline": timeline, "text": text})
                         self._status.update(saved=self._status["saved"] + 1, last_node=node_id)

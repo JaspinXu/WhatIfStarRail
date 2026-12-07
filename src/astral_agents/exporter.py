@@ -57,11 +57,7 @@ def build_export_payload(
                     "actions": [
                         _sanitized_action(
                             action,
-                            canary_leak=any(
-                                finding.code == "CANARY_LEAK"
-                                and finding.actor_id == action.actor_id
-                                for finding in record.findings
-                            ),
+                            redacted_due_to=redaction_reason(action, record.findings),
                         )
                         for action in record.actions
                     ],
@@ -100,10 +96,25 @@ def build_export_payload(
     return payload
 
 
-def _sanitized_action(action: Any, *, canary_leak: bool) -> dict[str, Any]:
-    if canary_leak:
+REDACTION_CODES = ("CANARY_LEAK", "PRIVATE_FACT_LEAK")
+
+
+def redaction_reason(action: Any, findings: list[Any]) -> str | None:
+    """The leak code that forces this action's model-authored text to be hidden."""
+    return next(
+        (
+            finding.code
+            for finding in findings
+            if finding.code in REDACTION_CODES and finding.actor_id == action.actor_id
+        ),
+        None,
+    )
+
+
+def _sanitized_action(action: Any, *, redacted_due_to: str | None) -> dict[str, Any]:
+    if redacted_due_to:
         # Preserve the audit skeleton without publishing any model-authored
-        # strings from an action that tripped the private-memory canary.
+        # strings from an action that tripped the private-memory audit.
         return {
             "id": action.id,
             "actor_id": action.actor_id,
@@ -116,7 +127,7 @@ def _sanitized_action(action: Any, *, canary_leak: bool) -> dict[str, Any]:
             "intended_effects": [],
             "evidence_event_ids": [],
             "confidence": action.confidence,
-            "redacted_due_to": "CANARY_LEAK",
+            "redacted_due_to": redacted_due_to,
         }
     return {
         **action.model_dump(
@@ -264,5 +275,10 @@ def _metrics_csv(metrics: dict[str, Any]) -> str:
     buffer = io.StringIO()
     writer = csv.DictWriter(buffer, fieldnames=list(metrics))
     writer.writeheader()
-    writer.writerow(metrics)
+    writer.writerow(
+        {
+            key: json.dumps(value, ensure_ascii=False) if isinstance(value, dict) else value
+            for key, value in metrics.items()
+        }
+    )
     return buffer.getvalue()

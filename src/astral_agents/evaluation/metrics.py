@@ -4,12 +4,37 @@ from typing import Any
 
 from astral_agents.domain.models import (
     CanonicalEvent,
+    ModelCallTrace,
     NarrativeEpisode,
     RoundRecord,
     ValidationFinding,
     WorldState,
 )
 from astral_agents.storage.repository import SQLiteRepository
+
+LEAKAGE_CODES = {
+    "CANARY_LEAK",
+    "INVISIBLE_EVIDENCE",
+    "PRIVATE_FACT_LEAK",
+    "OBSERVATION_LEAK",
+}
+
+
+def summarize_model_calls(traces: list[ModelCallTrace]) -> dict[str, Any]:
+    """Count model calls, how many fell back to the offline policy, and why."""
+    reasons: dict[str, int] = {}
+    fallbacks = 0
+    for trace in traces:
+        if trace.fell_back:
+            fallbacks += 1
+            reason = trace.fallback_reason or "unknown"
+            reasons[reason] = reasons.get(reason, 0) + 1
+    return {
+        "calls": len(traces),
+        "succeeded": len(traces) - fallbacks,
+        "fallbacks": fallbacks,
+        "reasons": dict(sorted(reasons.items(), key=lambda item: (-item[1], item[0]))),
+    }
 
 
 def evaluate_run(repository: SQLiteRepository, run_id: str) -> dict[str, Any]:
@@ -32,6 +57,7 @@ def evaluate_trace(
     """Evaluate an already-loaded trace without repeating repository queries."""
     actions = [action for record in rounds for action in record.actions]
     model_calls = [trace for record in rounds for trace in record.model_calls]
+    call_summary = summarize_model_calls(model_calls)
     durations = sorted(record.duration_ms for record in rounds)
     evidence_actions = [action for action in actions if action.evidence_event_ids]
     cited_ids = {
@@ -53,6 +79,9 @@ def evaluate_trace(
         "events": len(events),
         "episodes": len(episodes),
         "model_calls": len(model_calls),
+        "model_calls_succeeded": call_summary["succeeded"],
+        "model_fallbacks": call_summary["fallbacks"],
+        "model_fallback_reasons": call_summary["reasons"],
         "input_tokens": sum(trace.input_tokens for trace in model_calls),
         "output_tokens": sum(trace.output_tokens for trace in model_calls),
         "round_latency_p50_ms": _percentile(durations, 0.50),
@@ -60,9 +89,7 @@ def evaluate_trace(
         "critical_findings": sum(
             1 for finding in findings if finding.severity.value == "critical"
         ),
-        "leakage_findings": sum(
-            1 for finding in findings if finding.code in {"CANARY_LEAK", "INVISIBLE_EVIDENCE"}
-        ),
+        "leakage_findings": sum(1 for finding in findings if finding.code in LEAKAGE_CODES),
         "evidence_citation_rate": round(
             len(evidence_actions) / len(actions), 4
         )

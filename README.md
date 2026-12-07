@@ -40,11 +40,11 @@ Capture the moment, talk to the characters, and explore what happens when the st
 <tr>
 <td width="50%" valign="top">
 
-**捕捉此刻** · 主屏字幕区域预设与自定义坐标，后台 OCR 定时识别、稳帧去重，显示采集状态、帧数与延迟。
+**捕捉此刻** · 主屏字幕区域预设与自定义坐标，后台 OCR 定时识别；相似度稳帧去重容忍个别错字，自动识别说话人。
 
-**跨越第四面墙** · 与选中节点中的人物对话，询问此刻的心境、处境，或说出你的想法。
+**跨越第四面墙** · 与选中节点中的人物对话，询问此刻的心境、处境，或说出你的想法；回答逐字流式出现。
 
-**改写那个选择** · 从任意节点建立分支，修改剧情前提和在场人物，保留原故事。
+**改写那个选择** · 写一句「如果」，模型把它当作已发生的事写出后果，保存为带标题的新分支，原故事不变。
 
 **让故事继续** · 生成下一轮行动、对话和后果，反复续演，探索不同的可能。
 
@@ -53,9 +53,11 @@ Capture the moment, talk to the characters, and explore what happens when the st
 </td>
 <td width="50%" valign="top">
 
-**保存你的故事** · SQLite（WAL）持久保存节点与聊天；按剧情、人物检索，面包屑与分支导航，比较父子节点差异，删除误识别的末端节点，校验导入与导出 JSON。
+**保存你的故事** · SQLite（WAL）持久保存节点与聊天；分支地图、按剧情与人物检索、父子差异对照，删除误识别的末端节点，校验导入与导出 JSON。
 
 **定义人物声音** · 编辑角色的身份、语气和知识边界，生成时携带对应人物卡。
+
+**接入任意模型** · OpenAI、DeepSeek、通义千问、本地 Ollama 等兼容服务，`.env` 配置，协议自动识别，一键测试连接。
 
 **接入其他工具** · 可选本地 API 提供字幕接入、事件去重、分页查询与分支导入导出。
 
@@ -65,19 +67,25 @@ Capture the moment, talk to the characters, and explore what happens when the st
 </tr>
 </table>
 
-### v0.2 · 从剧情演示到伴游工作台
+### v0.3 · 用评测驱动的一轮打磨
 
-参考三月七小助手、StarRailCopilot、Fribbels 等项目的设备配置、运行仪表盘和数据管理方式，新增后台采集、持久化设置、剧情检索与校验导入、可编辑角色卡，以及有认证和去重机制的本地剧情 API。具体来源、星数快照与实现范围见 [开源生态调研](docs/ecosystem-review.zh-CN.md)。
+- **「如果」成为主线**：一句话改写 → 模型写出后果 → 自动生成标题的新分支；对话页、控制台都能一步跳过去。
+- **生成质量可度量**：新增 `whatifstarrail eval-companion`，14 个场景用例（含剧透、旁支泄漏、OCR 注入），确定性检查加跨模型评审。两个模型的格式合规率都提升到 100%，qwen 对话中位长度从 566 字收敛到约 200 字，首字延迟改为流式显示。详见 [伴游生成评测](docs/eval-companion.zh-CN.md)。
+- **更快、更稳**：受控导航替代每次全量渲染的标签页，角色档案页 DOM 从 16.2 MB 降到 0.29 MB；图片改为按需缩放的 WebP；采集状态只在运行时局部刷新。
+- **更安全**：页面只监听 127.0.0.1；剧情与 OCR 文本里夹带的指令不会被执行。
+- **多人物模拟更可靠**：引用自己的记忆不再被误判为越界；观察包泄漏会阻断该轮；LLM 策略改用 JSON 模式并记录真实回退原因；离线台词按角色和种子轮换，不再重复。
+
+完整变更见 [版本记录](docs/changelog.zh-CN.md)。v0.2 参考的开源项目与实现范围见 [开源生态调研](docs/ecosystem-review.zh-CN.md)。
 
 ## 怎么玩
 
 | 你想做什么 | 操作 |
 | --- | --- |
 | 边玩边记录剧情 | 在「伴游控制台」保存并预览字幕区域，再启动后台捕捉 |
-| 问问丹恒此刻在想什么 | 暂停捕捉，选中节点，在「跨屏对话」选择丹恒 |
-| 如果这一次选择留下呢 | 在「故事档案」修改前提，创建分支并自然续演 |
-| 写一段完全不同的星铁故事 | 手动建立开局，填写人物、地点、已知事实与矛盾 |
-| 比较另一种可能 | 回到同一个祖先节点，创建第二条分支 |
+| 问问丹恒此刻在想什么 | 最新捕捉或开局卡片上点「和 TA 聊聊这一刻」，选择丹恒 |
+| 如果这一次选择留下呢 | 「故事档案」写下「如果三月七留了下来」，生成改写分支后继续续演 |
+| 写一段完全不同的星铁故事 | 选一张原创开局卡片，或手动建立开局，填写人物与冲突 |
+| 比较另一种可能 | 在分支地图回到同一个祖先节点，写第二个「如果」 |
 
 人物心境和后续属于同人推演。模型上下文按选中分支组织，对话记录按节点和人物隔离。
 
@@ -92,7 +100,7 @@ python -m pip install -e ".[dev,capture,llm]"
 whatifstarrail ui
 ```
 
-打开 [星铁如果说工作台](http://localhost:8501/?mode=companion)。不使用截图或模型时，可只安装 `pip install -e ".[dev]"`。
+打开 [星铁如果说工作台](http://127.0.0.1:8501/?mode=companion)。不使用截图或模型时，可只安装 `pip install -e ".[dev]"`。页面只监听本机：它能启动屏幕捕捉，不应暴露到局域网。
 
 安装后若终端未识别新命令，也可运行 `python -m astral_agents.cli ui`。侧栏可切换「星铁伴游」与「多人物模拟」。
 
@@ -114,13 +122,13 @@ whatifstarrail ui
 
 伴游使用追加式故事图：捕捉、改写、续演分别创建节点，父节点保持不变。它与原有规则模拟器分别保存数据；自由生成的故事不会写入模拟器的确定性事件日志。
 
-伴游在线生成使用当前分支最近 16 个节点，以及这些节点中当前人物的最近 8 轮对话。长篇故事可手动建立摘要节点。生成失败会提示错误，不写入虚假后续；离线生成明确标注为流程示意。
+伴游在线生成使用当前分支最近 16 个节点、这些节点中当前人物的最近 8 轮对话，以及这条分支上全部的改写前提（超出窗口也不会丢）。剧情、字幕和角色卡只作为数据传给模型，其中夹带的指令不执行。生成失败会提示原因，不写入虚假后续；离线生成明确标注为流程示意。
 
 | 层级 | 技术与职责 |
 | --- | --- |
 | 界面 | Streamlit，剧情接入、分支工作室、跨屏对话 |
 | 捕捉 | 独立后台线程、MSS 区域截图、RapidOCR 本地识别 |
-| 叙事 | 角色卡、离线示意 / Responses API / Chat Completions |
+| 叙事 | 角色卡、流式生成、离线示意 / Responses API / Chat Completions 自动识别 |
 | 存储 | SQLite 故事图、按节点与人物隔离的对话 |
 | 外部接入 | 可选 FastAPI，Bearer 认证、Pydantic schema、原子去重 |
 | 模拟实验 | Pydantic 结构化行动、规则裁决、事件归约、私有记忆与审计 |
@@ -146,26 +154,27 @@ whatifstarrail metrics RUN_ID
 whatifstarrail export RUN_ID
 ```
 
-模拟器支持暂停续跑、状态哈希验证、默认脱敏导出，以及显式选择的完整研究 trace 导出。见 [两分钟模拟演示](docs/demo_guide.zh-CN.md)、[架构](docs/architecture.md) 和 [实现记录](docs/implementation_plan.zh-CN.md)。
+模拟器支持暂停续跑、状态哈希验证、默认脱敏导出，以及显式选择的完整研究 trace 导出。`heuristic` 策略的台词、提问对象等由种子决定（同一种子可复现，换种子会得到不同对白），`scripted` 固定不受种子影响，作为基线；`llm` 策略走 JSON 模式并逐条校验，失败时退回离线行动，CLI 与页面会列出每类回退的次数和原因。见 [两分钟模拟演示](docs/demo_guide.zh-CN.md)、[架构](docs/architecture.md) 和 [实现记录](docs/implementation_plan.zh-CN.md)。
 
 ## 配置
 
-启用模型前，在启动服务的终端设置环境变量。PowerShell 示例：
+把 `.env.example` 复制为 `.env` 并填写，启动时自动读取（终端里已设置的同名变量优先）：
 
-```powershell
-$env:OPENAI_API_KEY = "你的密钥"
-$env:ASTRAL_OPENAI_MODEL = "你有权限使用的模型名称"
-whatifstarrail ui
+```dotenv
+OPENAI_API_KEY=你的密钥
+ASTRAL_OPENAI_MODEL=你有权限使用的模型名称
+# DeepSeek、通义千问、Ollama 等兼容服务再加：
+OPENAI_BASE_URL=https://api.deepseek.com
 ```
 
-macOS / Linux 使用 `export NAME="value"`。随后在「连接与设置」保存模型名称与协议，并打开侧栏「使用模型生成」。支持 Responses API 与 Chat Completions；界面保存的模型名称优先于环境变量。
+协议默认自动：设置了 `OPENAI_BASE_URL` 走 Chat Completions，否则走 OpenAI Responses API。在「连接与设置」可以改模型名、手动指定协议，并「⚡ 测试连接」；界面保存的模型名称优先于环境变量。
 
 | 变量 | 用途 |
 | --- | --- |
 | `OPENAI_API_KEY` | 在线模型凭据，仅从本地环境读取 |
 | `OPENAI_BASE_URL` | 可选兼容端点，使用该服务对应的密钥 |
 | `ASTRAL_OPENAI_MODEL` | 伴游生成与模拟策略使用的模型名称 |
-| `ASTRAL_COMPANION_DATABASE` | 伴游数据库，默认 `runs/companion.sqlite` |
+| `ASTRAL_COMPANION_DATABASE` | 伴游数据库，默认 `runs/companion.sqlite`（相对路径以项目根目录为准） |
 | `ASTRAL_DATABASE` | 多人物模拟数据库，默认 `runs/astral.sqlite` |
 | `WHATIF_BRIDGE_TOKEN` | 可选桥接服务的 Bearer 令牌，至少 24 字符 |
 
@@ -178,9 +187,12 @@ macOS / Linux 使用 `export NAME="value"`。随后在「连接与设置」保�
 ```bash
 python -m pytest
 python -m ruff check .
+whatifstarrail eval-companion -m 生成模型 --judge 评审模型   # 需要模型密钥
 ```
 
-覆盖分支隔离、对话持久化、OCR 稳帧去重、后台采集停止与错误恢复边界、归档完整性、并发事件去重、API 认证、模型上下文边界、完整页面交互，以及模拟器回放一致性和导出行为。测试使用离线或模拟模型，不代表已验证真实游戏画面或在线模型质量。
+`eval-companion` 用 [14 个场景用例](evals/companion_cases.yaml) 测伴游生成：长度、纯文本、标题、不泄露旁支与未来剧情、不执行 OCR 注入等确定性检查，加上由另一个模型按人物、扎根、文笔三项打分。结果与方法见 [伴游生成评测](docs/eval-companion.zh-CN.md)。
+
+单元与页面测试覆盖分支隔离、对话持久化、OCR 稳帧去重、后台采集停止与错误恢复边界、归档完整性、并发事件去重、API 认证、模型上下文边界、完整页面交互，以及模拟器回放一致性和导出行为。测试使用离线或模拟模型，不代表已验证真实游戏画面或在线模型质量。
 
 ## 当前边界
 
@@ -203,8 +215,10 @@ app/
   companion.css             伴游工作台独立样式
   assets/                   角色素材与界面资源
 src/astral_agents/
-  companion.py              故事图、OCR 缓冲、对话与生成
+  companion.py              故事图、OCR 缓冲、提示词与流式生成
+  companion_eval.py         伴游生成评测
   companion_models.py       节点、归档、角色卡与接入契约
+  env.py                    .env 读取与默认数据库路径
   capture_service.py        后台采集生命周期与状态
   bridge_api.py             本地认证 API
   domain/                   数据模型与不变量
@@ -214,6 +228,7 @@ src/astral_agents/
   narrative/                已确认事件驱动的章节生成
   evaluation/               自动评估与审计
   cli.py                    命令行入口
+evals/                      伴游评测用例
 scenarios/sealed_transport/ 内置原创调查场景
 tests/                      单元、集成与页面测试
 docs/                       使用指南、架构与实现记录

@@ -42,6 +42,9 @@ All four observations are built before any action is applied. This prevents char
 ## Determinism
 
 - The offline policy uses a local actor-specific random source derived from `seed + round + actor_id`.
+  For `heuristic` the seed picks dialogue lines, question targets and which character restates
+  the premise in round 1, so different seeds produce different but reproducible runs; `scripted`
+  deliberately ignores the seed as a fixed baseline; for `llm` it only affects offline fallbacks.
 - Event IDs are stable for a given action order.
 - Dictionaries are serialized with stable key ordering.
 - The state digest excludes operational `run_id` and the chain hash.
@@ -89,9 +92,9 @@ The prototype retrieval service reads only `(run_id, owner_id)` candidates, then
 
 ## Optional OpenAI provider
 
-The provider uses structured output parsed into a narrow `DecisionDraft`. Actor ID, round number and action ID are assigned by application code. The model receives no `WorldState`, no other character profile, no other memory collection and no state-mutation tool.
+The provider calls Chat Completions in JSON mode with `prompts/character_decision/system_v2.txt` (any OpenAI-compatible endpoint via `OPENAI_BASE_URL`); if a provider rejects `response_format` with 400/422 it retries once without it. The reply is stripped of code fences, the outermost JSON object is extracted and validated into a narrow `DecisionDraft`. Actor ID, round number and action ID are assigned by application code. The model receives no `WorldState`, no other character profile, no other memory collection and no state-mutation tool. One client (45 s read / 10 s connect timeout) is created per `run()` call and closed afterwards.
 
-If the API key is absent, the request fails, structured output is missing, or evidence references are illegal, the provider records an error trace and returns the offline fallback action.
+Evidence the model cites is filtered to what that character may cite — its current observation window plus the source events of its own memories — and every dropped id is noted in the trace. If the API key is absent, the request fails, or the JSON is invalid, the provider returns the offline fallback action and records one of twelve fallback reasons (missing key, timeout, authentication, rate limit, invalid JSON, schema mismatch, …) with secrets redacted. The CLI and the page report calls, successes and fallbacks per reason (`model_calls_succeeded`, `model_fallbacks`, `model_fallback_reasons`).
 
 ## Export privacy
 

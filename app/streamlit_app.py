@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import base64
 import html
 import os
 import sys
@@ -17,6 +16,7 @@ if str(ROOT / "app") not in sys.path:
 
 from astral_agents.config import load_scenario  # noqa: E402
 from astral_agents.domain.models import RunConfig, RunStatus  # noqa: E402
+from astral_agents.env import companion_database, load_local_env, simulation_database  # noqa: E402
 from astral_agents.evaluation.metrics import evaluate_run  # noqa: E402
 from astral_agents.exporter import DISCLAIMER, build_demo_archive  # noqa: E402
 from astral_agents.simulation.engine import SimulationEngine  # noqa: E402
@@ -29,6 +29,7 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded",
 )
+load_local_env()
 
 CSS = """
 <style>
@@ -282,10 +283,9 @@ p, label, [data-testid="stCaptionContainer"] { color: #b9c7d9; }
 }
 .layer-title {font-weight:760;color:var(--text);margin-bottom:.45rem;}
 .layer-copy {font-size:.82rem;color:#9eb0c6;line-height:1.55;}
-.sidebar-brand { padding:.25rem 0 1rem; }
-.sidebar-mark {color:var(--amber);font-size:1.45rem;text-shadow:0 0 20px rgba(249,215,134,.45);}
-.sidebar-title {color:var(--text);font-weight:760;font-size:1.05rem;}
-.sidebar-caption {color:#7289a2;font-size:.72rem;line-height:1.45;margin-top:.3rem;}
+.link-brand {font-size:1.15rem;font-weight:780;color:#fff;letter-spacing:.02em;margin:2px 0 4px}
+.link-brand span {color:#dcc293}
+.link-sub {color:#9aa6c2;font-size:.76rem;line-height:1.7;margin-bottom:10px}
 .legal {
   margin-top:1rem;padding-top:1rem;border-top:1px solid var(--line);
   color:#647b94;font-size:.66rem;line-height:1.45;
@@ -315,6 +315,10 @@ div[data-testid="stTabs"] button[aria-selected="true"] {
 }
 .stButton > button[kind="primary"] {
   background:linear-gradient(135deg,#4ddce3,#6078e8);border:none;color:#07131d;font-weight:800;
+}
+.stButton > button:disabled, .stButton > button:disabled:hover,
+.stDownloadButton > button:disabled, .stDownloadButton > button:disabled:hover {
+  opacity:.4; filter:saturate(.3); transform:none; box-shadow:none; cursor:not-allowed;
 }
 .character-dossier {
   position:relative; min-height:35rem; overflow:hidden;
@@ -396,17 +400,36 @@ div[data-testid="stTabs"] button[aria-selected="true"] {
 """
 st.markdown(CSS, unsafe_allow_html=True)
 
-workspace = st.sidebar.radio("工作台", ["多人物模拟", "星铁伴游"],
-                             index=0 if st.query_params.get("mode") == "simulation" else 1)
+st.sidebar.markdown(
+    '<div class="link-brand"><span>✦</span> WhatIfStarRail</div>'
+    '<div class="link-sub">星铁如果说 · 每一个如果，都值得一条新的轨道。</div>',
+    unsafe_allow_html=True,
+)
+workspace = st.sidebar.radio("工作台", ["星铁伴游", "多人物模拟"], horizontal=True, key="workspace",
+                             index=1 if st.query_params.get("mode") == "simulation" else 0)
 if workspace == "星铁伴游":
     from companion_ui import render
 
-    if "pending_story" in st.session_state:
-        st.session_state.story_selected = st.session_state.pop("pending_story")
-    render(Path(os.getenv("ASTRAL_COMPANION_DATABASE", ROOT / "runs" / "companion.sqlite")))
+    render(companion_database())
     st.stop()
 
-DB_PATH = Path(os.getenv("ASTRAL_DATABASE", ROOT / "runs" / "astral.sqlite"))
+DB_PATH = simulation_database()
+
+import re  # noqa: E402
+
+from companion_ui import media as media_uri  # noqa: E402  (cached, downscaled WebP)
+from pydantic import ValidationError  # noqa: E402
+
+from astral_agents.evaluation.metrics import summarize_model_calls  # noqa: E402
+from astral_agents.exporter import redaction_reason  # noqa: E402
+from astral_agents.simulation.engine import (  # noqa: E402
+    TERMINAL_STATUSES,
+    IncompatibleRunError,
+    StoryBackgroundError,
+)
+from astral_agents.simulation.policies import FALLBACK_REASON_LABELS  # noqa: E402
+from astral_agents.storage.repository import ConcurrentRunUpdateError  # noqa: E402
+
 ASSET_DIR = ROOT / "app" / "assets"
 AI_HERO_ART = ASSET_DIR / "ui" / "march-comm-hero-v1.png"
 OFFICIAL_CHARACTER_URL = "https://hsr.hoyoverse.com/zh-cn/character"
@@ -432,12 +455,6 @@ CHARACTER_MEDIA = {
         "cv": "彭博",
     },
 }
-
-
-@st.cache_data(show_spinner=False)
-def image_data_uri(path: str) -> str:
-    encoded = base64.b64encode(Path(path).read_bytes()).decode("ascii")
-    return f"data:image/png;base64,{encoded}"
 
 
 @st.cache_resource
@@ -476,50 +493,110 @@ def select_run(run_id: str) -> None:
     st.session_state.selected_run = run_id
 
 
+ACTION_LABELS = {
+    "investigate": "现场核验",
+    "reveal": "共享证据",
+    "move": "位置转移",
+    "use_resource": "系统操作",
+    "ask": "询问",
+    "speak": "发言",
+    "negotiate": "协商",
+    "assist": "协助",
+    "oppose": "反对",
+    "conceal": "隐瞒",
+    "wait": "观察",
+}
+POLICY_LABELS = {
+    "heuristic": "离线启发式（推荐）",
+    "scripted": "固定示例轨迹",
+    "llm": "LLM 实时决策（OpenAI 兼容）",
+}
+POLICY_SHORT = {"heuristic": "启发式", "scripted": "固定轨迹", "llm": "LLM"}
+REDACTED_LINE = "〔该行动触发私密边界审计，内容已隐藏〕"
+
+
+def flash(message: str, kind: str = "error") -> None:
+    """Keep a message across the st.rerun() that follows every action button."""
+    st.session_state.flash = (kind, message)
+
+
+CANARY_PATTERN = re.compile(r"[A-Z0-9]+-CANARY-[A-Z0-9-]+")
+
+
+def mask_canaries(text: str) -> str:
+    """Hide audit canaries in displayed memories; audit mode shows them verbatim."""
+    return CANARY_PATTERN.sub("〔已隐藏〕", text)
+
+
+def public_line(action, findings) -> str:
+    """The dialogue line that may be shown; leaked model text is never rendered."""
+    if redaction_reason(action, findings):
+        return REDACTED_LINE
+    return action.public_content or "我会继续观察。"
+
+
+def model_call_note(traces) -> str:
+    """One-line LLM health summary, e.g. "模型调用 4 · 回退 1（输出不是合法 JSON×1）"."""
+    summary = summarize_model_calls(list(traces))
+    if not summary["calls"]:
+        return ""
+    reasons = "、".join(
+        f"{FALLBACK_REASON_LABELS.get(reason, reason)}×{count}"
+        for reason, count in summary["reasons"].items()
+    )
+    note = f"模型调用 {summary['calls']} · 回退离线策略 {summary['fallbacks']}"
+    return f"{note}（{reasons}）" if reasons else note
+
+
 def create_run(*, complete: bool) -> None:
     policy = st.session_state.get("policy", "heuristic")
     if policy == "llm" and not os.getenv("OPENAI_API_KEY"):
         policy = "heuristic"
-    run_id = engine.create_run(
-        RunConfig(
-            scenario_id=bundle.scenario.id,
-            seed=int(st.session_state.get("seed", 42)),
-            policy=policy,
-            memory_strategy=st.session_state.get(
-                "memory_strategy", "event_retrieval"
-            ),
-            model=os.getenv("ASTRAL_OPENAI_MODEL", "gpt-5.6-sol"),
-            story_background=st.session_state.get(
-                "story_background",
-                bundle.scenario.premise,
-            ),
+    try:
+        run_id = engine.create_run(
+            RunConfig(
+                scenario_id=bundle.scenario.id,
+                seed=int(st.session_state.get("seed", 42)),
+                policy=policy,
+                memory_strategy=st.session_state.get(
+                    "memory_strategy", "event_retrieval"
+                ),
+                model=os.getenv("ASTRAL_OPENAI_MODEL", "gpt-5.6-sol"),
+                story_background=st.session_state.get(
+                    "story_background",
+                    bundle.scenario.premise,
+                ),
+            )
         )
-    )
+    except StoryBackgroundError as exc:
+        flash(str(exc))
+        return
+    except ValidationError:
+        flash("故事背景过长或参数无效，请缩短到 8000 字以内后再新建。")
+        return
+    select_run(run_id)
     if complete:
         advance_live(run_id)
-    select_run(run_id)
 
 
 def advance_live(run_id: str, rounds: int | None = None) -> None:
     live = st.status("通讯频道已建立 · 等待角色回应…", expanded=True)
-    completed = 0
-    while rounds is None or completed < rounds:
-        current = repository.get_state(run_id)
-        if current.status in {
-            RunStatus.SUCCEEDED,
-            RunStatus.FAILED,
-            RunStatus.BLOCKED,
-        }:
-            break
-        record = engine.step(run_id)
-        completed += 1
+
+    def show(record) -> None:
         live.markdown(f"**ROUND {record.round_no:02d}**")
         for action in record.actions:
             profile = bundle.character_map[action.actor_id]
-            live.write(
-                f"{profile.display_name}："
-                f"{action.public_content or '我会继续观察。'}"
-            )
+            live.write(f"{profile.display_name}：{public_line(action, record.findings)}")
+        note = model_call_note(record.model_calls)
+        if note:
+            live.caption(note)
+
+    try:
+        engine.run(run_id, rounds=rounds, on_round=show)
+    except ConcurrentRunUpdateError:
+        flash("另一个页面刚刚推进了同一档案，本轮未提交；页面已刷新到最新状态。", "warning")
+    except IncompatibleRunError:
+        flash("该档案与当前场景配置不一致，只能查看，不能继续推进。")
     final_state = repository.get_state(run_id)
     live.update(
         label=f"通讯同步完成 · 第 {final_state.round_no} 轮",
@@ -529,18 +606,7 @@ def advance_live(run_id: str, rounds: int | None = None) -> None:
 
 
 def dialogue_feed_markup(records: list, *, limit_rounds: int = 6) -> str:
-    action_labels = {
-        "investigate": "现场核验",
-        "reveal": "共享证据",
-        "move": "位置转移",
-        "use_resource": "系统操作",
-        "ask": "询问",
-        "speak": "发言",
-        "negotiate": "协商",
-        "assist": "协助",
-        "oppose": "反对",
-        "wait": "观察",
-    }
+    action_labels = ACTION_LABELS
     visible = records[-limit_rounds:]
     parts = [
         '<div class="comms-shell"><div class="comms-head">'
@@ -552,6 +618,10 @@ def dialogue_feed_markup(records: list, *, limit_rounds: int = 6) -> str:
             f'<div class="comms-round">ROUND {record.round_no:02d} · '
             f'{len(record.actions)} ACTIVE AGENTS</div>'
         )
+        if not record.actions:
+            parts.append(
+                '<div class="comms-narration">本轮在决策前被审计阻断，没有角色发言。</div>'
+            )
         for action in record.actions:
             profile = bundle.character_map[action.actor_id]
             caused = next(
@@ -562,7 +632,7 @@ def dialogue_feed_markup(records: list, *, limit_rounds: int = 6) -> str:
                 ),
                 None,
             )
-            dialogue = action.public_content or "我会继续观察。"
+            dialogue = public_line(action, record.findings)
             parts.append(
                 f'<div class="comms-entry" style="--actor-color:{profile.color}">'
                 f'<div class="comms-sigil">{profile.sigil}</div><div>'
@@ -583,17 +653,7 @@ def dialogue_feed_markup(records: list, *, limit_rounds: int = 6) -> str:
 
 
 with st.sidebar:
-    st.markdown(
-        """
-        <div class="sidebar-brand">
-          <div class="sidebar-mark">✦</div>
-          <div class="sidebar-title">ASTRAL / 星轨观测站</div>
-          <div class="sidebar-caption">叙事智能体任务终端<br>SEALED ROUTE · 01</div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-    st.caption("场景")
+    st.caption("场景 · 原创封闭调查实验")
     st.selectbox(
         "场景",
         [bundle.scenario.title],
@@ -602,18 +662,27 @@ with st.sidebar:
     )
     st.selectbox(
         "运行策略",
-        ["heuristic", "scripted", "llm"],
-        format_func={
-            "heuristic": "离线启发式（推荐）",
-            "scripted": "固定示例轨迹",
-            "llm": "OpenAI 实时决策",
-        }.get,
+        list(POLICY_LABELS),
+        format_func=POLICY_LABELS.get,
         key="policy",
     )
-    if st.session_state.policy == "llm" and not os.getenv("OPENAI_API_KEY"):
-        st.warning("未配置 OPENAI_API_KEY；新运行会安全回退到离线策略。")
+    if st.session_state.policy == "llm":
+        if os.getenv("OPENAI_API_KEY"):
+            st.caption(
+                f"模型 · {os.getenv('ASTRAL_OPENAI_MODEL', 'gpt-5.6-sol')}；"
+                "失败的调用会回退离线策略，并在运行台显示次数与原因。"
+            )
+        else:
+            st.warning("未配置 OPENAI_API_KEY；新档案会改用离线启发式策略。")
     with st.expander("实验参数", expanded=False):
-        st.number_input("随机种子", min_value=0, max_value=999999, value=42, key="seed")
+        st.number_input(
+            "随机种子",
+            min_value=0,
+            max_value=999999,
+            value=42,
+            key="seed",
+            help="离线启发式下决定台词轮换与同场询问对象；固定示例轨迹不受影响；LLM 模式无法逐字复现。",
+        )
         st.selectbox(
             "记忆策略",
             ["event_retrieval", "recent_only", "none"],
@@ -630,6 +699,7 @@ with st.sidebar:
             "本次故事背景",
             value=bundle.scenario.premise,
             height=180,
+            max_chars=8000,
             key="story_background",
             help=(
                 "新建运行时会固化到该档案，并作为所有角色共同知道的背景；"
@@ -640,17 +710,18 @@ with st.sidebar:
     quick_col, blank_col = st.columns(2)
     with quick_col:
         if st.button("快速演示", type="primary", width="stretch"):
-            with st.spinner("正在重建 10 轮事件链…"):
+            with st.spinner("正在新建档案并一路推进到结局…"):
                 create_run(complete=True)
             st.rerun()
     with blank_col:
-        if st.button("单步新建", width="stretch"):
+        if st.button("逐轮新建", width="stretch"):
             create_run(complete=False)
             st.rerun()
 
     runs = repository.list_runs()
     if runs:
         run_options = [item["run_id"] for item in runs]
+        run_rows = {row["run_id"]: row for row in runs}
         current_id = st.session_state.get("selected_run")
         if current_id not in run_options:
             current_id = run_options[0]
@@ -660,8 +731,9 @@ with st.sidebar:
             run_options,
             index=run_options.index(current_id),
             format_func=lambda item: (
-                f"{item.split('-')[-1]} · "
-                f"R{next(row['current_round'] for row in runs if row['run_id'] == item):02d}"
+                f"{item.split('-')[-1]} · R{run_rows[item]['current_round']:02d} · "
+                f"{POLICY_SHORT.get(run_rows[item]['policy'], run_rows[item]['policy'])}"
+                f" · 种子 {run_rows[item]['seed']}"
             ),
         )
         if selected != st.session_state.get("selected_run"):
@@ -670,9 +742,14 @@ with st.sidebar:
     st.markdown(f'<div class="legal">{html.escape(DISCLAIMER)}</div>', unsafe_allow_html=True)
 
 
+pending_flash = st.session_state.pop("flash", None)
+if pending_flash:
+    flash_kind, flash_message = pending_flash
+    (st.warning if flash_kind == "warning" else st.error)(flash_message)
+
 selected_run = st.session_state.get("selected_run")
 if not selected_run:
-    ai_hero = image_data_uri(str(AI_HERO_ART))
+    ai_hero = media_uri(str(AI_HERO_ART), 1600, 80)
     st.markdown(
         f"""
         <div class="mission-stage ai-stage" style="background-image:url('{ai_hero}')">
@@ -707,7 +784,7 @@ if not selected_run:
                 f'<div class="layer-copy">{copy}</div></div>',
                 unsafe_allow_html=True,
             )
-    st.info("从左侧点击“快速演示”可直接加载完整轨迹；点击“单步新建”可亲自推进每一轮。")
+    st.info("从左侧点击“快速演示”可直接生成完整轨迹；点击“逐轮新建”可亲自推进每一轮。")
     st.stop()
 
 state = repository.get_state(selected_run)
@@ -715,7 +792,25 @@ manifest = repository.get_manifest(selected_run)
 label, label_class = status_label(state.status)
 metrics = evaluate_run(repository, selected_run)
 run_code = selected_run.split("-")[-1].upper()
-himeko_art = image_data_uri(str(CHARACTER_MEDIA["himeko"]["art"]))
+max_rounds = manifest.max_rounds or bundle.scenario.max_rounds
+# Runs created before a scenario YAML edit can be viewed but not advanced or replayed.
+compatible = (
+    manifest.scenario_id == bundle.scenario.id
+    and manifest.scenario_version == bundle.scenario.version
+    and manifest.config_digest == bundle.config_digest
+)
+if metrics["critical_findings"]:
+    continuity_pill = f'<span class="pill error">✕ 严重问题 {metrics["critical_findings"]}</span>'
+else:
+    continuity_pill = '<span class="pill ok">✓ 连续性检查通过</span>'
+if manifest.policy == "llm":
+    llm_pill = (
+        f'<span class="pill {"warn" if metrics["model_fallbacks"] else "ok"}">'
+        f'LLM 回退 {metrics["model_fallbacks"]}/{metrics["model_calls"]}</span>'
+    )
+else:
+    llm_pill = f'<span class="pill">{html.escape(POLICY_SHORT.get(manifest.policy, manifest.policy))}</span>'
+himeko_art = media_uri(str(CHARACTER_MEDIA["himeko"]["art"]), 900)
 story_excerpt = " ".join(
     (state.story_background or bundle.scenario.premise).split()
 )
@@ -731,9 +826,10 @@ st.markdown(
         <div class="mission-sub">{html.escape(story_excerpt)}</div>
         <div class="status-row">
           <span class="pill {label_class}">● {label}</span>
-          <span class="pill">第 {state.round_no} / {bundle.scenario.max_rounds} 轮</span>
-          <span class="pill ok">✓ 状态有效</span>
+          <span class="pill">第 {state.round_no} / {max_rounds} 轮</span>
+          {continuity_pill}
           <span class="pill {'error' if metrics['leakage_findings'] else 'ok'}">越界知情 {metrics['leakage_findings']}</span>
+          {llm_pill}
           <span class="pill">种子 {manifest.seed}</span>
         </div>
       </div>
@@ -746,18 +842,23 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-terminal = state.status in {RunStatus.SUCCEEDED, RunStatus.FAILED, RunStatus.BLOCKED}
+terminal = state.status in TERMINAL_STATUSES
+locked = terminal or not compatible
+if not compatible:
+    st.warning(
+        "这个档案建于另一版场景配置，当前只能查看；推进与全量重放需要用建档时的配置。"
+    )
 control_1, control_2, control_3, spacer = st.columns([1, 1, 1.15, 3])
 with control_1:
-    if st.button("推进一轮", type="primary", disabled=terminal, width="stretch"):
+    if st.button("推进一轮", type="primary", disabled=locked, width="stretch"):
         advance_live(selected_run, rounds=1)
         st.rerun()
 with control_2:
-    if st.button("推进三轮", disabled=terminal, width="stretch"):
+    if st.button("推进三轮", disabled=locked, width="stretch"):
         advance_live(selected_run, rounds=3)
         st.rerun()
 with control_3:
-    if st.button("运行至结局", disabled=terminal, width="stretch"):
+    if st.button("运行至结局", disabled=locked, width="stretch"):
         advance_live(selected_run)
         st.rerun()
 
@@ -808,15 +909,9 @@ with tabs[0]:
             st.info("尚未推进。首轮将从同一个世界快照为四名角色分别构建观察包。")
         else:
             record = repository.get_round(selected_run, state.round_no)
-            action_cols = st.columns(4)
-            action_labels = {
-                "investigate": "调查",
-                "reveal": "共享",
-                "move": "移动",
-                "use_resource": "修复",
-                "ask": "询问",
-                "wait": "观察",
-            }
+            if not record.actions:
+                st.warning("本轮在角色决策前被审计阻断，没有提交任何行动。")
+            action_cols = st.columns(len(record.actions)) if record.actions else []
             for column, action in zip(
                 action_cols, record.actions, strict=True
             ):
@@ -837,15 +932,20 @@ with tabs[0]:
                             <span class="sigil">{profile.sigil}</span>
                             <div>
                               <div class="actor-name">{html.escape(profile.display_name)}</div>
-                              <div class="action-type">{action_labels.get(action.action_type.value, action.action_type.value)}</div>
+                              <div class="action-type">{ACTION_LABELS.get(action.action_type.value, action.action_type.value)}</div>
                             </div>
                           </div>
-                          <div class="action-body">{html.escape(action.rationale or '依据当前观察选择保守行动。')}</div>
-                          <div class="action-result">→ {html.escape(caused.public_summary if caused and caused.public_summary else '已记录行动意图')}</div>
+                          <div class="action-body">“{html.escape(public_line(action, record.findings))}”</div>
+                          <div class="action-result">→ {html.escape(caused.public_summary if caused and caused.public_summary else '本轮事件未被应用')}</div>
                         </div>
                         """,
                         unsafe_allow_html=True,
                     )
+            round_note = model_call_note(record.model_calls)
+            if round_note:
+                st.caption(f"本轮 {round_note}。决策理由见「角色视角」。")
+            elif record.actions:
+                st.caption("决策理由与证据链见「角色视角」。")
         st.write("")
         st.subheader("人员位置")
         location_cols = st.columns(len(bundle.scenario.locations))
@@ -897,7 +997,8 @@ with tabs[0]:
     st.subheader("已确认事件时间线")
     timeline = repository.get_events(selected_run)[-14:]
     for event in reversed(timeline):
-        visibility = "所有人可见" if "public" in event.tags else f"{len(event.observers)} 名现场角色可见"
+        witnesses = set(event.observers) | set(event.participants)
+        visibility = "所有人可见" if "public" in event.tags else f"{len(witnesses)} 名角色可见"
         st.markdown(
             f"""
             <div class="timeline-item">
@@ -957,7 +1058,7 @@ with tabs[1]:
         st.markdown(
             f"""
             <div class="character-dossier" style="--actor-color:{profile.color}">
-              <img src="{image_data_uri(str(media['art']))}" alt="{html.escape(profile.display_name)}官方角色立绘">
+              <img src="{media_uri(str(media['art']), 900)}" alt="{html.escape(profile.display_name)}官方角色立绘">
               <div class="dossier-copy">
                 <div class="dossier-role">{profile.sigil} · {html.escape(profile.strategy.role)}</div>
                 <div class="dossier-name">{html.escape(profile.display_name)}</div>
@@ -989,14 +1090,21 @@ with tabs[1]:
             st.json(observation.model_dump(mode="json"))
     with role_right:
         st.subheader("为什么做出这个行动")
-        if current_record:
-            action = next(
+        action = next(
+            (
                 item
-                for item in current_record.actions
+                for item in (current_record.actions if current_record else [])
                 if item.actor_id == selected_character
+            ),
+            None,
+        )
+        if action:
+            redacted = redaction_reason(action, current_record.findings)
+            action_name = ACTION_LABELS.get(action.action_type.value, action.action_type.value)
+            st.markdown(f"**行动** · {action_name} `{action.action_type.value}`")
+            st.markdown(
+                f"**理由** · {REDACTED_LINE if redacted else action.rationale or '—'}"
             )
-            st.markdown(f"**行动** · `{action.action_type.value}`")
-            st.markdown(f"**理由** · {action.rationale}")
             st.markdown(
                 f"**证据事件** · {', '.join(action.evidence_event_ids) or '无直接引用'}"
             )
@@ -1005,6 +1113,26 @@ with tabs[1]:
                 for hit in current_record.retrievals.get(selected_character, [])
             ]
             st.markdown(f"**本轮检索记忆** · {len(hit_ids)} 条")
+            trace = next(
+                (
+                    item
+                    for item in current_record.model_calls
+                    if item.actor_id == selected_character
+                ),
+                None,
+            )
+            if trace and trace.fell_back:
+                reason = FALLBACK_REASON_LABELS.get(
+                    trace.fallback_reason or "", trace.fallback_reason or "调用失败"
+                )
+                st.warning(f"本轮模型未给出可用决策（{reason}），由离线策略代为行动。")
+            elif trace:
+                st.caption(
+                    f"决策来源 · {trace.model} · {trace.duration_ms} ms · "
+                    f"{trace.input_tokens}+{trace.output_tokens} tokens"
+                )
+        elif current_record:
+            st.caption("本轮在角色决策前被审计阻断。")
         else:
             st.caption("推进一轮后显示决策证据链。")
         st.write("")
@@ -1015,7 +1143,7 @@ with tabs[1]:
                 with st.expander(
                     f"R{memory.created_round:02d} · {memory.kind.value} · {source}"
                 ):
-                    st.write(memory.content)
+                    st.write(memory.content if audit_mode else mask_canaries(memory.content))
                     st.caption(
                         f"显著度 {memory.salience:.2f} · 可见性 {memory.visibility.value} · "
                         f"标签 {' / '.join(memory.tags)}"
@@ -1101,12 +1229,21 @@ with tabs[2]:
                 f"timeline_hash={replay_state.timeline_hash}"
             )
     else:
-        st.info("轮 0 包含登舰简报和四条定向私密 briefing，尚未产生角色行动。")
-    replay_result = engine.replay(selected_run)
-    st.success(
-        f"全量重放 {'通过' if replay_result.matched else '失败'} · "
-        f"{replay_result.rounds_replayed} 轮 · {replay_result.actual_digest}"
-    )
+        st.info("轮 0 包含登舰简报和四条定向私密简报，尚未产生角色行动。")
+    if not compatible:
+        st.info("该档案建于另一版场景配置，跳过全量重放校验。")
+    else:
+        replay_result = engine.replay(selected_run)
+        replay_summary = (
+            f"{replay_result.rounds_replayed} 轮 · {replay_result.actual_digest}"
+        )
+        if replay_result.matched:
+            st.success(f"全量重放通过 · {replay_summary}")
+        else:
+            st.error(
+                f"全量重放不一致 · {replay_summary}（保存的摘要为 "
+                f"{replay_result.expected_digest}，事件表可能被改动）"
+            )
 
 with tabs[3]:
     episodes = repository.get_episodes(selected_run)
@@ -1163,7 +1300,20 @@ with tabs[3]:
             {"指标": "章节事件覆盖率", "结果": f"{metrics['narrative_event_coverage']:.0%}"},
             {"指标": "确定性摘要", "结果": metrics["final_state_digest"]},
         ]
+        if metrics["model_calls"]:
+            metric_rows.insert(
+                0,
+                {
+                    "指标": "LLM 决策 / 回退",
+                    "结果": f"{metrics['model_calls_succeeded']} / {metrics['model_fallbacks']}",
+                },
+            )
         st.dataframe(metric_rows, width="stretch", hide_index=True)
+        if metrics["model_fallbacks"]:
+            st.caption(model_call_note(
+                trace for record in repository.get_rounds(selected_run)
+                for trace in record.model_calls
+            ))
 
 with tabs[4]:
     st.subheader("三层信息，不让模型混在一起")

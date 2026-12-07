@@ -88,8 +88,21 @@ def build_observation(
         accessible_event_ids=sorted(set(accessible_ids)),
         active_goals=profile.goals,
         open_threads=list(state.open_threads),
-        allowed_actions=list(ActionType),
+        # CONCEAL has no adjudication rule yet, so it is not offered to agents.
+        allowed_actions=[item for item in ActionType if item != ActionType.CONCEAL],
+        adjacent_locations=sorted(bundle.scenario.adjacency.get(current_location, [])),
+        repairable_resources=repairable_resource_ids(bundle),
     )
+
+
+def repairable_resource_ids(bundle: ScenarioBundle) -> list[str]:
+    """Resources a use_resource action may restore; evidence can only be earned."""
+    evidence = bundle.scenario.resolution.evidence_resource
+    return [
+        resource.id
+        for resource in bundle.scenario.resources
+        if resource.repairable and resource.id != evidence
+    ]
 
 
 def _event_view(event: CanonicalEvent) -> dict[str, object]:
