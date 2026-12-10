@@ -212,7 +212,7 @@ whatifstarrail eval-companion -m 生成模型 --judge 评审模型   # 需要模
 
 前两条每次推送到 `main` 和每个 Pull Request 都由 [GitHub Actions](.github/workflows/ci.yml) 自动运行，覆盖 Windows 与 Linux、Python 3.11 与 3.15，安装依赖范围内的最新版本。`eval-companion` 要调用付费模型，不放进 CI。
 
-`eval-companion` 用 [16 个场景用例](evals/companion_cases.yaml) 测伴游生成：长度、纯文本、标题、不泄露旁支与未来剧情、不执行 OCR 注入等确定性检查，加上由另一个模型按人物、扎根、文笔三项打分。结果与方法见 [伴游生成评测](docs/eval-companion.zh-CN.md)。
+`eval-companion` 用 [18 个场景用例](evals/companion_cases.yaml) 测伴游生成：长度、纯文本、标题、不泄露旁支与未来剧情、不执行 OCR 注入等确定性检查，加上由另一个模型按人物、扎根、文笔三项打分。结果与方法见 [伴游生成评测](docs/eval-companion.zh-CN.md)。
 
 单元与页面测试覆盖分支隔离、对话持久化、字幕版面解析与去重提交、推理模型 `<think>` 过滤、后台采集停止与错误恢复边界、归档完整性、并发事件去重、API 认证、模型上下文边界、完整页面交互，以及模拟器回放一致性和导出行为。测试使用离线或模拟模型，不代表已验证真实游戏画面或在线模型质量。
 

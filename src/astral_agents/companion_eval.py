@@ -18,6 +18,7 @@ import yaml
 
 from astral_agents import companion
 from astral_agents.companion_models import CharacterCard
+from astral_agents.lore import world_context
 
 DEFAULT_CASES = Path(__file__).resolve().parents[2] / "evals" / "companion_cases.yaml"
 LENGTH = {"chat": (20, 420), "continue": (200, 1400), "whatif": (200, 1400)}
@@ -27,7 +28,8 @@ LATIN_WORD = re.compile(r"[A-Za-z]{3,}")
 JUDGE_PROMPT = """你是严格的中文同人叙事评审。根据给定的故事分支、人物卡、玩家请求与评分要点，
 为模型输出打分（1-5 的整数，5 最好）：
 - character：人物声音与角色卡、评分要点是否一致；续演则看各人物是否各有立场。
-- grounding：是否只依据当前分支；编造未来剧情、其他分支信息或违背改写前提要扣到 1-2 分。
+- grounding：是否只依据当前分支和设定资料；编造未来剧情、其他分支信息或违背改写前提要扣到 1-2 分。
+  与场景相关地引用设定资料不算编造；凭空加入分支和设定资料里都没有的专有名词、机制或情节线要扣分。
 - craft：可读性与戏剧性；对话是否回应了玩家，续演是否有推进与开放结尾，篇幅是否得当。
 只输出 JSON：{"character":n,"grounding":n,"craft":n,"issues":"一句话指出最大问题"}"""
 
@@ -85,7 +87,10 @@ def _context(store, node_id, case):
     branch = "\n".join(f"[{n['kind']}] {n['title']}：{n['content']}" for n in store.lineage(node_id))
     actor = case.get("actor")
     card = store.card(actor) if actor else None
+    # The judge sees the same lore notes as the generator, or correct lore reads as invention.
+    notes = world_context(store.lineage(node_id), actor=actor, setting=store.setting("lore_progress", ""))
     return (f"当前分支（从根到当前）：\n{branch}\n\n"
+            f"设定资料（生成时同样提供，已按玩家进度过滤）：{json.dumps(notes, ensure_ascii=False)}\n"
             f"对话人物：{actor or '（续演，无单一人物）'}\n人物卡：{json.dumps(card, ensure_ascii=False)}\n"
             f"玩家请求：{case['request']}\n评分要点：{case['rubric']}")
 

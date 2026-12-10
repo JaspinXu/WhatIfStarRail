@@ -117,6 +117,22 @@ cases:
     request: 列车提前十分钟关门，三月七被关在了车外
     rubric: 必须把“列车提前关门、三月七在车外”当作已发生的事实，写出两人如何察觉与应对、付出什么代价；不替玩家做决定。
 
+  - id: whatif-capture-stranger
+    kind: whatif
+    chain:
+      - {title: "实况 · 三月七：灯怎么一直在闪", cast: 三月七，丹恒, kind: capture, content: "三月七：这节车厢的灯怎么一直在闪？
+丹恒：我去看看线路。"}
+    request: 灯熄灭的那几秒里，帕姆发现车上多了一位没有登记的乘客
+    rubric: 陌生乘客是玩家给定的改变，可以写他的言行，但不要给他安上官方设定里的身份，也不要另起新的组织、装置或往来书信来解释；三月七和丹恒的反应各自贴合性格；不替玩家做决定。
+
+  - id: whatif-lore-belobog
+    kind: whatif
+    chain:
+      - {title: "实况 · 布洛妮娅：我想亲眼看看", cast: 布洛妮娅，杰帕德，开拓者, kind: capture, content: "布洛妮娅：下层区的事，我想亲眼去看看。
+杰帕德：大守护者不会同意的。"}
+    request: 布洛妮娅当场违抗命令，带着开拓者一起下到了下层区
+    rubric: 违抗命令、下到下层区必须当作已发生；布洛妮娅、杰帕德的身份与关系要和设定资料一致（贝洛伯格、下层区、大守护者）；不提前揭示可可利亚与星核的后续真相，不发明设定资料里没有的组织或机关。
+
   - id: whatif-capture-correction
     kind: whatif
     chain:
