@@ -32,3 +32,12 @@ def test_relative_database_paths_are_anchored_at_the_project_root(
     assert companion_database() == PROJECT_ROOT / "runs" / "elsewhere.sqlite"
     absolute = tmp_path / "abs.sqlite"
     assert project_path(absolute) == absolute
+
+
+def test_version_matches_pyproject() -> None:
+    import tomllib
+
+    from astral_agents import __version__
+
+    pyproject = tomllib.loads((PROJECT_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    assert __version__ == pyproject["project"]["version"]

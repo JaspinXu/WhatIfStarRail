@@ -14,6 +14,7 @@ from urllib.parse import urlparse
 
 import streamlit as st
 
+from astral_agents import __version__
 from astral_agents.capture_service import CaptureService
 from astral_agents.companion import (
     StoryStore,
@@ -256,7 +257,7 @@ def sidebar(store, nodes, by_id):
             st.rerun()
         st.markdown('<div class="side-links"><a href="https://github.com/JaspinXu/WhatIfStarRail/blob/main/docs/companion.zh-CN.md" target="_blank">使用指南</a>'
                     '<a href="https://github.com/JaspinXu/WhatIfStarRail" target="_blank">项目主页</a></div>'
-                    '<div class="side-foot">本地工作台 · v0.3<br>角色心境与改写内容为同人推演。</div>',
+                    '<div class="side-foot">本地工作台 · v' + __version__.rsplit('.', 1)[0] + '<br>角色心境与改写内容为同人推演。</div>',
                     unsafe_allow_html=True)
     return live, node
 
