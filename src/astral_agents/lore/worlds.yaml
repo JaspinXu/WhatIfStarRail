@@ -1,0 +1,702 @@
+version: 1
+entities:
+- id: herta-space-station
+  type: world
+  name: 黑塔空间站
+  en: Herta Space Station
+  aliases:
+  - 空间站
+  - 空间站黑塔
+  since: '1.0'
+  summary: 漂浮在宇宙中的研究站，序章发生在这里。站内分主控、基座、收容、支援等舱段，反物质军团入侵后陷入混乱。
+  facts:
+  - text: 禁闭舱段在 1.6 版本作为新场景开放
+    since: '1.6'
+  sources:
+  - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: hs-main-control-module
+  type: location
+  name: 主控舱段
+  en: Master Control Zone
+  since: '1.0'
+  summary: 空间站的指挥与行政中枢，玩家序章最先接触的区域之一。
+  relations:
+  - type: located_in
+    target: herta-space-station
+    since: '1.0'
+  sources:
+  - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: hs-base-module
+  type: location
+  name: 基座舱段
+  en: Base Zone
+  since: '1.0'
+  summary: 空间站的基础设施舱段，序章中开拓者在此活动。
+  relations:
+  - type: located_in
+    target: herta-space-station
+    since: '1.0'
+  sources:
+  - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: hs-containment-module
+  type: location
+  name: 收容舱段
+  en: Storage Zone
+  since: '1.0'
+  summary: 存放危险物品的区域，与序章的星核事件有关。
+  relations:
+  - type: located_in
+    target: herta-space-station
+    since: '1.0'
+  sources:
+  - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: hs-support-module
+  type: location
+  name: 支援舱段
+  en: Supply Zone
+  since: '1.0'
+  summary: 空间站的后勤与支援舱段，也是序章的行动区域。
+  relations:
+  - type: located_in
+    target: herta-space-station
+    since: '1.0'
+  sources:
+  - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: hs-confinement-module
+  type: location
+  name: 禁闭舱段
+  en: Confinement Module
+  since: '1.6'
+  summary: 1.6 版本新增的舱段，关押相关人员。
+  relations:
+  - type: located_in
+    target: herta-space-station
+    since: '1.6'
+  sources:
+  - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: jarilo-vi
+  type: world
+  name: 雅利洛-VI
+  en: Jarilo-VI
+  aliases:
+  - 雅利洛
+  - 雅利洛VI
+  - 雅利洛六
+  since: '1.0'
+  summary: 被寒潮覆盖的冰封星球，人们聚居在贝洛伯格。城内上层区与下层区长期对立，星核是灾变的根源。
+  sources:
+  - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: belobog
+  type: location
+  name: 贝洛伯格
+  en: Belobog
+  aliases:
+  - 白洛伯格
+  since: '1.0'
+  summary: 雅利洛-VI 上人类最后的大城，靠永冬环境中的人工保护运转，分为上层区与下层区。
+  relations:
+  - type: located_in
+    target: jarilo-vi
+    since: '1.0'
+  sources:
+  - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: belobog-administrative-district
+  type: location
+  name: 行政区
+  en: Administrative District
+  aliases:
+  - 上层区
+  - 贝洛伯格上层区
+  since: '1.0'
+  summary: 贝洛伯格的上层区，大守护者的官署与较富裕的居民区所在。
+  relations:
+  - type: located_in
+    target: jarilo-vi
+    since: '1.0'
+  sources:
+  - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: belobog-underworld
+  type: location
+  name: 下层区
+  en: Lower Zone
+  aliases:
+  - 贝洛伯格下层区
+  - 底层区
+  since: '1.0'
+  summary: 贝洛伯格的下层区，居民长期受封锁与贫困所困，与上层区矛盾突出。
+  relations:
+  - type: located_in
+    target: jarilo-vi
+    since: '1.0'
+  sources:
+  - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: jarilo-outskirts-snowfield
+  type: location
+  name: 城郊雪原
+  en: Outlying Snowfield
+  since: '1.0'
+  summary: 贝洛伯格城外的冰原，是玩家探索与战斗的主要区域。
+  relations:
+  - type: located_in
+    target: jarilo-vi
+    since: '1.0'
+  sources:
+  - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: jarilo-museum
+  type: location
+  name: 历史文化博物馆
+  en: Historical and Cultural Museum
+  since: '1.1'
+  summary: 雅利洛-VI 的博物馆场景，随 1.1 版本新增。
+  relations:
+  - type: located_in
+    target: jarilo-vi
+    since: '1.1'
+  sources:
+  - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: jarilo-creation-pillar
+  type: location
+  name: 造物之柱
+  en: Pillar of Creation
+  since: '1.4'
+  summary: 雅利洛-VI 的场景，随 1.4 版本新增，与旧武器试验场一同开放。
+  relations:
+  - type: located_in
+    target: jarilo-vi
+    since: '1.4'
+  sources:
+  - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: xianzhou-luofu
+  type: world
+  name: 仙舟联盟「罗浮」
+  en: Xianzhou Luofu
+  aliases:
+  - 罗浮
+  - 仙舟罗浮
+  since: '1.1'
+  summary: 仙舟联盟的一艘巡猎之舟，以长生种的社会为主。罗浮受星核影响，列车在此被委托追捕星核猎手。
+  sources:
+  - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: luofu-astral-sea-hub
+  type: location
+  name: 星槎海中枢
+  en: Astral Sea Hub
+  since: '1.1'
+  summary: 罗浮的交通枢纽，人们乘星槎往来各区。
+  relations:
+  - type: located_in
+    target: xianzhou-luofu
+    since: '1.1'
+  sources:
+  - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: luofu-liuyun-ferry
+  type: location
+  name: 流云渡
+  en: Cloudford
+  since: '1.1'
+  summary: 罗浮的渡口区域，列车组初到罗浮时经过。
+  relations:
+  - type: located_in
+    target: xianzhou-luofu
+    since: '1.1'
+  sources:
+  - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: luofu-changle-sky
+  type: location
+  name: 长乐天
+  en: Central Sky
+  since: '1.1'
+  summary: 罗浮的热闹居住与商业区，是列车组在罗浮的主要活动地。
+  relations:
+  - type: located_in
+    target: xianzhou-luofu
+    since: '1.1'
+  sources:
+  - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: luofu-danding-division
+  type: location
+  name: 丹鼎司
+  en: Alchemy Commission
+  since: '1.2'
+  summary: 罗浮的医疗与药剂机构，主线中药王秘传相关剧情在此展开。
+  relations:
+  - type: located_in
+    target: xianzhou-luofu
+    since: '1.2'
+  sources:
+  - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: luofu-scalegrove-realm
+  type: location
+  name: 鳞渊境
+  en: Scalegorge Waterscape
+  since: '1.2'
+  summary: 罗浮上与龙尊相关的水域禁地，随 1.2 版本开放。
+  relations:
+  - type: located_in
+    target: xianzhou-luofu
+    since: '1.2'
+  sources:
+  - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: luofu-golden-pass-alley
+  type: location
+  name: 金人巷
+  en: Gold Pass Alley
+  since: '1.3'
+  summary: 罗浮的街巷场景，随 1.3 版本新增。
+  relations:
+  - type: located_in
+    target: xianzhou-luofu
+    since: '1.3'
+  sources:
+  - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: luofu-prison-of-you
+  type: location
+  name: 幽囚狱
+  en: Prison of Youqiu
+  since: '2.4'
+  summary: 罗浮的监牢场景，随 2.4 版本新增。
+  relations:
+  - type: located_in
+    target: xianzhou-luofu
+    since: '2.4'
+  sources:
+  - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: luofu-suiyuan
+  type: location
+  name: 绥园
+  en: Suiyuan
+  since: '1.5'
+  summary: 罗浮的园林场景，随 1.5 版本新增。
+  relations:
+  - type: located_in
+    target: xianzhou-luofu
+    since: '1.5'
+  sources:
+  - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: penacony
+  type: world
+  name: 匹诺康尼
+  en: Penacony
+  aliases:
+  - 梦境之星
+  since: '2.0'
+  summary: 建在忆域之上的梦境之星，以谐乐大典闻名。它让人在梦中度假，也隐藏着命案与阴谋。
+  sources:
+  - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: penacony-golden-hour
+  type: location
+  name: 黄金的时刻
+  en: Golden Hour
+  since: '2.0'
+  summary: 匹诺康尼梦境中央的繁华区域，旅客的主要聚集地。
+  relations:
+  - type: located_in
+    target: penacony
+    since: '2.0'
+  sources:
+  - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: penacony-reverie-hotel
+  type: location
+  name: 白日梦酒店
+  en: Reverie Hotel
+  since: '2.0'
+  summary: 匹诺康尼的酒店，分梦境与现实两部分，列车组在此入住。
+  relations:
+  - type: located_in
+    target: penacony
+    since: '2.0'
+  sources:
+  - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: penacony-dream-frontier
+  type: location
+  name: 筑梦边境
+  en: Dreamjolt Hostelry Frontier
+  since: '2.0'
+  summary: 匹诺康尼梦境的边缘区域，随 2.0 版本开放。
+  relations:
+  - type: located_in
+    target: penacony
+    since: '2.0'
+  sources:
+  - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: penacony-childs-dream
+  type: location
+  name: 稚子的梦
+  en: Child's Dream
+  since: '2.0'
+  summary: 匹诺康尼梦境中的一处梦域，随 2.0 版本开放。
+  relations:
+  - type: located_in
+    target: penacony
+    since: '2.0'
+  sources:
+  - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: penacony-krook-film-park
+  type: location
+  name: 克劳克影视乐园
+  en: Krook Film Entertainment Park
+  since: '2.1'
+  summary: 匹诺康尼的影视主题园区，随 2.1 版本开放。
+  relations:
+  - type: located_in
+    target: penacony
+    since: '2.1'
+  sources:
+  - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: penacony-zhaolu-mansion
+  type: location
+  name: 朝露公馆
+  en: Dewlight Pavilion
+  since: '2.1'
+  summary: 匹诺康尼的公馆场景，随 2.1 版本开放。
+  relations:
+  - type: located_in
+    target: penacony
+    since: '2.1'
+  sources:
+  - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: penacony-grand-theatre
+  type: location
+  name: 匹诺康尼大剧院
+  en: Penacony Grand Theatre
+  since: '2.2'
+  summary: 匹诺康尼的演出场地，随 2.2 版本开放。
+  relations:
+  - type: located_in
+    target: penacony
+    since: '2.2'
+  sources:
+  - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: penacony-liumeng-reef
+  type: location
+  name: 流梦礁
+  en: Dreamflux Reef
+  since: '2.2'
+  summary: 匹诺康尼的海礁区域，随 2.2 版本开放。
+  relations:
+  - type: located_in
+    target: penacony
+    since: '2.2'
+  sources:
+  - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: amphoreus
+  type: world
+  name: 翁法罗斯
+  en: Amphoreus
+  aliases:
+  - 翁法罗斯世界
+  - 永恒之地
+  since: '3.0'
+  summary: 一个濒临毁灭的文明世界，受黑潮和泰坦问题威胁。当地黄金裔遵神谕夺取火种，以求再创世。
+  facts:
+  - text: 翁法罗斯其实是帝王权杖内部的演算世界
+    since: '3.7'
+  sources:
+  - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: amphoreus-okhema
+  type: location
+  name: 奥赫玛
+  en: Okhema
+  since: '3.0'
+  summary: 翁法罗斯的永恒圣城，黄金裔的主要聚集地。
+  relations:
+  - type: located_in
+    target: amphoreus
+    since: '3.0'
+  sources:
+  - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: amphoreus-castrum-kremnos
+  type: location
+  name: 悬锋城
+  en: Castrum Kremnos
+  since: '3.0'
+  summary: 翁法罗斯的城邦，战事与纷争频发之地。
+  relations:
+  - type: located_in
+    target: amphoreus
+    since: '3.0'
+  sources:
+  - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: amphoreus-janusopolis
+  type: location
+  name: 雅努萨波利斯
+  en: Janusopolis
+  since: '3.0'
+  summary: 翁法罗斯的圣地，与神谕有关。
+  relations:
+  - type: located_in
+    target: amphoreus
+    since: '3.0'
+  sources:
+  - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: amphoreus-grove-of-epiphany
+  type: location
+  name: 神悟树庭
+  en: Grove of Epiphany
+  since: '3.1'
+  summary: 翁法罗斯的学术圣地，有林地环境。
+  relations:
+  - type: located_in
+    target: amphoreus
+    since: '3.1'
+  sources:
+  - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: amphoreus-dawn-cliff
+  type: location
+  name: 黎明云崖
+  en: Cloudcliff of Dawn
+  since: '3.2'
+  summary: 翁法罗斯的高山区域，随 3.2 版本开放。
+  relations:
+  - type: located_in
+    target: amphoreus
+    since: '3.2'
+  sources:
+  - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: amphoreus-stychophia
+  type: location
+  name: 斯缇科西亚
+  en: Stychophia
+  since: '3.2'
+  summary: 翁法罗斯的沿海区域，随 3.2 版本开放。
+  relations:
+  - type: located_in
+    target: amphoreus
+    since: '3.2'
+  sources:
+  - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: amphoreus-eye-of-twilight
+  type: location
+  name: 晨昏之眼
+  en: Eye of Twilight
+  since: '3.3'
+  summary: 翁法罗斯的关塞与遗堡区域，随 3.3 版本开放。
+  relations:
+  - type: located_in
+    target: amphoreus
+    since: '3.3'
+  sources:
+  - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: amphoreus-elegy-pavilion
+  type: location
+  name: 哀丽秘榭
+  en: Elegy Pavilion
+  since: '3.4'
+  summary: 翁法罗斯的场景，随 3.4 版本开放。
+  relations:
+  - type: located_in
+    target: amphoreus
+    since: '3.4'
+  sources:
+  - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: planarcadia
+  type: world
+  name: 二相乐园
+  en: Planarcadia
+  aliases:
+  - 乐园
+  - 哈托彼亚
+  since: '4.0'
+  summary: 星际和平公司辖下的现代都市星球，是欢愉星神阿哈的母星，也是姬子的故乡。街头热闹的外表下藏着幻月游戏与历史秘密。
+  facts:
+  - text: 4.7 的开拓任务里幻月游戏再度重启
+    since: '4.7'
+  sources:
+  - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: planarcadia-two-dimension-city
+  type: location
+  name: 二维市
+  since: '4.0'
+  summary: 二相乐园的街区，部分风貌类似动漫商业街。
+  relations:
+  - type: located_in
+    target: planarcadia
+    since: '4.0'
+  sources:
+  - https://zh.wikipedia.org/zh-cn/二相乐园
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: planarcadia-art-academy
+  type: location
+  name: 绘世学院
+  since: '4.0'
+  summary: 二相乐园的学园风格场景。
+  relations:
+  - type: located_in
+    target: planarcadia
+    since: '4.0'
+  sources:
+  - https://zh.wikipedia.org/zh-cn/二相乐园
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: planarcadia-kamogawa
+  type: location
+  name: 鸽川区
+  since: '4.0'
+  summary: 二相乐园的夜生活街区。
+  relations:
+  - type: located_in
+    target: planarcadia
+    since: '4.0'
+  sources:
+  - https://zh.wikipedia.org/zh-cn/二相乐园
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: planarcadia-end-of-world-tavern
+  type: location
+  name: 「世界尽头」酒馆
+  since: '4.0'
+  summary: 二相乐园的酒馆，随 4.0 版本开放。
+  relations:
+  - type: located_in
+    target: planarcadia
+    since: '4.0'
+  sources:
+  - https://zh.wikipedia.org/zh-cn/二相乐园
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: planarcadia-pearl-tower
+  type: location
+  name: 珠星大厦
+  since: '4.1'
+  summary: 二相乐园的大楼场景，随 4.1 版本开放。
+  relations:
+  - type: located_in
+    target: planarcadia
+    since: '4.1'
+  sources:
+  - https://zh.wikipedia.org/zh-cn/二相乐园
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: planarcadia-haiyuan-city
+  type: location
+  name: 海原市
+  since: '4.2'
+  summary: 满愿传媒的总部所在城市，随 4.2 版本开放。
+  relations:
+  - type: located_in
+    target: planarcadia
+    since: '4.2'
+  sources:
+  - https://zh.wikipedia.org/zh-cn/二相乐园
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: planarcadia-haiyuan-tv-tower
+  type: location
+  name: 海原电视塔
+  since: '4.2'
+  summary: 海原市的电视塔，随 4.2 版本开放。
+  relations:
+  - type: located_in
+    target: planarcadia
+    since: '4.2'
+  sources:
+  - https://zh.wikipedia.org/zh-cn/二相乐园
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: planarcadia-dotstar-ship
+  type: location
+  name: 点星船
+  since: '4.7'
+  summary: 二相乐园的场景，随 4.7 版本开放。
+  relations:
+  - type: located_in
+    target: planarcadia
+    since: '4.7'
+  sources:
+  - https://zh.wikipedia.org/zh-cn/二相乐园
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: astropolis
+  type: world
+  name: 千星城
+  en: Astropolis
+  aliases:
+  - 千星之城
+  - 阿斯托洛波利斯
+  since: '4.5'
+  summary: 星际和平公司在二相乐园一带的重要据点，是娱乐产业与商业博弈的中心。
+  sources:
+  - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: astropolis-central-district
+  type: location
+  name: 中心城区
+  since: '4.5'
+  summary: 千星城的中心区域，随 4.5 版本开放。
+  relations:
+  - type: located_in
+    target: astropolis
+    since: '4.5'
+  sources:
+  - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: astropolis-pointer-tower
+  type: location
+  name: 指针塔
+  since: '4.5'
+  summary: 千星城的地标场景，随 4.5 版本开放。
+  relations:
+  - type: located_in
+    target: astropolis
+    since: '4.5'
+  sources:
+  - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: astropolis-voice-institute
+  type: location
+  name: 空声院
+  since: '4.5'
+  summary: 千星城的场景，随 4.5 版本开放。
+  relations:
+  - type: located_in
+    target: astropolis
+    since: '4.5'
+  sources:
+  - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: astropolis-bio-institute
+  type: location
+  name: 生研院
+  since: '4.6'
+  summary: 千星城的生命科学研究场所，随 4.6 版本开放。
+  relations:
+  - type: located_in
+    target: astropolis
+    since: '4.6'
+  sources:
+  - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
+  - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9

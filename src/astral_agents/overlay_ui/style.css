@@ -90,6 +90,18 @@ button { cursor: pointer; border: 0; background: none; }
 .moment.is-fork .moment-speaker { color: var(--cyan); }
 .moment.is-fork .moment-line { text-align: left; font-size: 13.5px; color: #d8deec; }
 .moment.is-empty .moment-line { color: var(--muted); font-size: 13px; }
+.terms { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 10px; margin-top: 8px; }
+.terms:empty, .term-note[hidden] { display: none; }
+.term {
+  padding: 1px 0; font-size: 12px; color: var(--muted);
+  border-bottom: 1px dotted rgba(220, 194, 147, .55);
+}
+.term:hover, .term[aria-expanded="true"] { color: var(--gold-2); border-bottom-style: solid; }
+.term-note {
+  margin: 8px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--deck-2);
+  text-align: left; font-size: 12.5px; line-height: 1.65; color: #d8deec; max-height: 9.5em; overflow-y: auto;
+}
+.term-note b { display: block; margin-bottom: 2px; color: var(--gold); font-weight: 600; }
 .moment-tools { display: flex; justify-content: center; gap: 8px; margin-top: 10px; }
 .follow, .whatif-toggle, .moment-tools .action {
   font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--rule); color: var(--muted);
@@ -124,6 +136,9 @@ button { cursor: pointer; border: 0; background: none; }
 .msg.is-error .body { background: rgba(255, 122, 144, .1); color: #ffc1cb; }
 .msg.system { align-self: center; color: var(--muted); font-size: 12px; text-align: center; max-width: 100%; }
 @keyframes blink { 50% { opacity: 0; } }
+.recap { margin: 2px 2px 10px; padding: 10px 12px; border-left: 2px solid rgba(220, 194, 147, .55); background: var(--deck); border-radius: 0 8px 8px 0; }
+.recap b { display: block; color: var(--gold); font-size: 12px; font-weight: 600; margin-bottom: 4px; }
+.recap p { margin: 0; color: #c9d0e0; font-size: 12.5px; line-height: 1.7; max-height: 12em; overflow-y: auto; }
 .hint { color: var(--muted); font-size: 12.5px; line-height: 1.7; text-align: center; margin: auto 8px; }
 .hint button { color: var(--gold); text-decoration: underline; text-underline-offset: 3px; padding: 0; }
 

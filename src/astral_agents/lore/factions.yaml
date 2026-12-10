@@ -1,0 +1,524 @@
+version: 1
+entities:
+- id: astral-express
+  type: faction
+  name: 星穹列车
+  en: Astral Express
+  aliases:
+  - 列车
+  - 无名客的列车
+  since: '1.0'
+  summary: 沿星轨穿行于诸世界的列车，曾属开拓星神阿基维利，如今载着玩家与同伴继续开拓。仙舟联盟称之为「彩鳞列车」。
+  relations:
+  - type: follows
+    target: path-trailblaze
+    since: '1.0'
+  - type: member_of
+    target: nameless
+    since: '1.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Astral_Express
+- id: nameless
+  type: faction
+  name: 无名客
+  en: The Nameless
+  aliases:
+  - 无名之人
+  since: '1.0'
+  summary: 以阿基维利之名行于开拓命途、探索宇宙的人们，不图名利，星穹列车的乘员属其中一支。阿基维利陨落后仍延续这一命途。
+  relations:
+  - type: follows
+    target: path-trailblaze
+    since: '1.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Nameless
+- id: stellaron-hunters
+  type: faction
+  name: 星核猎手
+  en: Stellaron Hunters
+  aliases:
+  - 猎手
+  since: '1.0'
+  summary: 游走诸世界搜寻并利用星核的组织，由艾利欧所创，成员有卡芙卡、银狼、刃、萨姆等，行于终末命途。
+  facts:
+  - text: 猎星核只是表象，真实目的是阻止「四末说」所预言的灾厄。
+    since: '2.0'
+  relations:
+  - type: follows
+    target: path-finality
+    since: '1.0'
+  - type: follows
+    target: aeon-terminus
+    since: '2.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Stellaron_Hunters
+- id: omen-vanguards
+  type: faction
+  name: 厄兆先锋
+  en: Omen Vanguards
+  aliases: []
+  since: '2.0'
+  summary: 认为末王代表宇宙终结的追随者，致力于解读祂的呓语以预防灾厄，常与各方合作。
+  relations:
+  - type: follows
+    target: aeon-terminus
+    since: '2.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Omen_Vanguards
+- id: creed-exequy
+  type: faction
+  name: 葬仪知宾
+  en: Creed Exequy
+  aliases: []
+  since: '2.0'
+  summary: 末王的崇拜者，相信万物终将在宇宙尽头重逢，以告别仪式般的方式迎接终末。
+  relations:
+  - type: follows
+    target: aeon-terminus
+    since: '2.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Creed_Exequy
+- id: genius-society
+  type: faction
+  name: 天才俱乐部
+  en: Genius Society
+  aliases:
+  - 天才俱乐部成员
+  since: '1.0'
+  summary: 由博识尊亲自遴选的宇宙级天才组织，共 84 席，黑塔、阮·梅、螺丝咕姆等皆在其中。
+  relations:
+  - type: follows
+    target: aeon-nous
+    since: '1.0'
+  - type: follows
+    target: path-erudition
+    since: '1.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Genius_Society
+- id: intelligentsia-guild
+  type: faction
+  name: 博识学会
+  en: Intelligentsia Guild
+  aliases: []
+  since: '1.0'
+  summary: 由星际和平公司资助的学术机构，比天才俱乐部收人更广，主张知识应像货币一样流通。
+  relations:
+  - type: follows
+    target: path-erudition
+    since: '1.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Intelligentsia_Guild
+- id: interastral-peace-corporation
+  type: faction
+  name: 星际和平公司
+  en: Interastral Peace Corporation
+  aliases:
+  - IPC
+  - 公司
+  since: '1.0'
+  summary: 为侍奉存护星神克里珀而建立的跨星系企业，掌握宇宙经济，通行货币为信用点，并推广琥珀纪元历法。
+  relations:
+  - type: follows
+    target: aeon-qlipoth
+    since: '1.0'
+  - type: follows
+    target: path-preservation
+    since: '1.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Interastral_Peace_Corporation
+- id: ipc-strategic-investment-department
+  type: faction
+  name: 战略投资部
+  en: Strategic Investment Department
+  aliases:
+  - 战投部
+  since: '1.0'
+  summary: 星际和平公司内部的部门，远见仅次于最高层，下设专门处理不良资产的「石心十人」精英团队。
+  relations:
+  - type: member_of
+    target: interastral-peace-corporation
+    since: '1.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Strategic_Investment_Department
+- id: ten-stonehearts
+  type: faction
+  name: 石心十人
+  en: Ten Stonehearts
+  aliases:
+  - 不良资产清算专员
+  since: '1.0'
+  summary: 战略投资部的十名高阶公司员工，官方职衔为「不良资产清算专员」，由钻石领导，砂金、托帕等是其中成员。
+  relations:
+  - type: member_of
+    target: ipc-strategic-investment-department
+    since: '1.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Ten_Stonehearts
+- id: the-architects
+  type: faction
+  name: 筑城者
+  en: The Architects
+  aliases: []
+  since: '1.0'
+  summary: 信奉克里珀的存护追随者，仿效星神为故乡筑起高墙，相信祂的举动预示着终结宇宙的灾难临近。
+  relations:
+  - type: follows
+    target: aeon-qlipoth
+    since: '1.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Architects
+- id: xianzhou-alliance
+  type: faction
+  name: 仙舟联盟
+  en: Xianzhou Alliance
+  aliases:
+  - 联盟
+  since: '1.0'
+  summary: 由多个种族组成的古老航行联盟，驾驭仙舟追剿丰饶孽物，崇奉巡猎星神岚。罗浮、玉阙、步离人等剧情均与它相关。
+  relations:
+  - type: follows
+    target: aeon-lan
+    since: '1.0'
+  - type: follows
+    target: path-the-hunt
+    since: '1.0'
+  - type: rival
+    target: denizens-of-abundance
+    since: '1.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Xianzhou_Alliance
+- id: cloud-knights
+  type: faction
+  name: 云骑军
+  en: Cloud Knights
+  aliases:
+  - 云骑
+  since: '1.0'
+  summary: 仙舟联盟的军队，每艘仙舟设将军统帅，使命是清剿丰饶孽物与星海间的不死之祸。
+  relations:
+  - type: member_of
+    target: xianzhou-alliance
+    since: '1.0'
+  - type: rival
+    target: denizens-of-abundance
+    since: '1.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Cloud_Knights
+- id: six-commissions
+  type: faction
+  name: 六御
+  en: Six Charioteers
+  aliases:
+  - 六司
+  - 六御司
+  since: '1.0'
+  summary: 仙舟联盟各舟的六个核心机构及其主官，辅佐舟上主政者治理，分管占卜、军事、炼药等事务。十王司不在其列。
+  relations:
+  - type: member_of
+    target: xianzhou-alliance
+    since: '1.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Six_Charioteers
+- id: divination-commission
+  type: faction
+  name: 太卜司
+  en: Divination Commission
+  aliases: []
+  since: '1.0'
+  summary: 仙舟六司之一，职司预测未来与整理保存情报，借助被称为「玉兆」的晶体算具完成推演。
+  relations:
+  - type: member_of
+    target: six-commissions
+    since: '1.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Divination_Commission
+- id: ten-lords-commission
+  type: faction
+  name: 十王司
+  en: Ten-Lords Commission
+  aliases:
+  - 长生种监察
+  since: '1.0'
+  summary: 仙舟上负责魔阴身与长生种律法的机构，引导濒临魔阴身者，缉拿犯下十恶之罪的长生种，不在六御之列。
+  relations:
+  - type: member_of
+    target: xianzhou-alliance
+    since: '1.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Ten-Lords_Commission
+- id: galaxy-rangers
+  type: faction
+  name: 巡海游侠
+  en: Galaxy Rangers
+  aliases:
+  - 游侠
+  since: '1.0'
+  summary: 出于信念自发组成的侠义团体，认为善与正义须靠个人行动践行，与岚的巡猎精神相契。
+  relations:
+  - type: follows
+    target: path-the-hunt
+    since: '1.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Galaxy_Rangers
+- id: masked-fools
+  type: faction
+  name: 假面愚者
+  en: Masked Fools
+  aliases:
+  - 愚者
+  since: '1.0'
+  summary: 狂热崇拜阿哈的跨星系组织，追求欢愉与享乐的极致，行事无所顾忌。
+  relations:
+  - type: follows
+    target: aeon-aha
+    since: '1.0'
+  - type: follows
+    target: path-elation
+    since: '1.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Masked_Fools
+- id: mourning-actors
+  type: faction
+  name: 悲悼伶人
+  en: Mourning Actors
+  aliases: []
+  since: '2.0'
+  summary: 坚决抵抗欢愉命途的一群人，主张以禁欲与苦行稀释欢愉的诱惑，其力量却来自阿哈的赐福。
+  relations:
+  - type: follows
+    target: aeon-aha
+    since: '2.0'
+  - type: rival
+    target: masked-fools
+    since: '2.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Mourning_Actors
+- id: research-society-of-happy-smiles
+  type: faction
+  name: 幸福微笑研究会
+  en: Research Society of Happy Smiles
+  aliases: []
+  since: '4.0'
+  summary: 二相乐园的庞大慈善组织，起初是为「死神事件」受害者设立的互助会，后以「幸福手术」把市民变为只知至福滋味的野兽。
+  relations:
+  - type: follows
+    target: aeon-aha
+    since: '4.0'
+  - type: located_in
+    target: planarcadia
+    since: '4.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Research_Society_of_Happy_Smiles
+- id: galactic-baseballer
+  type: faction
+  name: 银河球棒侠
+  en: Galactic Baseballer
+  aliases:
+  - 球棒侠
+  since: '3.3'
+  summary: 匹诺康尼「银河球棒侠传说」活动中出现的角色与剧集形象，邀请函经假面愚者之手发出，是玩家熟悉的轻松支线。
+  relations:
+  - type: appears_in
+    target: penacony
+    since: '3.3'
+  - type: member_of
+    target: masked-fools
+    since: '3.3'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Legend_of_the_Galactic_Baseballer
+- id: antimatter-legion
+  type: faction
+  name: 反物质军团
+  en: Antimatter Legion
+  aliases:
+  - 军团
+  since: '1.0'
+  summary: 听命于毁灭星神纳努克的庞大军队，聚集宇宙间最凶恶的造物，誓要毁灭一切文明与生命，首领称绝灭大君。
+  relations:
+  - type: follows
+    target: aeon-nanook
+    since: '1.0'
+  - type: follows
+    target: path-destruction
+    since: '1.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Antimatter_Legion
+- id: annihilation-gang
+  type: faction
+  name: 泯灭帮
+  en: Annihilation Gang
+  aliases: []
+  since: '2.0'
+  summary: 追随纳努克的一伙人，从未得到星神的注视，仍在努力争取。
+  relations:
+  - type: follows
+    target: aeon-nanook
+    since: '2.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Annihilation_Gang
+- id: the-family
+  type: faction
+  name: 家族
+  en: The Family
+  aliases:
+  - 匹诺康尼家族
+  since: '2.0'
+  summary: 受希佩赐福的诸世界居民，歌颂星神的慷慨，相信宇宙终将合为一个和谐整体。匹诺康尼由它主导运营。
+  relations:
+  - type: follows
+    target: aeon-xipe
+    since: '2.0'
+  - type: follows
+    target: path-harmony
+    since: '2.0'
+  - type: appears_in
+    target: penacony
+    since: '2.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/The_Family
+  - https://honkai-star-rail.fandom.com/wiki/Penacony
+- id: beyond-the-sky-choir
+  type: faction
+  name: 天外合唱班
+  en: Beyond-the-Sky Choir
+  aliases: []
+  since: '3.8'
+  summary: 与秩序星神太一相关的组织，其留下的乐谱式文字语焉不详，倡导清除混乱与背信者。
+  relations:
+  - type: follows
+    target: aeon-ena
+    since: '3.8'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Beyond-the-Sky_Choir
+- id: denizens-of-abundance
+  type: faction
+  name: 丰饶孽物
+  en: Denizens of Abundance
+  aliases:
+  - 丰饶民
+  - 孽物
+  since: '1.0'
+  summary: 受丰饶赐福而获不死之躯的各长生种，赞颂药师的恩惠，也是仙舟联盟需要剿灭的对象。
+  relations:
+  - type: follows
+    target: aeon-yaoshi
+    since: '1.0'
+  - type: rival
+    target: xianzhou-alliance
+    since: '1.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Denizens_of_Abundance
+- id: disciples-of-sanctus-medicus
+  type: faction
+  name: 药王秘传
+  en: Disciples of Sanctus Medicus
+  aliases:
+  - 药王秘传弟子
+  since: '1.0'
+  summary: 潜伏于罗浮的药师秘密教派。早期弟子曾千年暗中崇拜，后蜕变为危害仙舟的「寒泉」一派，是罗浮篇章的主要反派势力。
+  relations:
+  - type: follows
+    target: aeon-yaoshi
+    since: '1.0'
+  - type: located_in
+    target: xianzhou-luofu
+    since: '1.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Disciples_of_Sanctus_Medicus
+- id: unshackled
+  type: faction
+  name: 放生帮
+  en: The Unshackled
+  aliases: []
+  since: '1.2'
+  summary: 以救助并放生生物来追随药师的一伙人，相对非暴力、守法，仙舟允许其存在，但放生行为有时带来麻烦。
+  relations:
+  - type: follows
+    target: aeon-yaoshi
+    since: '1.2'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/The_Unshackled
+- id: the-swarm
+  type: faction
+  name: 虫群
+  en: The Swarm
+  aliases:
+  - 虫王的军队
+  since: '1.0'
+  summary: 繁育星神塔伊兹育罗斯的分身大军，唯一目的是繁殖，像蝗虫般席卷诸星球，造成寰宇蝗灾。
+  relations:
+  - type: follows
+    target: aeon-tayzzyronth
+    since: '1.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/The_Swarm
+- id: doctors-of-chaos
+  type: faction
+  name: 混沌医师
+  en: Doctors of Chaos
+  aliases: []
+  since: '1.0'
+  summary: 偶然接触到虚无的沉思者，试图抵抗虚无的宿命，向Ⅸ证明万物存在的意义。
+  relations:
+  - type: follows
+    target: aeon-ix
+    since: '1.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Doctors_of_Chaos
+- id: garden-of-recollection
+  type: faction
+  name: 流光忆庭
+  en: Garden of Recollection
+  aliases:
+  - 忆庭
+  since: '1.0'
+  summary: 信奉浮黎的记忆组织，成员化为忆者在各世界收集珍贵记忆，以取悦所奉星神。
+  relations:
+  - type: follows
+    target: aeon-fuli
+    since: '1.0'
+  - type: follows
+    target: path-remembrance
+    since: '1.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Garden_of_Recollection
+- id: cremators
+  type: faction
+  name: 焚化工
+  en: The Cremators
+  aliases: []
+  since: '3.0'
+  summary: 流光忆庭中走上歧途的忆者与前忆者，沉迷往日荣光，扭曲记忆以合己意。
+  relations:
+  - type: follows
+    target: aeon-fuli
+    since: '3.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/The_Cremators
+- id: dreamjolt-troupe
+  type: faction
+  name: 惊梦剧团
+  en: Dreamjolt Troupe
+  aliases: []
+  since: '2.0'
+  summary: 匹诺康尼梦境里出没的敌对团体，关卡中以各式剧团成员的怪异形象出现。
+  relations:
+  - type: appears_in
+    target: penacony
+    since: '2.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Dreamjolt_Troupe
+- id: chrysos-heirs
+  type: faction
+  name: 黄金裔
+  en: Chrysos Heirs
+  aliases:
+  - 黄金裔们
+  since: '3.0'
+  summary: 翁法罗斯上血脉带金色神血的人，按预言须逐一摘取泰坦的火种、重建世界，这一过程称为「逐火」。
+  relations:
+  - type: located_in
+    target: amphoreus
+    since: '3.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Chrysos_Heirs

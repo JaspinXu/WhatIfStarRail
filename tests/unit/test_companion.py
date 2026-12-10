@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from astral_agents.companion import StoryStore, generate
+from astral_agents.companion import StoryStore, build_request, generate
 
 
 def test_branch_isolation_and_persistence(tmp_path):
@@ -250,3 +250,47 @@ def test_live_stream_filters_reasoning_from_the_model(tmp_path, monkeypatch):
     monkeypatch.setattr(companion, "configured_model", lambda store: "local-reasoner")
     monkeypatch.setattr(companion, "configured_protocol", lambda store: "chat")
     assert companion.generate(store, node, "你生气了吗？", actor="三月七", live=True) == "哼，才没有！"
+
+
+def _long_branch(store, count):
+    parent = None
+    for i in range(count):
+        parent = store.add(f"第{i}句", f"丹恒：第{i}句台词。", "丹恒", kind="capture", parent=parent)
+    return parent
+
+
+def test_recaps_chain_and_shrink_the_context(tmp_path):
+    from astral_agents.companion import CONTEXT_NODES, RECAP_EVERY, build_recaps, context_window
+
+    store = StoryStore(tmp_path / "recap.sqlite")
+    leaf = _long_branch(store, RECAP_EVERY * 2 + CONTEXT_NODES + 3)
+    calls = []
+
+    def fake(store_, system, data):
+        payload = json.loads(data)
+        calls.append(payload)
+        return f"提要{len(calls)}：到{payload['events'][-1]['title']}为止"
+
+    assert build_recaps(store, leaf, complete=fake) == 2
+    assert calls[0]["previous_recap"] == "" and len(calls[0]["events"]) == RECAP_EVERY
+    assert calls[1]["previous_recap"].startswith("提要1")  # each recap folds in the one before
+    assert build_recaps(store, leaf, complete=fake) == 0  # cached by node
+
+    branch = store.lineage(leaf)
+    recap, recent = context_window(store, branch)
+    assert recap.startswith("提要2") and recent[0]["id"] == branch[RECAP_EVERY * 2]["id"]
+    _, _, payload = build_request(store, leaf, "你在想什么？", actor="丹恒")
+    payload = json.loads(payload)
+    assert payload["earlier_recap"].startswith("提要2") and len(payload["branch"]) == len(recent)
+
+    short = _long_branch(store, CONTEXT_NODES)
+    assert context_window(store, store.lineage(short)) == ("", store.lineage(short))
+
+
+def test_deleting_a_leaf_drops_its_recap(tmp_path):
+    from astral_agents.companion import RECAP_EVERY
+
+    store = StoryStore(tmp_path / "recap.sqlite")
+    leaf = _long_branch(store, RECAP_EVERY)
+    store.save_recap(leaf, "提要")
+    assert store.delete_leaf(leaf) and store.recap(leaf) is None

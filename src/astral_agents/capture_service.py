@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
-from astral_agents.companion import StoryStore
+from astral_agents.companion import StoryStore, refresh_recaps
 from astral_agents.companion_models import CaptureProfile, IngestEvent
 from astral_agents.screen_owner import covering_program
 from astral_agents.subtitles import (
@@ -221,4 +221,5 @@ class CaptureService:
                             timeline=timeline, title=title, text=subtitle.text, cast=cast)
         node_id, _ = self.store.ingest(event)
         self.store.save_setting("capture_last", {"timeline": timeline, "text": subtitle.text})
+        refresh_recaps(self.store, node_id)  # long live scenes stay summarised for chat
         self._status.update(saved=self._status["saved"] + 1, last_node=node_id)

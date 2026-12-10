@@ -1,0 +1,28 @@
+# 星铁知识库数据格式
+
+`lore/*.yaml`。每个文件：
+
+```yaml
+version: 1
+entities:
+  - id: march-7th              # 全库唯一，小写 ASCII + 连字符
+    type: character            # character | aeon | path | faction | world | location | term | arc
+    name: 三月七               # 简体中文官方译名（游戏内显示的名字）
+    en: March 7th              # 官方英文名，可省略
+    aliases: [三月]            # 字幕/对白里可能出现的其他叫法，不含 name 本身
+    since: "1.0"               # 玩家最早在哪个版本的剧情里认识它（防剧透用）
+    summary: >-                # 用我们自己的话写，≤120 字，只写 since 版本时已知的信息
+      ……
+    facts:                     # 可选：之后揭示的重要事实，每条 ≤60 字，自己的话
+      - {text: "……", since: "2.0"}
+    relations:                 # 可选：指向其他实体的 id
+      - {type: member_of, target: astral-express, since: "1.0"}
+    sources: ["https://…"]     # 至少一个出处
+```
+
+关系类型：`member_of` 所属 · `follows` 行于某命途 · `aeon_of` 命途的星神 · `located_in` 位于 · `appears_in` 出场于剧情篇章 · `ally` 同伴 · `rival` 对立 · `family` 亲属 · `mentor` 师徒 · `created` 创造 · `leads` 领导。
+
+规则：
+- 不复制原文段落，只用自己的话概括；单条引语不超过 15 字。
+- 不确定的事实不写；`since` 拿不准时，写能确认的较晚版本，宁可晚揭示也不剧透。
+- 剧情篇章（arc）的 `since` 是该篇章开始的版本，并用 `facts` 按版本记录关键转折。

@@ -44,6 +44,8 @@ src/astral_agents/
   capture_service.py        后台采集线程：遮挡检查 → 截图 → 掩码门控 → OCR → 提交；ProcessLock 保证每个故事库只有一个采集器
   overlay.py                悬浮助手：OverlayApi（页面可调用的方法）、pywebview 窗口、截屏排除、RegisterHotKey
   overlay_ui/               悬浮助手页面（index.html / style.css / app.js），作为 package-data 打包
+  lore.py                   设定库：载入与校验、实体链接、按版本防剧透、world_notes 与智库条
+  lore/                     设定库数据（约 250 条 YAML，格式见 lore/SCHEMA.md），作为 package-data 打包
   screen_owner.py           Win32 探测字幕区域的最上层窗口属于哪个进程，非游戏则暂停识别
   bridge_api.py             FastAPI 本地接入，Bearer 认证、原子去重
   env.py                    .env 读取、项目根、默认数据库路径
@@ -77,6 +79,7 @@ docs/                       使用指南、架构、评测、版本记录
 - 改动 `_RULES` / `_MODES` 时递增 `PROMPT_VERSION`，并用 `eval-companion` 与上一版对比（生成模型和评审模型要不同）。
 - 离线模式输出必须明确标注为示意；在线生成失败只显示 `describe_error` 的可操作提示，不写入任何节点或对话。
 - 推理型模型会先消耗 token 再输出正文，`_MAX_TOKENS` 不要调小。
+- 前情提要（`story_recaps`）每 `RECAP_EVERY` 个节点一段，按节点缓存（节点的祖先链永不改变，所以兄弟分支共享前缀的提要），由 `refresh_recaps` 在后台线程补齐；失败只记 `recap_error`，绝不阻塞或打断回复。生成时用「最新一段提要 + 其后的节点」，没有提要就退回最近 16 个节点。
 
 **安全**
 - Streamlit 只绑定 `127.0.0.1`（`.streamlit/config.toml` 与 `ui` 命令都要保持）：页面能启动屏幕捕捉。
@@ -91,6 +94,12 @@ docs/                       使用指南、架构、评测、版本记录
 - `OverlayApi` 的公开属性都会被 pywebview 暴露给页面：内部状态一律下划线开头，`test_public_surface_hides_internals` 锁定公开方法清单，新增方法要同步改测试。
 - 页面只通过 `pywebview.api` 取数据，流式回复走 `window.overlay.receive(kind, request, payload)`；Python 侧每 50 ms 批量推送一次。
 - 改界面后跑一遍真实窗口截图（`--capturable` + 页面 JS 驱动，脚本放仓库外），不要只看浏览器预览：WebView2 的字体和 DPI 与 Chrome 不完全一样。
+
+**设定库**（详见 docs/lore.zh-CN.md）
+- 只写自己的话：不收录台词、不复制介绍段落，和出处原文连续相同超过 11 字就要改写（专有名词除外）。每条实体的 `sources` 写实际核对过的页面；BWIKI 拦截脚本直接抓取，用已登录的 Chrome 核对。
+- `since` 是剧情里首次揭示的版本（不是角色实装版本），拿不准写较晚的版本。进度 = 设置与字幕推断中较晚的一个；玩家提问不能抬高进度。
+- 改数据后跑 `whatifstarrail lore` 和 `tests/unit/test_lore.py`（id 唯一、关系目标存在、版本格式、名字不冲突）。
+- 名字匹配偏保守：命途名要带「命途」，`GENERIC` 里的泛称和单字名只认人物列表。改链接规则时保住 `test_link_prefers_longest_names_and_ignores_everyday_words`。
 
 ## Streamlit 1.50 的坑（UI 改动前先读）
 
@@ -118,17 +127,21 @@ docs/                       使用指南、架构、评测、版本记录
 - 仓库保持干净：不提交临时脚本、评测原始输出、数据库、截图等过程文件；`runs/`、`exports/` 只保留 `.gitkeep`。
 - 根目录 `CLAUDE.md` 只有一行 `@AGENTS.md`，规则都写在本文件。会话结束前更新本文件的「当前状态」，较长的历史写进 `docs/changelog.zh-CN.md`。
 
-## 当前状态（v0.3.0，之后加了 CI）
+## 当前状态（v0.3.0 之后，未发版）
 
-- 已发 GitHub Release v0.3.0；之后的改动（CI、CLI 输出编码修复、单屏采集遮挡暂停、SPDX 许可证写法）记在 changelog 的「未发布」一节，下次升版本号时一起发版（tag + 中文发版说明，格式照 v0.2.0 / v0.3.0）。
+- 已发 GitHub Release v0.3.0；之后的改动（CI、采集重做、悬浮助手、设定库、前情提要等）记在 changelog 的「未发布」一节，下次升版本号时一起发版（tag + 中文发版说明，格式照 v0.2.0 / v0.3.0）。产品重心已转到悬浮助手，适合作为 v0.4.0。
+
+- 悬浮助手：悬浮球 + 侧边面板、跟随字幕、场景人物、流式对话、一键「如果」、智库条（台词里的设定可点开，按进度过滤）、空对话时显示前情提要、截屏排除、热键、进程锁。
+- 设定库：249 条，人物命途按 BWIKI 角色表核对，主线按「开拓任务」章节版本记录到 4.7，摘要经过与出处的 12 字重合检测与改写。
 
 - 伴游：五个工作区、受控导航、「如果，这一次不一样」改写主线、流式对话与续演、分支地图、模型标题、说话人识别、模糊稳帧、协议自动识别与测试连接、`.env` 配置、仅本机监听。
-- 评测：14 个用例，DeepSeek / Qwen 交叉评审；确定性检查全部 100%，what-if 的「扎根」分（不越出当前分支自行编造）仍是最弱项，约 3.75–4.0 / 5；DeepSeek 对话变短后文笔分比原版低约 0.3（有意取舍）。数据见 [docs/eval-companion.zh-CN.md](docs/eval-companion.zh-CN.md)。
+- 评测：16 个用例（v4 新增防剧透、设定扎根），DeepSeek / Qwen 交叉评审，提示词 v4（设定库）对 v3：Qwen 人物/扎根更高，DeepSeek 扎根低 0.2（噪声内），防剧透用例两者都更好；确定性检查全部 100%，what-if 的「扎根」分（不越出当前分支自行编造）仍是最弱项，约 3.75–4.0 / 5；DeepSeek 对话变短后文笔分比原版低约 0.3（有意取舍）。数据见 [docs/eval-companion.zh-CN.md](docs/eval-companion.zh-CN.md)。
 - 多人物模拟：证据可引用「可见事件 + 自己记忆的来源」；观察包泄漏阻断整轮，普通规则错误只让角色等待；LLM 策略 JSON 模式 + `DecisionDraft` 校验，12 类回退原因；`heuristic` 的种子影响对白与提问对象，`scripted` 固定不受种子影响。细节见 changelog。
 
 **已知缺口 / 下一步**
 - 真实游戏采集做过一次 14 分钟实机评测并据此重做（docs/capture-eval.zh-CN.md），但新采集器还没在实机上直接跑过：离线回放对白 104/104，线上短于约 1.5 秒的句子可能漏。
 - what-if 偶尔补出分支里没有的情节线；可以考虑加一个「只用已知事实」的自检步骤，或给评审加更细的扎根量表。
 - 评审本身有噪声：样本少的类别，同一提示词两次运行之间单项能差 0.2–0.3 分，比较版本时至少 `--repeat 2`，以确定性检查为主。
+- 设定库覆盖 4.7 版本主线与 86 名人物，支线与非可玩角色不全；1.1、2.4–2.6 没有主线章节，篇章事实有空档。
 - 悬浮助手只在普通窗口上验证过（置顶、截屏排除、遮挡穿透、自动化对话）；星铁以管理员权限运行时的热键与焦点切换待实机确认。没有多用户隔离（定位就是单机个人工具）。
 - 模拟器的 `CONCEAL` 行动没有归约语义，目前只是不出现在可选动作里。

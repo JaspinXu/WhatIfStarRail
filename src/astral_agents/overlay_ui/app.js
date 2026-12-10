@@ -100,6 +100,7 @@
         : "先在工作室里框选字幕区域，再回来开始采集。";
       $("whatif-toggle").hidden = true;
       renderCast([]);
+      renderTerms([]);
       renderThreadEmpty(snap);
       return;
     }
@@ -109,10 +110,37 @@
     $("line").textContent = node.line;
     if (!state.actor || !node.cast.includes(state.actor)) state.actor = node.cast[0] || null;
     renderCast(node.cast, node.speaker);
+    renderTerms(node.terms || []);
     const key = `${node.id}|${state.actor}|${state.whatif}`;
     if (key !== state.threadKey && !state.request) { state.threadKey = key; loadThread(); }
     $("input").placeholder = state.whatif ? "如果……写下这一刻不一样的地方" :
       (state.actor ? `想对${state.actor}说什么？` : "这一刻还没有可以对话的人物");
+  }
+
+  // 智库: names and terms in this line, already filtered to the player's progress.
+  function renderTerms(terms) {
+    const key = terms.map((t) => t.name).join("|");
+    if (key === state.termsKey) return;
+    state.termsKey = key;
+    state.term = null;
+    $("term-note").hidden = true;
+    $("terms").replaceChildren(...terms.map((t) => {
+      const b = el("button", "term", t.name);
+      b.type = "button";
+      b.title = `${t.kind}：${t.name}`;
+      b.setAttribute("aria-expanded", "false");
+      b.addEventListener("click", () => toggleTerm(t, b));
+      return b;
+    }));
+  }
+
+  function toggleTerm(t, button) {
+    const note = $("term-note");
+    const open = state.term !== t.name;
+    state.term = open ? t.name : null;
+    for (const b of $("terms").children) b.setAttribute("aria-expanded", String(open && b === button));
+    note.hidden = !open;
+    if (open) note.replaceChildren(el("b", "", `${t.name} · ${t.kind}`), document.createTextNode(t.note));
   }
 
   function renderCast(names, speaker) {
@@ -141,6 +169,12 @@
     const items = [];
     if (state.snap && !state.snap.live) {
       items.push(el("p", "msg system", "没有连接模型，回复只是离线示意。可以在工作室的「连接与设置」里配置。"));
+    }
+    const recap = state.snap && state.snap.node && state.snap.node.recap;
+    if (!chats.length && recap) {
+      const card = el("section", "recap");
+      card.append(el("b", "", "前情提要"), el("p", "", recap));
+      items.push(card);
     }
     if (!chats.length) items.push(el("p", "hint", `和${state.actor}聊聊这一刻吧。TA 只知道这条分支里已经发生的事。`));
     for (const c of chats) {

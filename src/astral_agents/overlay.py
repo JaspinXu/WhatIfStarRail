@@ -28,6 +28,7 @@ from astral_agents.companion import (
     StoryStore,
     clean_reply,
     configured_model,
+    context_window,
     describe_error,
     model_ready,
     parse_speaker,
@@ -38,6 +39,7 @@ from astral_agents.companion import (
     tidy,
 )
 from astral_agents.companion_models import CaptureProfile
+from astral_agents.lore import glossary
 
 ORB = 58
 PANEL = (392, 640)
@@ -67,6 +69,7 @@ class OverlayApi:
         self._drag_origin = None
         self._screen = (1920, 1080)
         self._busy = threading.Lock()
+        self._terms = {}  # (node id, progress setting) -> glossary of the node on screen
 
     # ------------------------------------------------------------------ state
 
@@ -103,7 +106,14 @@ class OverlayApi:
     def _node_view(self, node):
         speaker, line = parse_speaker(node["content"]) if node["kind"] == "capture" else ("", "")
         return {"id": node["id"], "title": node["title"], "kind": node["kind"],
-                "speaker": speaker, "line": line or node["content"][:600], "cast": self._scene_cast(node)}
+                "speaker": speaker, "line": line or node["content"][:600], "cast": self._scene_cast(node),
+                "terms": self._glossary(node), "recap": context_window(self._store, self._store.lineage(node["id"]))[0]}
+
+    def _glossary(self, node):
+        key = (node["id"], self._store.setting("lore_progress", ""))
+        if key not in self._terms:  # nodes never change, so one entry per node is enough
+            self._terms = {key: glossary(self._store.lineage(node["id"]), node["content"], setting=key[1])}
+        return self._terms[key]
 
     def _scene_cast(self, node):
         """Who is in the scene: recent speakers first (newest first), then the listed cast.

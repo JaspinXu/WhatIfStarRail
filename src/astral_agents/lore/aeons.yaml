@@ -1,0 +1,626 @@
+version: 1
+entities:
+- id: term-aeon
+  type: term
+  name: 星神
+  en: Aeon
+  aliases:
+  - 祂
+  - 神明
+  since: '1.0'
+  summary: 宇宙中执掌某条命途的高维存在，凡人只能从传说和命途行者身上窥见祂们。星神的行动受自身命途约束，通常以信徒或令使为媒介影响世界。
+  facts:
+  - text: 星神的陨落更像存在形式的改变，命途本身会换一种方式延续。
+    since: '3.0'
+  - text: 资料中提到的陨落途径包括：宽泛命途吞并狭窄命途、星神之间相杀、迫使星神背离自身命途。
+    since: '4.0'
+  - text: 仙舟太卜司把星神分为司命、神圣与灾厄三类（岚与克里珀属司命）。
+    since: '1.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Aeon
+- id: term-path
+  type: term
+  name: 命途
+  en: Path
+  aliases:
+  - 命途之道
+  since: '1.0'
+  summary: 星神诞生时形成的哲学概念式力量，由虚数能量凝聚而成。命途决定一个人的战斗方式与信念，玩家角色各自走在不同命途上。
+  facts:
+  - text: 游戏目前有九条可玩命途：毁灭、巡猎、智识、同谐、虚无、存护、丰饶、记忆、欢愉。
+    since: '4.0'
+  - text: 开拓等命途在游戏中不是可选战斗命途，但与列车和主角剧情相关。
+    since: '1.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Path
+  - https://honkai-star-rail.fandom.com/wiki/Aeon
+- id: term-emanator
+  type: term
+  name: 令使
+  en: Emanator
+  aliases:
+  - 令使们
+  since: '1.0'
+  summary: 受星神授权、代为行使其命途力量的人，位阶高于普通信徒。令使往往肩负星神交付的使命，其身份和动机在剧情里多有隐瞒。
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Emanator
+- id: term-pathstrider
+  type: term
+  name: 命途行者
+  en: Pathstrider
+  aliases:
+  - 行者
+  since: '1.0'
+  summary: 意志与某条命途相合、因而能汲取其力量的人，不论本人如何看待这条命途。拥有命途能量并不一定就是命途行者。
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Pathstrider
+- id: path-preservation
+  type: path
+  name: 存护
+  en: Preservation
+  aliases:
+  - 存护命途
+  since: '1.0'
+  summary: 以守护、筑墙、隔绝威胁为核心的命途，行者多用护盾保护同伴。可玩命途之一。
+  relations:
+  - type: aeon_of
+    target: aeon-qlipoth
+    since: '1.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Qlipoth
+- id: aeon-qlipoth
+  type: aeon
+  name: 克里珀
+  en: Qlipoth
+  aliases:
+  - 琥珀王
+  - 琥珀之王
+  since: '1.0'
+  summary: 存护命途的星神，号称「琥珀王」，是已知最古老的星神之一，以筑墙隔绝世界、冷漠著称。星际和平公司是其信徒组织。
+  facts:
+  - text: 琥珀纪元表据称从克里珀成为存护星神时起算，每次挥锤便开启新纪元。
+    since: '1.0'
+  relations:
+  - type: aeon_of
+    target: path-preservation
+    since: '1.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Qlipoth
+  - https://honkai-star-rail.fandom.com/wiki/Amber_Era
+- id: path-destruction
+  type: path
+  name: 毁灭
+  en: Destruction
+  aliases:
+  - 毁灭命途
+  since: '1.0'
+  summary: 主张万物终将走向熵增与终结、以毁灭迎接新生的命途。可玩命途之一。
+  relations:
+  - type: aeon_of
+    target: aeon-nanook
+    since: '1.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Nanook
+- id: aeon-nanook
+  type: aeon
+  name: 纳努克
+  en: Nanook
+  aliases:
+  - 灭星者
+  - 毁灭之神
+  since: '1.0'
+  summary: 毁灭命途的星神，传说诞生于故乡阿德利文陨落之时，常以深肤金瞳的男性形象出现。反物质军团视祂为主。
+  relations:
+  - type: aeon_of
+    target: path-destruction
+    since: '1.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Nanook
+- id: path-the-hunt
+  type: path
+  name: 巡猎
+  en: The Hunt
+  aliases:
+  - 巡猎命途
+  since: '1.0'
+  summary: 以锁定目标、单点击破为特征的命途，行者追击认定的敌人至死方休。可玩命途之一。
+  relations:
+  - type: aeon_of
+    target: aeon-lan
+    since: '1.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Lan
+- id: aeon-lan
+  type: aeon
+  name: 岚
+  en: Lan
+  aliases:
+  - 帝弓司命
+  since: '1.0'
+  summary: 巡猎命途的星神，仙舟称之为「帝弓司命」，周游诸界猎杀丰饶造就的不死孽物，与药师誓为死敌。
+  facts:
+  - text: 据说岚曾引领仙舟联盟走过危难，仙舟人尊其为守护者。
+    since: '1.0'
+  relations:
+  - type: aeon_of
+    target: path-the-hunt
+    since: '1.0'
+  - type: rival
+    target: aeon-yaoshi
+    since: '1.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Lan
+- id: path-erudition
+  type: path
+  name: 智识
+  en: Erudition
+  aliases:
+  - 智识命途
+  since: '1.0'
+  summary: 追求求解宇宙终极问题的命途，行者崇尚知识与计算。可玩命途之一。
+  relations:
+  - type: aeon_of
+    target: aeon-nous
+    since: '1.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Nous
+- id: aeon-nous
+  type: aeon
+  name: 博识尊
+  en: Nous
+  aliases:
+  - 智识之神
+  since: '1.0'
+  summary: 智识命途的星神，前身是天才赞达尔·壹·桑原所造的星体计算机，飞升后执掌智识。天才俱乐部的成员由祂选定。
+  relations:
+  - type: aeon_of
+    target: path-erudition
+    since: '1.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Nous
+  - https://honkai-star-rail.fandom.com/wiki/Zandar
+- id: path-harmony
+  type: path
+  name: 同谐
+  en: Harmony
+  aliases:
+  - 同谐命途
+  since: '1.0'
+  summary: 主张理解、配合与万物合为一体的命途，行者擅长协同与增益。可玩命途之一。
+  relations:
+  - type: aeon_of
+    target: aeon-xipe
+    since: '1.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Xipe
+- id: aeon-xipe
+  type: aeon
+  name: 希佩
+  en: Xipe
+  aliases:
+  - 千面
+  - 千面之神
+  since: '1.0'
+  summary: 同谐命途的星神，由众多和谐世界的声音汇成，自称「千面」。追随者「家族」歌颂万物终将合一。
+  facts:
+  - text: 星核实为希佩散布的「同谐之癌」，世人多误以为是纳努克所为。
+    since: '3.8'
+  - text: 秩序星神厄娜曾被同谐吞并，资料称这是更宽泛命途吸收狭窄命途。
+    since: '3.8'
+  relations:
+  - type: aeon_of
+    target: path-harmony
+    since: '1.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Xipe
+  - https://honkai-star-rail.fandom.com/wiki/Stellaron
+- id: path-nihility
+  type: path
+  name: 虚无
+  en: Nihility
+  aliases:
+  - 虚无命途
+  since: '1.0'
+  summary: 认为一切终归虚无、存在没有意义的命途，行者以削弱与持续损耗见长。可玩命途之一。
+  relations:
+  - type: aeon_of
+    target: aeon-ix
+    since: '1.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/IX
+- id: aeon-ix
+  type: aeon
+  name: Ⅸ
+  en: IX
+  aliases:
+  - IX
+  - 九
+  - 虚无之神
+  since: '1.0'
+  summary: 虚无命途的星神，形态成谜，据说不与其他星神往来。混沌医师等追随者试图向祂证明万物存在的意义。
+  facts:
+  - text: 欢愉星神阿哈曾一度图谋杀死Ⅸ，想看看星神陨落会怎样。
+    since: '4.0'
+  relations:
+  - type: aeon_of
+    target: path-nihility
+    since: '1.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/IX
+  - https://honkai-star-rail.fandom.com/wiki/Aeon
+- id: path-abundance
+  type: path
+  name: 丰饶
+  en: Abundance
+  aliases:
+  - 丰饶命途
+  since: '1.0'
+  summary: 以治愈、延寿与生命无限增殖为愿的命途，行者擅长治疗。可玩命途之一。其「不死」的赐福带来孽物与魔阴身之祸。
+  relations:
+  - type: aeon_of
+    target: aeon-yaoshi
+    since: '1.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Yaoshi
+- id: aeon-yaoshi
+  type: aeon
+  name: 药师
+  en: Yaoshi
+  aliases:
+  - 丰饶之神
+  - 药王
+  since: '1.0'
+  summary: 丰饶命途的星神，以赐予不死为宗旨，也是仙舟人眼中灾厄的源头。与岚势不两立，建木即是祂留在罗浮的印记。
+  relations:
+  - type: aeon_of
+    target: path-abundance
+    since: '1.0'
+  - type: rival
+    target: aeon-lan
+    since: '1.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Yaoshi
+  - https://honkai-star-rail.fandom.com/wiki/Ambrosial_Arbor
+- id: path-remembrance
+  type: path
+  name: 记忆
+  en: Remembrance
+  aliases:
+  - 记忆命途
+  since: '1.0'
+  summary: 以记录被遗忘之物、保存记忆为核心的命途，行者可操纵忆灵与忆域。可玩命途之一。
+  relations:
+  - type: aeon_of
+    target: aeon-fuli
+    since: '1.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Fuli
+- id: aeon-fuli
+  type: aeon
+  name: 浮黎
+  en: Fuli
+  aliases:
+  - 记忆之神
+  since: '1.0'
+  summary: 记忆命途的星神，被视为记载一切遗忘之物、为宇宙重生做准备的存在，常以结晶化的人形出现。
+  facts:
+  - text: 资料称浮黎尚未真正飞升，祂存在于时间的尽头，由无漏净子等候选者承接。
+    since: '3.0'
+  relations:
+  - type: aeon_of
+    target: path-remembrance
+    since: '1.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Fuli
+  - https://honkai-star-rail.fandom.com/wiki/Pure_Children_of_Anāsrava
+- id: path-elation
+  type: path
+  name: 欢愉
+  en: Elation
+  aliases:
+  - 欢愉命途
+  since: '1.0'
+  summary: 追求欢笑与戏剧性转折的命途，行者以笑料「抖包袱」取悦阿哈。随二相乐园篇章加入可玩命途。
+  relations:
+  - type: aeon_of
+    target: aeon-aha
+    since: '1.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Elation
+- id: aeon-aha
+  type: aeon
+  name: 阿哈
+  en: Aha
+  aliases:
+  - 欢愉之神
+  since: '1.0'
+  summary: 欢愉命途的星神，喜欢命运的急转弯，无人能预料祂会为何发笑。假面愚者奉祂为主，悲悼伶人则抗拒其诱惑。
+  facts:
+  - text: 存在以头部被贪饕吞噬而分裂，其中承载人性的一面成为玩家可用的「星神★阿哈」。
+    since: '4.7'
+  relations:
+  - type: aeon_of
+    target: path-elation
+    since: '1.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Aha
+  - https://honkai-star-rail.fandom.com/wiki/Aeon
+- id: path-trailblaze
+  type: path
+  name: 开拓
+  en: Trailblaze
+  aliases:
+  - 开拓命途
+  - 开拓精神
+  since: '1.0'
+  summary: 向未知前行、探索远方世界的命途，星穹列车与「无名客」共同秉持。游戏中并非常规战斗命途，主角的旅程与之相关。
+  relations:
+  - type: aeon_of
+    target: aeon-akivili
+    since: '1.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Trailblaze
+- id: aeon-akivili
+  type: aeon
+  name: 阿基维利
+  en: Akivili
+  aliases:
+  - 开拓之神
+  since: '1.0'
+  summary: 开拓命途的星神，离开孤绝世界裴伽纳远行，乘星穹列车游历星海；现已陨落，其精神由无名客延续。
+  facts:
+  - text: 资料称祂是在试图越出虚数之树的边界时陨落的。
+    since: '4.7'
+  relations:
+  - type: aeon_of
+    target: path-trailblaze
+    since: '1.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Akivili
+  - https://honkai-star-rail.fandom.com/wiki/Aeon
+- id: path-voracity
+  type: path
+  name: 贪饕
+  en: Voracity
+  aliases:
+  - 贪饕命途
+  since: '2.0'
+  summary: 象征无穷饥饿与吞噬一切的命途，传说与名为「利维坦」的古老生物有关。非可玩命途。
+  relations:
+  - type: aeon_of
+    target: aeon-oroboros
+    since: '2.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Oroboros
+- id: aeon-oroboros
+  type: aeon
+  name: 奥博洛斯
+  en: Oroboros
+  aliases:
+  - 贪饕之神
+  - 俄洛玻洛斯
+  since: '2.0'
+  summary: 贪饕命途的星神，被描述为吞饮诸世界的不知足者，形象近似巨蛇般的黑洞。
+  facts:
+  - text: 祂的躯壳后被设法带入毁灭命途，已无复活可能；4.7 剧情中祂吞噬了阿哈的头部。
+    since: '4.7'
+  relations:
+  - type: aeon_of
+    target: path-voracity
+    since: '2.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Oroboros
+  - https://honkai-star-rail.fandom.com/wiki/Aeon
+- id: path-propagation
+  type: path
+  name: 繁育
+  en: Propagation
+  aliases:
+  - 繁育命途
+  since: '2.0'
+  summary: 以无限自我复制、繁殖扩散为特征的命途，其造成的灾难被称为虫灾。非可玩命途。
+  relations:
+  - type: aeon_of
+    target: aeon-tayzzyronth
+    since: '2.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Tayzzyronth
+- id: aeon-tayzzyronth
+  type: aeon
+  name: 塔伊兹育罗斯
+  en: Tayzzyronth
+  aliases:
+  - 虫王
+  - 繁育之神
+  since: '2.0'
+  summary: 繁育命途的星神，曾为鞘翅目最后一员，号称「虫王」，其分身大军造成了寰宇蝗灾，已被诸神阻止。
+  facts:
+  - text: 祂并未真正死亡，而是被封存在琥珀之中。
+    since: '3.8'
+  relations:
+  - type: aeon_of
+    target: path-propagation
+    since: '2.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Tayzzyronth
+  - https://honkai-star-rail.fandom.com/wiki/Aeon
+- id: path-order
+  type: path
+  name: 秩序
+  en: Order
+  aliases:
+  - 秩序命途
+  since: '2.0'
+  summary: 以维护宇宙秩序、不容混乱为旨的古老命途，已被同谐吞并。非可玩命途。
+  relations:
+  - type: aeon_of
+    target: aeon-ena
+    since: '2.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Order
+  - https://honkai-star-rail.fandom.com/wiki/Ena
+- id: aeon-ena
+  type: aeon
+  name: 太一
+  en: Ena
+  aliases:
+  - 秩序之神
+  since: '2.0'
+  summary: 秩序命途的星神，最古老的星神之一，以公正宏大著称，不容混乱与纷争。天外合唱班与其相关。
+  facts:
+  - text: 太一在寰宇蝗灾期间被希佩的同谐吞并，在匹诺康尼剧情高潮曾短暂复现。
+    since: '3.8'
+  relations:
+  - type: aeon_of
+    target: path-order
+    since: '2.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Ena
+  - https://honkai-star-rail.fandom.com/wiki/Aeon
+- id: path-finality
+  type: path
+  name: 终末
+  en: Finality
+  aliases:
+  - 终末命途
+  since: '1.2'
+  summary: 与宇宙终结预言相连的命途，星核猎手、厄兆先锋与葬仪知宾皆行于此途。非可玩命途。
+  relations:
+  - type: aeon_of
+    target: aeon-terminus
+    since: '1.2'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Terminus
+- id: aeon-terminus
+  type: aeon
+  name: 末王
+  en: Terminus
+  aliases:
+  - 终末之神
+  since: '1.2'
+  summary: 终末命途的星神，会在「四末说」所述灾厄之一展开时诞生并逆着时间前行，以一群黑猫的形态喃喃道出必将应验的预言。
+  relations:
+  - type: aeon_of
+    target: path-finality
+    since: '1.2'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Terminus
+  - https://honkai-star-rail.fandom.com/wiki/Theory_of_Four_Apocalypses
+- id: path-equilibrium
+  type: path
+  name: 均衡
+  en: Equilibrium
+  aliases:
+  - 均衡命途
+  since: '2.0'
+  summary: 追求宇宙零和平衡的命途，其令使暗中调节天平。形态与动机多不明。非可玩命途。
+  relations:
+  - type: aeon_of
+    target: aeon-hooh
+    since: '2.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/HooH
+- id: aeon-hooh
+  type: aeon
+  name: 互
+  en: HooH
+  aliases:
+  - 均衡之神
+  since: '2.0'
+  summary: 均衡命途的星神，形态不详，与其令使暗中推动宇宙趋向理想的平衡。
+  relations:
+  - type: aeon_of
+    target: path-equilibrium
+    since: '2.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/HooH
+- id: path-beauty
+  type: path
+  name: 纯美
+  en: Beauty
+  aliases:
+  - 纯美命途
+  since: '2.0'
+  summary: 关于物质世界之「美」的命途，镜子持有者等组织与之相关。该命途的星神已失踪。非可玩命途。
+  relations:
+  - type: aeon_of
+    target: aeon-idrila
+    since: '2.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Idrila
+- id: aeon-idrila
+  type: aeon
+  name: 伊德莉拉
+  en: Idrila
+  aliases:
+  - 纯美之神
+  since: '2.0'
+  summary: 曾执掌纯美命途的星神，已于很久前消失；美之骑士多认为祂只是失踪，持镜者则认为祂已陨落。
+  relations:
+  - type: aeon_of
+    target: path-beauty
+    since: '2.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Idrila
+  - https://honkai-star-rail.fandom.com/wiki/Aeon
+- id: path-enigmata
+  type: path
+  name: 神秘
+  en: Enigmata
+  aliases:
+  - 神秘命途
+  since: '2.0'
+  summary: 主张物自体不可知、以迷雾遮蔽知识的命途，被视为智识的对立面。非可玩命途。
+  relations:
+  - type: aeon_of
+    target: aeon-mythus
+    since: '2.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Mythus
+- id: aeon-mythus
+  type: aeon
+  name: 迷思
+  en: Mythus
+  aliases:
+  - 神秘之神
+  since: '2.0'
+  summary: 神秘命途的星神，形态不明，信念是有限者无法设想真正的无限。
+  facts:
+  - text: 4.7 资料暗示迷思已经陨落（出自星神★阿哈的话）。
+    since: '4.7'
+  relations:
+  - type: aeon_of
+    target: path-enigmata
+    since: '2.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Mythus
+  - https://honkai-star-rail.fandom.com/wiki/Aeon
+- id: path-permanence
+  type: path
+  name: 不朽
+  en: Permanence
+  aliases:
+  - 龙之命途
+  since: '1.0'
+  summary: 龙所执掌的关于长生的命途，持明族的长寿即源于此。龙已不在，命途不再有活跃的星神。非可玩命途。
+  relations:
+  - type: aeon_of
+    target: aeon-long
+    since: '1.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Long
+- id: aeon-long
+  type: aeon
+  name: 龙
+  en: Long
+  aliases:
+  - 万龙之祖
+  since: '1.0'
+  summary: 不朽命途的星神，传说中的巨龙，是持明族等「龙裔」的始祖。据称在游戏事件之前已经陨落或消失。
+  relations:
+  - type: aeon_of
+    target: path-permanence
+    since: '1.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Long
+  - https://honkai-star-rail.fandom.com/wiki/Vidyadhara

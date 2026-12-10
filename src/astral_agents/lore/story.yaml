@@ -1,0 +1,246 @@
+version: 1
+entities:
+- id: arc-overview
+  type: arc
+  name: 开拓者与星穹列车的主线脉络
+  en: Trailblaze main story overview
+  aliases:
+  - 主线总览
+  - 开拓任务
+  since: '1.0'
+  summary: 玩家扮演的开拓者在黑塔空间站被卷入星核事件，登上星穹列车，沿「开拓」的旅途一站站前往不同星球，一边协助当地人处理危机，一边追查星核与背后势力的来历。
+  facts:
+  - text: 星核是反复引发灾祸的源头，开拓者自己体内也被植入了一枚
+    since: '1.0'
+  - text: 星穹列车承接已逝星神阿基维利的开拓之旅，故事沿各星球章节依次推进
+    since: '1.0'
+  - text: 雅利洛-VI 篇结束，列车转赴仙舟罗浮，主线进入第二幕
+    since: '1.0'
+  - text: 罗浮篇揭示绝灭大君幻胧的阴谋，丹恒显露持明龙尊之相
+    since: '1.2'
+  - text: 匹诺康尼篇收尾，黑天鹅建议列车下一站前往翁法罗斯
+    since: '2.3'
+  - text: 列车前往翁法罗斯，主线进入第四幕
+    since: '3.0'
+  - text: 翁法罗斯篇在铁墓战后收束，主线告一段落
+    since: '3.7'
+  - text: 列车前往二相乐园，主线进入第五幕：欢愉与贪饕
+    since: '4.0'
+  - text: 贪饕被镇伏，欢愉星神重生；列车赴千星城出席反毁灭同盟发布会
+    since: '4.7'
+  relations:
+  - type: located_in
+    target: astral-express
+    since: '1.0'
+  sources:
+  - https://wiki.biligame.com/sr/开拓任务
+  - https://wiki.biligame.com/sr/版本新增内容
+- id: arc-herta-station
+  type: arc
+  name: 黑塔空间站篇（序章）
+  en: Herta Space Station
+  aliases:
+  - 序章
+  - 今天是昨天的明天
+  since: '1.0'
+  summary: 空间站遭反物质军团入侵，一片混乱中有人取走了星核。开拓者在这里醒来，遇到三月七，并得到姬子与瓦尔特的接应。
+  facts:
+  - text: 卡芙卡与银狼趁乱取走星核，并将其植入开拓者体内
+    since: '1.0'
+  - text: 末日兽来袭，开拓者成为关键，众人赶往月台与瓦尔特会合并登上星穹列车
+    since: '1.0'
+  - text: 序章里还能进入天才俱乐部的「模拟宇宙」，向虚拟星神探问命途奥秘
+    since: '1.0'
+  relations:
+  - type: located_in
+    target: herta-space-station
+    since: '1.0'
+  sources:
+  - https://wiki.biligame.com/sr/开拓任务
+  - https://wiki.biligame.com/sr/今天是昨天的明天
+- id: arc-jarilo-vi
+  type: arc
+  name: 雅利洛-VI 篇
+  en: Jarilo-VI
+  aliases:
+  - 贝洛伯格篇
+  - 雅利洛篇
+  since: '1.0'
+  summary: 列车降落在被寒潮封锁的星球雅利洛-VI。贝洛伯格城内上层区与下层区长期对立，列车组介入当地的封锁与冲突，并探查星核与寒潮的关系。
+  facts:
+  - text: 开拓者一行会见大守护者后遭背叛，在桑博带领下逃往下层区，结识地火
+    since: '1.0'
+  - text: 机械聚落的史瓦罗道出真相：守护者刻意向居民隐瞒了星核，列车组决定封印星核
+    since: '1.0'
+  - text: 布洛妮娅继任大守护者，上下层区重新融合，列车重新启程
+    since: '1.0'
+  relations:
+  - type: located_in
+    target: jarilo-vi
+    since: '1.0'
+  sources:
+  - https://wiki.biligame.com/sr/开拓任务
+  - https://wiki.biligame.com/sr/于枯索的冬夜里
+  - https://wiki.biligame.com/sr/于曈昽的骄阳下
+- id: arc-xianzhou-luofu
+  type: arc
+  name: 仙舟「罗浮」篇
+  en: Xianzhou Luofu
+  aliases:
+  - 罗浮篇
+  - 仙舟篇
+  since: '1.0'
+  summary: 列车抵达仙舟联盟的巡猎之舟「罗浮」，受云骑将军景元邀请，协助处理舟上的星核灾变；星核猎手也已潜入，罗浮深受星核影响。
+  facts:
+  - text: 穷观阵推演表明：星核猎手并非罗浮星核灾变的元凶，他们此行是为救仙舟
+    since: '1.0'
+  - text: 建木复苏，列车组前往工造司与丹鼎司一探究竟，并与友军分头行动
+    since: '1.0'
+  - text: 引路的「停云」现出真身绝灭大君幻胧；丹恒显露持明龙尊之相，分开古海通向建木
+    since: '1.2'
+  - text: 罗浮灾厄平息，列车组处理善后，并与仙舟结下盟谊；下一站定为匹诺康尼
+    since: '1.3'
+  relations:
+  - type: located_in
+    target: xianzhou-luofu
+    since: '1.0'
+  sources:
+  - https://wiki.biligame.com/sr/开拓任务
+  - https://wiki.biligame.com/sr/乘槎驭风仙窟游
+  - https://wiki.biligame.com/sr/云树百丈蔽重楼
+  - https://wiki.biligame.com/sr/劫波渡尽战云收
+- id: arc-penacony
+  type: arc
+  name: 匹诺康尼篇
+  en: Penacony
+  aliases:
+  - 梦境篇
+  - 美梦成真
+  since: '2.0'
+  summary: 列车受邀前往筑于忆域之上的「梦境」之星匹诺康尼，参加谐乐大典。在黄金的时刻，开拓者结识流萤，也被卷入家族、公司与愚者的暗流。
+  facts:
+  - text: 开拓者与流萤同游梦境，遭假面愚者算计；知更鸟在众人面前化作泡影
+    since: '2.0'
+  - text: 砂金邀开拓者合作对付家族；列车组确认家族在隐瞒真相，砂金以自己的死亡推动计划
+    since: '2.1'
+  - text: 列车组与星期日决战，击败神主日，宇宙免于被秩序操控；匹诺康尼之旅暂告一段落
+    since: '2.2'
+  - text: 晖长石号上谐乐大典举行，花火埋下的炸弹被排除；黑天鹅建议列车下一站前往翁法罗斯
+    since: '2.3'
+  - text: 列车在匹诺康尼度假，星期日提出登上列车同行
+    since: '2.7'
+  - text: 终末任务：大丽花助开拓者找回被焚毁的记忆，并告知「终末」的真相后独自离开
+    since: '3.8'
+  relations:
+  - type: located_in
+    target: penacony
+    since: '2.0'
+  sources:
+  - https://wiki.biligame.com/sr/开拓任务
+  - https://wiki.biligame.com/sr/喧哗与骚动（系列任务）
+  - https://wiki.biligame.com/sr/鸽群中的猫
+  - https://wiki.biligame.com/sr/在我们的时代里
+  - https://wiki.biligame.com/sr/再见，匹诺康尼
+  - https://wiki.biligame.com/sr/在第八日启程
+  - https://wiki.biligame.com/sr/记忆是梦的开场白
+- id: arc-amphoreus
+  type: arc
+  name: 翁法罗斯篇
+  en: Amphoreus
+  aliases:
+  - 再创世篇
+  - 奥赫玛篇
+  since: '3.0'
+  summary: 列车因能源告急来到「永恒之地」翁法罗斯，迫降后结识黄金裔白厄与缇宝，前往末世中的净土奥赫玛，卷入黄金裔争夺火种、推动「再创世」的逐火之旅。
+  facts:
+  - text: 列车组在奥赫玛与黄金裔并肩，击败尼卡多利，见证火种归还，白厄踏入火种试炼
+    since: '3.0'
+  - text: 白厄试炼失败，纷争神权落到万敌身上；众人击退盗火行者，万敌决定独自抗击黑潮
+    since: '3.1'
+  - text: 开拓者接受「岁月」试炼，得知自己只是一簇行走的记忆；遐蝶归还死亡火种
+    since: '3.2'
+  - text: 赛飞儿为守住火种身亡，奥赫玛陷入永夜，黑潮趁机涌入
+    since: '3.3'
+  - text: 来古士展示盗火行者卡厄斯兰那在三千万世轮回中夺取火种的经历，真相揭开
+    since: '3.4'
+  - text: 来古士自曝是天才俱乐部#1赞达尔的意志，意图借铁墓毁灭博识尊
+    since: '3.5'
+  - text: 三月七早已把自己交给长夜月；列车组归还火种，完成再创世仪式
+    since: '3.6'
+  - text: 列车组与铁墓决战获胜，昔涟走向过去让故事回环，翁法罗斯篇收束
+    since: '3.7'
+  relations:
+  - type: located_in
+    target: amphoreus
+    since: '3.0'
+  sources:
+  - https://wiki.biligame.com/sr/开拓任务
+  - https://wiki.biligame.com/sr/落木逐火英雄纪
+  - https://wiki.biligame.com/sr/门扉之启，王座之终
+  - https://wiki.biligame.com/sr/走过安眠地的花丛
+  - https://wiki.biligame.com/sr/在黎明升起时坠落
+  - https://wiki.biligame.com/sr/因为太阳将要毁伤
+  - https://wiki.biligame.com/sr/英雄未死之前
+  - https://wiki.biligame.com/sr/于长夜重返大地
+  - https://wiki.biligame.com/sr/成为昨日的明天
+- id: arc-planarcadia
+  type: arc
+  name: 二相乐园篇
+  en: Planarcadia
+  aliases:
+  - 幻月游戏篇
+  - 满月是神不在的时间
+  since: '4.0'
+  summary: 列车来到星际和平公司辖下的二相乐园，它也是姬子的故乡。欢愉星神缺位，乐园自动重启「幻月游戏」，参赛者争夺谒见欢愉星神并分享其权柄的资格，列车组被卷入。
+  facts:
+  - text: 花火是第一阶段的主要对手；八张面具在幻月秘庭聚齐，幻月游戏开幕
+    since: '4.0'
+  - text: 满愿电视台断章取义的采访引发民愤，列车组与破晓战队交手；游戏奖励升级为永久成神
+    since: '4.1'
+  - text: 满愿以谒者面具对抗幻月，被开拓者击败；归寂回归的消息传来
+    since: '4.2'
+  - text: 列车组入画寻找贪饕之口，刃吞下倏忽；归寂现形，宣布要给乐园带来毁灭
+    since: '4.3'
+  - text: 归寂把乐园变成末日废墟，姬子被带入画中；开拓者借星核回溯，扭转战局
+    since: '4.4'
+  - text: 归寂以身饲兽，贪饕兽蜕苏醒，乐园岌岌可危，列车载避难者前往千星城
+    since: '4.5'
+  - text: 幻月游戏重启，谒者们联手镇伏贪饕，欢愉星神阿哈得以重生
+    since: '4.7'
+  relations:
+  - type: located_in
+    target: planarcadia
+    since: '4.0'
+  sources:
+  - https://wiki.biligame.com/sr/开拓任务
+  - https://wiki.biligame.com/sr/欢迎来到乐园
+  - https://wiki.biligame.com/sr/献给破晓的失控
+  - https://wiki.biligame.com/sr/如是，众生欢笑不已
+  - https://wiki.biligame.com/sr/沉于生者的忘川
+  - https://wiki.biligame.com/sr/鸣笛于归寂之时
+  - https://wiki.biligame.com/sr/此刻，将群星付之一笑
+- id: arc-astropolis
+  type: arc
+  name: 千星城篇
+  en: Astropolis
+  aliases:
+  - 挥掷千星的筹码
+  - 月升之前与兽共舞
+  since: '4.5'
+  summary: 归寂以身饲兽，贪饕兽蜕苏醒，二相乐园岌岌可危。列车载着避难民众前往星际和平公司的据点千星城，寻求存护的庇佑。
+  facts:
+  - text: 公司部长们平票，乐园存亡系于在田一票；开拓者提议重启幻月游戏，获准后虚照自称阿哈
+    since: '4.5'
+  - text: 虚照布置钓猎贪饕的计划；生研院亚婆离失控被击败，灯塔献出愿力
+    since: '4.6'
+  - text: 列车赴千星城出席反毁灭同盟发布会，传来绝灭大君光逝死于开拓者之手的消息
+    since: '4.7'
+  relations:
+  - type: located_in
+    target: astropolis
+    since: '4.5'
+  sources:
+  - https://wiki.biligame.com/sr/开拓任务
+  - https://wiki.biligame.com/sr/挥掷千星的筹码
+  - https://wiki.biligame.com/sr/月升之前，与兽共舞
+  - https://wiki.biligame.com/sr/此刻，将群星付之一笑

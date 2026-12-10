@@ -30,6 +30,7 @@ from astral_agents.companion import (
     tidy,
 )
 from astral_agents.companion_models import CaptureProfile, CharacterCard, StoryArchive
+from astral_agents.lore import default_lore
 from astral_agents.screen_owner import covering_program
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -813,6 +814,18 @@ def connections(store, ready):
                     st.success(f"连接成功 · {latency} ms · 模型回复：{reply or '（空）'}")
             st.caption("密钥只从环境变量或项目根目录 .env 读取，不写入数据库或导出文件。"
                        "兼容服务（DeepSeek、通义、Ollama 等）设置 OPENAI_BASE_URL 并使用该服务的密钥。")
+        with st.container(border=True):
+            lore = default_lore()
+            st.markdown("**剧情进度（防剧透）**")
+            versions = ["", *reversed(lore.versions())]
+            saved = store.setting("lore_progress", "")
+            choice = st.selectbox("我已经玩到", versions, index=versions.index(saved) if saved in versions else 0,
+                                  format_func=lambda v: f"{v} 版本的主线" if v else "自动：按字幕里出现过的人物推断")
+            if choice != saved:
+                store.save_setting("lore_progress", choice)
+                st.toast("已保存剧情进度")
+            st.caption(f"设定库收录 {len(lore)} 条人物、星神、命途、组织、地点、设定与主线篇章。生成时只把你已经玩到的部分"
+                       "作为背景交给模型；实际进度取这里和字幕推断中较晚的一个，字幕里出现过的人物不会被当成剧透。")
         with st.container(border=True):
             st.markdown("**运行环境检查**")
             for package, label in [("mss", "屏幕采集"), ("rapidocr_onnxruntime", "本地 OCR"),

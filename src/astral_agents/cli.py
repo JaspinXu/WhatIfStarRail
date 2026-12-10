@@ -491,6 +491,44 @@ def eval_companion(
         console.print(f"完整结果：{out}")
 
 
+@app.command("lore")
+def lore_command(
+    name: Annotated[str | None, typer.Argument(help="人物、地点、术语的名字、别名或 id；不填则检查整个设定库。")] = None,
+    progress: Annotated[str, typer.Option(help="只显示玩到这个版本（如 2.3）时已知的内容。")] = "",
+) -> None:
+    """查询或检查星铁设定库（人物、星神、命途、组织、地点、术语、主线篇章）。"""
+    from astral_agents.lore import TYPE_LABELS, default_lore, latest
+
+    lore = default_lore()
+    if name is None:
+        counts = {}
+        for entity in lore.entities.values():
+            counts[TYPE_LABELS[entity.type]] = counts.get(TYPE_LABELS[entity.type], 0) + 1
+        console.print(f"设定库 {len(lore)} 条：" + "，".join(f"{k} {v}" for k, v in counts.items())
+                      + f"；覆盖到 {latest(lore.versions())} 版本。")
+        problems = lore.validate()
+        for problem in problems:
+            console.print(f"[red]✗[/red] {problem}")
+        if problems:
+            raise typer.Exit(1)
+        console.print("[green]✓[/green] 没有发现问题。")
+        return
+    entity = lore.find(name)
+    if entity is None:
+        hits = [e.name for e in lore.entities.values() if name in e.name or any(name in a for a in e.aliases)]
+        raise typer.BadParameter("没有找到。" + (f"相近的有：{'、'.join(hits[:10])}" if hits else ""))
+    at = progress or latest(lore.versions())
+    if not entity.known(at):
+        console.print(f"{entity.name} 在 {entity.since} 版本才出场，{at} 版本时还不知道。")
+        return
+    note = lore.note(entity, at, voice=True)
+    console.print(f"[bold]{entity.name}[/bold]（{note['kind']}，{entity.since} 起）{' · ' + entity.en if entity.en else ''}")
+    console.print(note["note"])
+    if note.get("voice"):
+        console.print(f"说话方式：{note['voice']}")
+    console.print("出处：" + "  ".join(entity.sources), style="dim")
+
+
 @app.command()
 def bridge(
     database: CompanionDatabaseOption = COMPANION_DB_DEFAULT,

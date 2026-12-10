@@ -1,0 +1,90 @@
+import json
+
+import pytest
+
+from astral_agents.companion import StoryStore, build_request
+from astral_agents.lore import (
+    Entity,
+    Fact,
+    Lore,
+    Relation,
+    default_lore,
+    infer_progress,
+    world_context,
+)
+
+
+def entity(id, name, since="1.0", type="character", **extra):
+    return Entity(id=id, type=type, name=name, since=since, summary=f"{name}的简介。", sources=("x",), **extra)
+
+
+@pytest.fixture
+def lore():
+    return Lore([
+        entity("dan-heng", "丹恒", facts=(Fact("前世是饮月君", "1.3"),), voice="冷静寡言",
+               relations=(Relation("follows", "path-hunt", "1.0"),)),
+        entity("dan-heng-il", "丹恒·饮月", since="1.3"),
+        entity("blade", "刃", since="1.2"),
+        entity("cyrene", "昔涟", since="3.7"),
+        entity("amphoreus", "翁法罗斯", since="3.0", type="world"),
+        entity("path-hunt", "巡猎", type="path"),
+        entity("path-remembrance", "记忆", type="path"),
+        entity("express", "星穹列车", type="faction", aliases=("列车",)),
+        entity("arc-start", "序章篇", type="arc", facts=(Fact("登上列车", "1.0"), Fact("抵达罗浮", "1.1"))),
+        entity("arc-late", "翁法罗斯篇", since="3.0", type="arc"),
+    ])
+
+
+def test_link_prefers_longest_names_and_ignores_everyday_words(lore):
+    names = [e.name for e in lore.link("丹恒•饮月望着丹恒。我失去了记忆，列车上没人提记忆命途。")]
+    assert names == ["丹恒·饮月", "丹恒", "记忆"]  # 「列车」 is generic; bare 记忆 is a word, 记忆命途 the Path
+
+
+def test_single_character_names_count_in_cast_lists_only(lore):
+    assert lore.link("刀刃很锋利") == []
+    assert infer_progress(lore, ["刃：我来了", "丹恒，刃"]) == "1.2"
+
+
+def test_progress_comes_from_what_the_branch_has_shown(lore):
+    assert infer_progress(lore, ["丹恒看着窗外"]) == "1.0"
+    assert infer_progress(lore, ["昔涟轻声说"]) == "3.7"
+    assert infer_progress(lore, ["丹恒看着窗外"], setting="2.0") == "2.0"
+    assert infer_progress(lore, ["丹恒看着窗外"], setting="胡写") == "1.0"
+
+
+def test_world_context_hides_later_facts_and_entities(lore):
+    branch = [{"content": "丹恒：别走太远。", "cast": "丹恒"}]
+    world = world_context(branch, actor="丹恒", lore=lore)
+    assert world["progress"] == "1.0" and [n["name"] for n in world["notes"]] == ["丹恒"]
+    assert "饮月" not in json.dumps(world, ensure_ascii=False)
+    assert world["notes"][0]["voice"] == "冷静寡言" and "行于巡猎" in world["notes"][0]["note"]
+
+    later = world_context(branch, actor="丹恒", setting="1.3", lore=lore)
+    assert "前世是饮月君" in later["notes"][0]["note"]
+    # Only what the branch shows becomes a note: 翁法罗斯 needs to appear on screen first.
+    assert "翁法罗斯" not in json.dumps(later, ensure_ascii=False)
+    there = world_context(branch + [{"content": "昔涟：欢迎来到翁法罗斯。", "cast": "昔涟"}], lore=lore)
+    assert there["progress"] == "3.7" and [n["name"] for n in there["notes"]] == ["昔涟", "翁法罗斯", "丹恒"]
+
+
+def test_validate_reports_broken_references_and_versions():
+    broken = Lore([entity("a", "甲", relations=(Relation("ally", "missing", "1.0"),)),
+                   entity("b", "乙", since="2"), entity("c", "甲")])
+    problems = "\n".join(broken.validate())
+    assert "missing" in problems and "版本号格式" in problems and "「甲」" in problems
+
+
+def test_shipped_lore_is_consistent():
+    lore = default_lore()
+    assert len(lore) > 200
+    assert lore.validate() == []
+    assert lore.find("三月七") and lore.find("黑塔空间站")
+
+
+def test_build_request_sends_gated_world_notes(tmp_path):
+    store = StoryStore(tmp_path / "s.sqlite")
+    node = store.add("实况", "丹恒：列车再过十分钟就要跃迁。", "丹恒", kind="capture")
+    _, system, payload = build_request(store, node, "你以前是谁？", actor="丹恒")
+    world = json.loads(payload)["world_notes"]
+    assert "world_notes" in system and world["progress"] == "1.0"
+    assert world["notes"][0]["name"] == "丹恒" and "丹枫" not in payload

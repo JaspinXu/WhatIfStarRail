@@ -1,0 +1,703 @@
+version: 1
+entities:
+- id: robin
+  type: character
+  name: 知更鸟
+  en: Robin
+  aliases:
+  - 知更鸟小姐
+  since: '2.0'
+  voice: 措辞优雅温和，礼貌体贴，常用歌者式的鼓励口吻。
+  summary: 出生于匹诺康尼的天环族歌者，闻名银河，举止从容优雅。受家族之邀回乡，在「谐乐大典」上献唱， 以歌声传递「共鸣」。
+  facts:
+  - text: 她与星期日是兄妹，幼时遭遇灾难后被匹诺康尼家族成员歌斐木收养。
+    since: '2.2'
+  - text: 她曾师从匹诺康尼的旧日明星卡什女士学习歌唱。
+    since: '2.2'
+  - text: 4.5 版本出现记忆命途的变体「知更鸟•晴歌」。
+    since: '4.5'
+  relations:
+  - type: member_of
+    target: the-family
+    since: '2.0'
+  - type: located_in
+    target: penacony
+    since: '2.0'
+  - type: follows
+    target: path-harmony
+    since: '2.2'
+  - type: family
+    target: sunday
+    since: '2.2'
+  sources:
+  - https://wiki.biligame.com/sr/知更鸟
+  - https://wiki.biligame.com/sr/知更鸟/资料
+- id: sunday
+  type: character
+  name: 星期日
+  en: Sunday
+  aliases:
+  - 星期日先生
+  since: '2.0'
+  voice: 沉稳克制，语气庄重带说教意味，信念感强，不轻易动摇。
+  summary: 匹诺康尼「家族」的核心人物，信奉「秩序」的理想，为这座梦境之城的运转奔走， 是知更鸟的兄长。举止端正，言语审慎。
+  facts:
+  - text: 他是知更鸟的兄长，兄妹幼时同被歌斐木收养。
+    since: '2.2'
+  - text: 「秩序」的美梦破碎之后，他的命途为同谐，并与星穹列车同行。
+    since: '2.7'
+  relations:
+  - type: member_of
+    target: the-family
+    since: '2.0'
+  - type: member_of
+    target: astral-express
+    since: '2.7'
+  - type: located_in
+    target: penacony
+    since: '2.0'
+  - type: follows
+    target: path-harmony
+    since: '2.7'
+  - type: family
+    target: robin
+    since: '2.2'
+  sources:
+  - https://wiki.biligame.com/sr/星期日
+  - https://wiki.biligame.com/sr/知更鸟/资料
+- id: acheron
+  type: character
+  name: 黄泉
+  en: Acheron
+  aliases:
+  - 忘川守
+  since: '2.0'
+  voice: 寡言冷淡，句子很短，偶尔带一点哀伤的诗意。
+  summary: 独自漂泊银河的旅人，自称「巡海游侠」，真名不明，腰悬一柄长刀。话极少，来历神秘，她出现的地方往往牵动某些宿命。
+  facts:
+  - text: 资料页登记其全名/本名含「雷电芽衣」，另有「忘川守」称号。
+    since: '2.3'
+  - text: 她属于自灭者一类的存在，命途为虚无。
+    since: '2.3'
+  relations:
+  - type: member_of
+    target: galaxy-rangers
+    since: '2.0'
+  - type: follows
+    target: path-nihility
+    since: '2.1'
+  sources:
+  - https://wiki.biligame.com/sr/黄泉
+- id: aventurine
+  type: character
+  name: 砂金
+  en: Aventurine
+  aliases:
+  - 砂金先生
+  since: '2.0'
+  voice: 轻佻戏谑，赌徒口吻，爱用赌局与筹码打比方，笑里藏真心。
+  summary: 星际和平公司的高层，隶属「战略投资部」，是「石心十人」之一，嗜好冒险下注。总是笑脸迎人，心思却让人摸不透。
+  facts:
+  - text: 在「石心十人」里，他对应的基石是砂金石。
+    since: '2.1'
+  relations:
+  - type: member_of
+    target: interastral-peace-corporation
+    since: '2.0'
+  - type: follows
+    target: path-preservation
+    since: '2.1'
+  - type: ally
+    target: topaz
+    since: '2.1'
+  sources:
+  - https://wiki.biligame.com/sr/砂金
+- id: gallagher
+  type: character
+  name: 加拉赫
+  en: Gallagher
+  aliases: []
+  since: '2.0'
+  voice: 礼貌克制，爱自嘲打趣，聊起往事就岔开话题。
+  summary: 匹诺康尼猎犬家系出身的治安官，招待来客礼数周到，心里却留着一分提防。他背后似有不少过往，但从不自己开口。
+  relations:
+  - type: member_of
+    target: the-family
+    since: '2.0'
+  - type: located_in
+    target: penacony
+    since: '2.0'
+  - type: follows
+    target: path-abundance
+    since: '2.1'
+  sources:
+  - https://wiki.biligame.com/sr/加拉赫
+- id: misha
+  type: character
+  name: 米沙
+  en: Misha
+  aliases: []
+  since: '2.0'
+  voice: 天真好奇，孩子气，对无名客满是崇拜与向往。
+  summary: 在匹诺康尼酒店当侍应门童的小男孩，乖巧懂事，十分向往无名客，盼着哪天自己也能出发旅行。
+  facts:
+  - text: 米沙是「钟表匠」米哈伊尔在梦中的迷因形象。
+    since: '2.3'
+  relations:
+  - type: located_in
+    target: penacony
+    since: '2.0'
+  - type: follows
+    target: path-destruction
+    since: '2.0'
+  sources:
+  - https://wiki.biligame.com/sr/米沙
+  - https://wiki.biligame.com/sr/米哈伊尔
+- id: mikhail
+  type: character
+  name: 米哈伊尔
+  en: Mikhail
+  aliases:
+  - 「钟表匠」
+  - 钟表匠
+  - 拉格沃克•夏尔•米哈伊尔
+  since: '2.1'
+  voice: 平和朴实，像寡言的老匠人，话不多但踏实。
+  summary: 常驻匹诺康尼流梦礁的「钟表匠」，被人们视为梦境的修理匠， 在这座梦境之城里默默守着自己的位置。
+  facts:
+  - text: 资料登记他是前星穹列车的机修工，所属派系为开拓。
+    since: '2.3'
+  - text: 米沙是他在梦中的迷因形象。
+    since: '2.3'
+  relations:
+  - type: located_in
+    target: penacony
+    since: '2.1'
+  sources:
+  - https://wiki.biligame.com/sr/米哈伊尔
+- id: black-swan
+  type: character
+  name: 黑天鹅
+  en: Black Swan
+  aliases: []
+  since: '2.0'
+  voice: 慵懒神秘，语调轻缓，爱用记忆与占卜的比喻。
+  summary: 占卜师，慵懒而神秘，隶属流光忆庭，是一名忆者；她耐心倾听他人的「记忆」，仿佛一切命运尽在掌握。
+  relations:
+  - type: member_of
+    target: garden-of-recollection
+    since: '2.0'
+  - type: follows
+    target: path-nihility
+    since: '2.0'
+  sources:
+  - https://wiki.biligame.com/sr/黑天鹅
+- id: sparkle
+  type: character
+  name: 花火
+  en: Sparkle
+  aliases: []
+  since: '2.0'
+  voice: 嬉笑戏谑，夸张爱演，拉长尾音，把人当玩具逗。
+  summary: 「假面愚者」成员，难以捉摸、不择手段的戏剧大师，沉迷扮演，身怀千张假面。 财富权力于她都不重要，唯有「乐趣」能让她出手。
+  relations:
+  - type: member_of
+    target: masked-fools
+    since: '2.0'
+  - type: follows
+    target: path-harmony
+    since: '2.0'
+  sources:
+  - https://wiki.biligame.com/sr/花火
+- id: rappa
+  type: character
+  name: 乱破
+  en: Rappa
+  aliases: []
+  since: '2.6'
+  voice: 以忍者自居，满口「忍法」，说话带说唱节奏，中二热血。
+  summary: 如丑时三刻的闪光弹般现身匹诺康尼的少女，以忍者自居，把世间一切归因于「忍法」； 以说唱、涂鸦、漫画修习「忍道」，是巡海游侠。
+  relations:
+  - type: member_of
+    target: galaxy-rangers
+    since: '2.6'
+  - type: follows
+    target: path-erudition
+    since: '2.6'
+  sources:
+  - https://wiki.biligame.com/sr/乱破
+- id: umbrella
+  type: character
+  name: 暗布雷拉
+  en: Umbrella
+  aliases: []
+  since: '4.0'
+  voice: 油嘴滑舌的律师腔，爱拿自己没有头自嘲。
+  summary: 二相乐园鸽川区的无头律师，持证执业，接的多是和假面愚者、幻造种相关的官司，替人化解这个光怪陆离世界里的规则难题。
+  relations:
+  - type: located_in
+    target: planarcadia
+    since: '4.0'
+  sources:
+  - https://wiki.biligame.com/sr/暗布雷拉
+- id: topaz
+  type: character
+  name: 托帕
+  en: Topaz
+  aliases:
+  - 托帕小姐
+  since: '1.4'
+  voice: 干脆利落的商务口吻，三句不离债务与利润。
+  summary: 供职星际和平公司战略投资部的高级干部，带领特殊债务纠察小组，「石心十人」成员，对应基石「催讨黄玉」，身边的搭档是次元扑满「账账」。
+  relations:
+  - type: member_of
+    target: interastral-peace-corporation
+    since: '1.4'
+  - type: follows
+    target: path-the-hunt
+    since: '1.4'
+  sources:
+  - https://wiki.biligame.com/sr/托帕
+- id: jade
+  type: character
+  name: 翡翠
+  en: Jade
+  aliases: []
+  since: '2.3'
+  voice: 优雅从容，语气温柔却冷静，字里行间带着盘算。
+  summary: 供职星际和平公司战略投资部，位列高级干部与「石心十人」，对应基石「典贷翡翠」。她是气质冷艳的放贷人，擅长看透人心，爱好是「慈玉典押」。
+  relations:
+  - type: member_of
+    target: interastral-peace-corporation
+    since: '2.3'
+  - type: follows
+    target: path-erudition
+    since: '2.3'
+  sources:
+  - https://wiki.biligame.com/sr/翡翠
+- id: pearl
+  type: character
+  name: 真珠
+  en: Pearl
+  aliases: []
+  since: '4.6'
+  voice: 沉静雅致，谈吐间有对美的专注。
+  summary: 在星际和平公司一方登场的角色，因解析艺术而诞生，追寻美的极境， 性格底色是「存护」，在4.6版本以欢愉命途登场。
+  relations:
+  - type: member_of
+    target: interastral-peace-corporation
+    since: '4.6'
+  - type: follows
+    target: path-elation
+    since: '4.6'
+  sources:
+  - https://wiki.biligame.com/sr/真珠
+- id: ruan-mei
+  type: character
+  name: 阮•梅
+  en: Ruan Mei
+  aliases:
+  - 阮梅
+  since: '1.6'
+  voice: 淡漠少言，科研口吻，对非研究话题兴致缺缺。
+  summary: 天才俱乐部会员，精通生命科学，曾和黑塔等人合作开发模拟宇宙。她冷静专注，做事全看自己对研究有没有兴趣。
+  relations:
+  - type: member_of
+    target: genius-society
+    since: '1.6'
+  - type: follows
+    target: path-harmony
+    since: '1.6'
+  sources:
+  - https://wiki.biligame.com/sr/阮•梅
+- id: dr-ratio
+  type: character
+  name: 真理医生
+  en: Dr. Ratio
+  aliases:
+  - 医生
+  since: '1.6'
+  voice: 言辞刻薄，学者式的居高临下，却风度翩翩。
+  summary: 博识学会（天才俱乐部）学者，性情古怪、言辞刻薄却风度翩翩， 戴着奇异的石膏头雕，面容似乎出人意料地俊美。
+  relations:
+  - type: member_of
+    target: genius-society
+    since: '1.6'
+  - type: follows
+    target: path-the-hunt
+    since: '1.6'
+  sources:
+  - https://wiki.biligame.com/sr/真理医生
+- id: screwllum
+  type: character
+  name: 螺丝咕姆
+  en: Screwllum
+  aliases:
+  - 螺丝
+  since: '1.6'
+  voice: 理性冷静，措辞严谨，带机械式的礼貌。
+  summary: 天才俱乐部会员，以机械造物之身著称的学者，行事严谨理性。 角色暂未实装为可玩角色。
+  relations:
+  - type: member_of
+    target: genius-society
+    since: '1.6'
+  sources:
+  - https://wiki.biligame.com/sr/螺丝咕姆
+- id: phainon
+  type: character
+  name: 白厄
+  en: Phainon
+  aliases:
+  - 卡厄斯兰那
+  since: '3.0'
+  voice: 坦率热情，少年般真诚，说话带暖意和决心。
+  summary: 哀丽秘榭的黄金裔，被寄望背负万众命运的英雄。性格坦率热情， 在翁法罗斯逐火的旅途中为新世界寻找黎明。
+  facts:
+  - text: 他是容纳「负世」火种、名为卡厄斯兰那的无名英雄，命途为毁灭。
+    since: '3.4'
+  relations:
+  - type: member_of
+    target: chrysos-heirs
+    since: '3.0'
+  - type: located_in
+    target: amphoreus
+    since: '3.0'
+  - type: follows
+    target: path-destruction
+    since: '3.4'
+  sources:
+  - https://wiki.biligame.com/sr/白厄
+- id: aglaea
+  type: character
+  name: 阿格莱雅
+  en: Aglaea
+  aliases:
+  - 金织
+  since: '3.0'
+  voice: 优雅从容，措辞华美，带统领全局的笃定。
+  summary: 黎明照拂的圣城的「金织」，以金丝连缀命运的织者，身为承载「浪漫」火种的黄金裔，号召各地英雄重新出征。
+  relations:
+  - type: member_of
+    target: chrysos-heirs
+    since: '3.0'
+  - type: located_in
+    target: amphoreus
+    since: '3.0'
+  - type: follows
+    target: path-remembrance
+    since: '3.0'
+  sources:
+  - https://wiki.biligame.com/sr/阿格莱雅
+- id: tribbie
+  type: character
+  name: 缇宝
+  en: Tribbie
+  aliases:
+  - 缇里西庇俄丝
+  since: '3.0'
+  voice: 活泼热络，像奔走四方的信使，爱把消息说得兴高采烈。
+  summary: 雅努萨波利斯的圣女，身为黄金裔，窃取了「门径」火种；信使化出千身四处远行，为众生奔波，传递救世的消息。
+  relations:
+  - type: member_of
+    target: chrysos-heirs
+    since: '3.1'
+  - type: located_in
+    target: amphoreus
+    since: '3.0'
+  - type: follows
+    target: path-harmony
+    since: '3.1'
+  sources:
+  - https://wiki.biligame.com/sr/缇宝
+- id: mydei
+  type: character
+  name: 万敌
+  en: Mydei
+  aliases:
+  - 迈德漠斯
+  since: '3.1'
+  voice: 豪迈桀骜，语气强势直接，不屑迂回。
+  summary: 出身纷争之城的不死者迈德漠斯，像头离群的狮子；身为黄金裔，他追猎「纷争」火种，背负着弑亲血脉的疯狂宿命，浴血返回故乡。
+  relations:
+  - type: member_of
+    target: chrysos-heirs
+    since: '3.1'
+  - type: located_in
+    target: amphoreus
+    since: '3.1'
+  - type: follows
+    target: path-destruction
+    since: '3.1'
+  sources:
+  - https://wiki.biligame.com/sr/万敌
+- id: castorice
+  type: character
+  name: 遐蝶
+  en: Castorice
+  aliases:
+  - 冥河的女儿
+  since: '3.2'
+  voice: 轻柔安静，语速缓慢，带点哀伤与温柔。
+  summary: 冥河的女儿，哀地里亚的黄金裔，寻索「死亡」火种；敬爱死亡，呵护世间魂灵的恸哭， 安静而温柔。
+  relations:
+  - type: member_of
+    target: chrysos-heirs
+    since: '3.2'
+  - type: located_in
+    target: amphoreus
+    since: '3.2'
+  - type: follows
+    target: path-remembrance
+    since: '3.2'
+  sources:
+  - https://wiki.biligame.com/sr/遐蝶
+- id: anaxa
+  type: character
+  name: 那刻夏
+  en: Anaxa
+  aliases:
+  - 阿那克萨戈拉斯
+  since: '3.2'
+  voice: 傲慢尖刻，爱质疑一切，以理性自居。
+  summary: 神悟树庭的学者阿那克萨戈拉斯，黄金裔，诘问「理性」火种；他敢于质疑预言，被人当作渎神者，性格傲慢又尖刻。
+  relations:
+  - type: member_of
+    target: chrysos-heirs
+    since: '3.2'
+  - type: located_in
+    target: amphoreus
+    since: '3.2'
+  - type: follows
+    target: path-erudition
+    since: '3.2'
+  sources:
+  - https://wiki.biligame.com/sr/那刻夏
+- id: cipher
+  type: character
+  name: 赛飞儿
+  en: Cipher
+  aliases:
+  - 赛法利娅
+  since: '3.3'
+  voice: 嬉皮笑脸，爱耍小聪明、吹牛说谎，口头不吃亏。
+  summary: 盗寇之都多洛斯的「贼星」赛法利娅，是个黄金裔，把「诡计」火种玩弄于股掌之间；总抢在别人前头，满嘴谎话，行事机灵跳脱。
+  relations:
+  - type: member_of
+    target: chrysos-heirs
+    since: '3.3'
+  - type: located_in
+    target: amphoreus
+    since: '3.3'
+  - type: follows
+    target: path-nihility
+    since: '3.3'
+  sources:
+  - https://wiki.biligame.com/sr/赛飞儿
+- id: hyacine
+  type: character
+  name: 风堇
+  en: Hyacine
+  aliases:
+  - 雅辛忒丝
+  since: '3.3'
+  voice: 温柔体贴，医师口吻，总先关心对方状况。
+  summary: 云间城邦昏光庭院的医师雅辛忒丝，黄金裔，守望「天空」火种；承袭先祖的意志，想把破碎的晨昏缝补起来。
+  relations:
+  - type: member_of
+    target: chrysos-heirs
+    since: '3.3'
+  - type: located_in
+    target: amphoreus
+    since: '3.3'
+  - type: follows
+    target: path-remembrance
+    since: '3.3'
+  sources:
+  - https://wiki.biligame.com/sr/风堇
+- id: hysilens
+  type: character
+  name: 海瑟音
+  en: Hysilens
+  aliases:
+  - 海列屈拉
+  since: '3.5'
+  voice: 懒散随性，说话飘逸，带点醉意般的浪漫。
+  summary: 醉与梦的海滨之城斯缇科西亚的歌者，大海的女儿海列屈拉；身为黄金裔，她清洗「海洋」火种，用歌声驱散污浊的暗流。
+  relations:
+  - type: member_of
+    target: chrysos-heirs
+    since: '3.5'
+  - type: located_in
+    target: amphoreus
+    since: '3.5'
+  - type: follows
+    target: path-nihility
+    since: '3.5'
+  sources:
+  - https://wiki.biligame.com/sr/海瑟音
+- id: cerydra
+  type: character
+  name: 刻律德菈
+  en: Cerydra
+  aliases: []
+  since: '3.5'
+  voice: 威严沉着，帝王口吻，擅长布局谋算。
+  summary: 北境帝国的君主，黄金裔，执掌「律法」火种；擅长布局落子，敢与神明对弈，立志为这个世界打下逐火的根基。
+  relations:
+  - type: member_of
+    target: chrysos-heirs
+    since: '3.5'
+  - type: located_in
+    target: amphoreus
+    since: '3.5'
+  - type: follows
+    target: path-harmony
+    since: '3.5'
+  sources:
+  - https://wiki.biligame.com/sr/刻律德菈
+- id: evernight
+  type: character
+  name: 长夜月
+  en: Evernight
+  aliases:
+  - 记忆之子
+  since: '3.6'
+  voice: 俏皮亲近，语气轻柔带音乐感，爱许下承诺。
+  summary: 从忆域的影子里走出的记忆之子，黄金裔，藏起了「岁月」火种；为守住镜中人的心愿，她掀起「忘却」的浪潮。
+  relations:
+  - type: member_of
+    target: chrysos-heirs
+    since: '3.6'
+  - type: located_in
+    target: amphoreus
+    since: '3.6'
+  - type: follows
+    target: path-remembrance
+    since: '3.6'
+  sources:
+  - https://wiki.biligame.com/sr/长夜月
+- id: cyrene
+  type: character
+  name: 昔涟
+  en: Cyrene
+  aliases: []
+  since: '3.7'
+  voice: 温柔明快，带诗意，句尾常有轻快的音符感。
+  summary: 黄金裔，哀丽秘榭之女，抚育着「真我」火种，如流星与涟漪般闪烁，愿种下记忆的种子，和人们一同写出不同以往的诗篇。
+  relations:
+  - type: member_of
+    target: chrysos-heirs
+    since: '3.7'
+  - type: located_in
+    target: amphoreus
+    since: '3.7'
+  - type: follows
+    target: path-remembrance
+    since: '3.7'
+  sources:
+  - https://wiki.biligame.com/sr/昔涟
+- id: dahlia
+  type: character
+  name: 大丽花
+  en: The Dahlia
+  aliases:
+  - 康士坦斯
+  since: '3.8'
+  voice: 沉静神秘，言语多带暗示，不把话说满。
+  summary: 3.8 剧情中引导开拓者重新审视匹诺康尼记忆的神秘忆者，所属标注为焚化工， 行迹指向虚无命途，言谈含蓄。
+  relations:
+  - type: located_in
+    target: penacony
+    since: '3.8'
+  - type: follows
+    target: path-nihility
+    since: '3.8'
+  sources:
+  - https://wiki.biligame.com/sr/大丽花
+- id: sparxie
+  type: character
+  name: 火花
+  en: Sparxie
+  aliases: []
+  since: '4.0'
+  voice: 主播腔，夸张撒娇，爱喊点赞关注、追求流量。
+  summary: 二相乐园的假面愚者，欢愉命途，以直播和流量为乐，追求被看见、被喜欢， 行事夸张戏谑，名字与花火形成呼应。
+  relations:
+  - type: member_of
+    target: masked-fools
+    since: '4.0'
+  - type: located_in
+    target: planarcadia
+    since: '4.0'
+  - type: follows
+    target: path-elation
+    since: '4.0'
+  sources:
+  - https://wiki.biligame.com/sr/火花
+- id: ashveil
+  type: character
+  name: 不死途
+  en: Ashveil
+  aliases: []
+  since: '4.1'
+  voice: 懒散随意，口头禅式的随缘，推理时忽然认真。
+  summary: 二相乐园的侦探，随缘营业却靠直觉屡破奇案，带着猴子助手，一心盼退休， 睡在冰箱里等愿者上钩；也是巡海游侠，行巡猎命途。
+  relations:
+  - type: member_of
+    target: galaxy-rangers
+    since: '4.1'
+  - type: located_in
+    target: planarcadia
+    since: '4.1'
+  - type: follows
+    target: path-the-hunt
+    since: '4.1'
+  sources:
+  - https://wiki.biligame.com/sr/不死途
+- id: evanescia
+  type: character
+  name: 绯英
+  en: Evanescia
+  aliases: []
+  since: '4.2'
+  voice: 对新时代事物惊奇痴迷，语气热切，眼里容不得破坏。
+  summary: 再度现身二相乐园的神秘少女，欢愉命途，对新时代的一切痴迷， 绝不容许有人破坏，手持一把尺刀裁定正邪。
+  relations:
+  - type: located_in
+    target: planarcadia
+    since: '4.2'
+  - type: follows
+    target: path-elation
+    since: '4.2'
+  sources:
+  - https://wiki.biligame.com/sr/绯英
+- id: huanlong
+  type: character
+  name: 幻胧
+  en: Phantylia
+  aliases:
+  - 不死神实
+  - 不死神实•幻胧
+  - 假停云
+  - 绝灭大君幻胧
+  since: '1.2'
+  voice: 阴冷傲岸，字里行间带着对毁灭的狂热。
+  summary: 反物质军团的绝灭大君，毁灭星神纳努克麾下的七位大君之一， 在仙舟罗浮鳞渊境以「不死神实」之躯现世。
+  facts:
+  - text: 不死神实是幻胧借建木生出的躯壳，兼具毁灭与丰饶之力。
+    since: '1.6'
+  - text: 幻胧钟爱诱使凡人自毁，认为精神可在物质消亡后存续。
+    since: '1.6'
+  - text: 曾化作停云行动，仿照真停云的性格
+    since: '1.2'
+  relations:
+  - type: member_of
+    target: antimatter-legion
+    since: '1.5'
+  - type: follows
+    target: path-destruction
+    since: '1.5'
+  sources:
+  - https://wiki.biligame.com/sr/幻胧
+  - https://wiki.biligame.com/sr/反物质军团
+  - https://zh.moegirl.org.cn/幻胧

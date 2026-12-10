@@ -56,6 +56,21 @@ def test_snapshot_follows_the_latest_line_and_keeps_the_scene_cast(tmp_path, off
     assert pinned["node"]["speaker"] == "伊莉莎" and pinned["node"]["line"] == "打住，你可别只捡好的说。"
 
 
+def test_snapshot_offers_lore_terms_and_the_recap(tmp_path, offline):
+    from astral_agents.companion import CONTEXT_NODES, RECAP_EVERY
+
+    path = tmp_path / "overlay.sqlite"
+    store = StoryStore(path)
+    for n in range(RECAP_EVERY + CONTEXT_NODES):
+        last = capture(store, f"丹恒\n第{n}句。", n)
+    store.save_recap(store.lineage(last)[RECAP_EVERY - 1]["id"], "列车组在空间站会合。")
+    line = capture(store, "姬子\n星核猎手的卡芙卡还在黑塔空间站附近。", 999)
+    node = OverlayApi(path).snapshot()["node"]
+    assert node["id"] == line and node["recap"] == "列车组在空间站会合。"
+    assert [t["name"] for t in node["terms"]] == ["姬子", "星核猎手", "卡芙卡", "黑塔空间站"]
+    assert all(t["note"] and t["kind"] for t in node["terms"])
+
+
 def test_public_surface_hides_internals(tmp_path, offline):
     api, *_ = make_api(tmp_path)
     # pywebview exposes every public attribute to the page; only the API methods may be public.

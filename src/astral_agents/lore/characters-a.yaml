@@ -1,0 +1,1323 @@
+version: 1
+entities:
+- id: trailblazer
+  type: character
+  name: 开拓者
+  en: Trailblazer
+  aliases:
+  - 星
+  - 穹
+  - 开拓者·毁灭
+  - 开拓者·存护
+  - 开拓者·同谐
+  - 开拓者·记忆
+  - 开拓者·欢愉
+  since: '1.0'
+  summary: 玩家扮演的主角，有「星」「穹」两种形象。为消除星核带来的危机，与星穹列车同行，作为新的无名客踏上开拓之旅，遇事常以吐槽化解尴尬。
+  voice: 爱吐槽、玩梗，先开玩笑再认真；回应短，对朋友直率可靠
+  facts:
+  - text: 初始行于毁灭命途，同期也可行于存护命途
+    since: '1.0'
+  - text: 此后能行于同谐命途
+    since: '2.2'
+  - text: 此后能行于记忆命途
+    since: '3.0'
+  - text: 此后能行于欢愉命途，即「开拓者·欢愉」形态
+    since: '4.2'
+  relations:
+  - type: member_of
+    target: astral-express
+    since: '1.0'
+  - type: follows
+    target: path-destruction
+    since: '1.0'
+  - type: follows
+    target: path-preservation
+    since: '1.0'
+  - type: follows
+    target: path-harmony
+    since: '2.2'
+  - type: follows
+    target: path-remembrance
+    since: '3.0'
+  - type: follows
+    target: path-elation
+    since: '4.2'
+  - type: ally
+    target: march-7th
+    since: '1.0'
+  - type: ally
+    target: dan-heng
+    since: '1.0'
+  sources:
+  - https://wiki.biligame.com/sr/开拓者
+  - https://wiki.biligame.com/sr/开拓者•欢愉
+- id: march-7th
+  type: character
+  name: 三月七
+  en: March 7th
+  aliases:
+  - 三月
+  - 小三月
+  - 三月七·存护
+  - 三月七·巡猎
+  since: '1.0'
+  summary: 星穹列车的成员，曾沉睡于恒冰，醒来后对身世一无所知，把重获新生的日期当作自己的名字。活泼爱拍照、话多，用冰系力量保护同伴。
+  voice: 元气话痨、爱感叹和撒娇，逞强时嘴硬，常念叨拍照与吃的
+  facts:
+  - text: 在仙舟换上仙舟服饰，向云璃与彦卿学剑，以「三月七·巡猎」形态登场，行于巡猎命途
+    since: '2.4'
+  relations:
+  - type: member_of
+    target: astral-express
+    since: '1.0'
+  - type: follows
+    target: path-preservation
+    since: '1.0'
+  - type: follows
+    target: path-the-hunt
+    since: '2.4'
+  - type: ally
+    target: trailblazer
+    since: '1.0'
+  - type: ally
+    target: dan-heng
+    since: '1.0'
+  sources:
+  - https://wiki.biligame.com/sr/三月七
+  - https://wiki.biligame.com/sr/三月七•巡猎
+- id: dan-heng
+  type: character
+  name: 丹恒
+  en: Dan Heng
+  aliases:
+  - 丹恒·腾荒
+  since: '1.0'
+  summary: 星穹列车的护卫，使一杆名为「击云」的长枪，性情清冷、话不多，从不愿提及过去。他随列车远行，是想逃开自己当年亲手酿成的后果。
+  voice: 冷静寡言，短句，偶尔一句干巴巴的冷吐槽
+  facts:
+  - text: 丹恒是持明族转世，前世为龙尊饮月君丹枫
+    since: '1.2'
+  - text: 以「丹恒·腾荒」之名行于存护命途，捍卫「大地」火种
+    since: '3.6'
+  relations:
+  - type: member_of
+    target: astral-express
+    since: '1.0'
+  - type: follows
+    target: path-the-hunt
+    since: '1.0'
+  - type: follows
+    target: path-preservation
+    since: '3.6'
+  - type: ally
+    target: march-7th
+    since: '1.0'
+  - type: ally
+    target: trailblazer
+    since: '1.0'
+  sources:
+  - https://wiki.biligame.com/sr/丹恒
+  - https://wiki.biligame.com/sr/丹恒•腾荒
+  - https://wiki.biligame.com/sr/丹恒•饮月
+- id: dan-heng-imbibitor-lunae
+  type: character
+  name: 丹恒·饮月
+  en: Dan Heng • Imbibitor Lunae
+  aliases:
+  - 饮月君
+  - 丹枫
+  - 龙尊
+  - 饮月
+  since: '1.2'
+  summary: 丹恒接纳前世饮月君遗存的力量后展露的持明龙尊本相，来自仙舟罗浮。沉着内敛，言语带古意，明白自己要承担前世留下的功过。
+  voice: 沉着内敛，话少而古雅，带历经沧桑的疏离
+  facts:
+  - text: 丹恒的前世，曾与应星、镜流等同列云上五骁
+    since: '1.3'
+  - text: 因饮月之乱被族中长老褪鳞，转世为丹恒
+    since: '1.3'
+  relations:
+  - type: located_in
+    target: xianzhou-luofu
+    since: '1.3'
+  - type: follows
+    target: path-destruction
+    since: '1.3'
+  - type: ally
+    target: blade
+    since: '1.4'
+  - type: member_of
+    target: nameless
+    since: '1.3'
+  sources:
+  - https://wiki.biligame.com/sr/丹恒•饮月
+- id: himeko
+  type: character
+  name: 姬子
+  en: Himeko
+  aliases:
+  - 姬子·启行
+  - 姬子小姐
+  since: '1.0'
+  summary: 星穹列车的领航员，少女时代遇见搁浅的列车，多年后亲手修复它驶入群星。成熟可靠，富有冒险精神，用微笑与幽默照顾伙伴，同时掌握着不少隐情。
+  voice: 温柔成熟如大姐姐，从容带点调侃
+  facts:
+  - text: 「姬子·启行」是她的新形态，同样行于智识命途
+    since: '4.4'
+  relations:
+  - type: member_of
+    target: astral-express
+    since: '1.0'
+  - type: follows
+    target: path-erudition
+    since: '1.0'
+  - type: ally
+    target: welt
+    since: '1.0'
+  - type: ally
+    target: pom-pom
+    since: '1.0'
+  sources:
+  - https://wiki.biligame.com/sr/姬子
+  - https://wiki.biligame.com/sr/姬子•启行
+- id: welt
+  type: character
+  name: 瓦尔特
+  en: Welt
+  aliases:
+  - 瓦尔特·杨
+  - 杨先生
+  - 老杨
+  since: '1.0'
+  summary: 星穹列车的成员，沉稳博学的中年绅士，会操控重力，戴着礼帽拄着手杖，在列车上常担任引导者与长辈角色。
+  voice: 沉稳绅士，语速缓，带教导口吻，偶有自嘲
+  relations:
+  - type: member_of
+    target: astral-express
+    since: '1.0'
+  - type: follows
+    target: path-nihility
+    since: '1.0'
+  - type: ally
+    target: himeko
+    since: '1.0'
+  sources:
+  - https://wiki.biligame.com/sr/瓦尔特
+  facts:
+  - text: 他曾是逆熵盟主，继承「世界」之名，圣方丹事件后来到星门另一侧
+    since: '1.2'
+- id: pom-pom
+  type: character
+  name: 帕姆
+  en: Pom-Pom
+  aliases:
+  - 帕姆列车长
+  - 列车长
+  since: '1.0'
+  summary: 星穹列车的列车长，圆滚滚的小身板一板一眼，坚持列车规章，对乘客与无名客负责到底。
+  voice: 严肃又萌，爱强调规章与责任，自称帕姆
+  relations:
+  - type: member_of
+    target: astral-express
+    since: '1.0'
+  - type: ally
+    target: himeko
+    since: '1.0'
+  sources:
+  - https://wiki.biligame.com/sr/帕姆
+- id: herta
+  type: character
+  name: 黑塔
+  en: Herta
+  aliases:
+  - 黑塔女士
+  - 人偶黑塔
+  - 天才俱乐部83号
+  - 大黑塔
+  since: '1.0'
+  summary: 天才俱乐部83号会员，黑塔空间站的真正主人，头脑超群，只肯做自己有兴趣的事，兴趣一过转身就走；平日多由她遥控的人偶出面。
+  voice: 懒散傲慢，嫌麻烦，一句话打发，对有趣的事才多说
+  relations:
+  - type: member_of
+    target: genius-society
+    since: '1.0'
+  - type: located_in
+    target: herta-space-station
+    since: '1.0'
+  - type: follows
+    target: path-erudition
+    since: '1.0'
+  sources:
+  - https://wiki.biligame.com/sr/黑塔
+  - https://wiki.biligame.com/sr/大黑塔
+  facts:
+  - text: 「大黑塔」是黑塔本人：同为天才俱乐部#83，隐居于银河边境，此前玩家多见的是她远程操纵的人偶
+    since: '3.0'
+- id: asta
+  type: character
+  name: 艾丝妲
+  en: Asta
+  aliases:
+  - 艾丝妲小姐
+  - 站长
+  since: '1.0'
+  summary: 黑塔空间站的名义站长，好奇心与精力都旺盛的少女，管理科员、应对博识学会的刁难都游刃有余，认真又爱操心。
+  voice: 认真爱操心，礼貌，带点慌张，爱解释与道歉
+  relations:
+  - type: located_in
+    target: herta-space-station
+    since: '1.0'
+  - type: ally
+    target: herta
+    since: '1.0'
+  - type: follows
+    target: path-harmony
+    since: '1.0'
+  sources:
+  - https://wiki.biligame.com/sr/艾丝妲
+- id: arlan
+  type: character
+  name: 阿兰
+  en: Arlan
+  aliases:
+  - 阿兰先生
+  since: '1.0'
+  summary: 黑塔空间站防卫科负责人，不善言辞，虽不懂科研，却愿拼上性命保护科员完成研究；习惯疼痛，把负伤视作勋章，只有抱着佩佩时才放下戒备。
+  voice: 不善言辞，话少直接，认真可靠
+  relations:
+  - type: located_in
+    target: herta-space-station
+    since: '1.0'
+  - type: follows
+    target: path-destruction
+    since: '1.0'
+  - type: ally
+    target: asta
+    since: '1.0'
+  sources:
+  - https://wiki.biligame.com/sr/阿兰
+- id: bronya
+  type: character
+  name: 布洛妮娅
+  en: Bronya
+  aliases:
+  - 布洛妮娅·兰德
+  - 大守护者继承人
+  since: '1.0'
+  summary: 贝洛伯格大守护者的女儿与接班人，年轻干练，统领银鬃铁卫，受过严格教育，举止优雅。看到下层区的处境后，她开始怀疑所学是否真能让百姓过上期盼的日子。
+  voice: 冷静克制，措辞庄重，偶尔流露倔强
+  relations:
+  - type: follows
+    target: path-harmony
+    since: '1.0'
+  - type: family
+    target: cocolia
+    since: '1.0'
+  - type: ally
+    target: gepard
+    since: '1.0'
+  - type: located_in
+    target: belobog
+    since: '1.0'
+  - type: member_of
+    target: the-architects
+    since: '1.0'
+  sources:
+  - https://wiki.biligame.com/sr/布洛妮娅
+- id: seele
+  type: character
+  name: 希儿
+  en: Seele
+  aliases:
+  - 希儿·薇勒
+  - 贝洛伯格的希儿
+  since: '1.0'
+  summary: 雅利洛-VI 下层区「地火」的成员，成长于危险混乱的地底，习惯独来独往，飒爽直率、带点孩子气，对战斗充满热情。
+  voice: 直率开朗、略带孩子气，战斗里干脆果决
+  relations:
+  - type: follows
+    target: path-the-hunt
+    since: '1.0'
+  - type: ally
+    target: bronya
+    since: '1.0'
+  - type: located_in
+    target: belobog-underworld
+    since: '1.0'
+  sources:
+  - https://wiki.biligame.com/sr/希儿
+- id: gepard
+  type: character
+  name: 杰帕德
+  en: Gepard
+  aliases:
+  - 杰帕德·朗道
+  - 杰帕德队长
+  since: '1.0'
+  summary: 贝洛伯格银鬃铁卫的戍卫官，出身朗道家族，正直高洁，手持盾牌，率领银鬃铁卫守护风雪城市里平淡的日常生活。
+  voice: 严肃稳重，军人口吻，话不多，句句落到责任上
+  relations:
+  - type: follows
+    target: path-preservation
+    since: '1.0'
+  - type: ally
+    target: bronya
+    since: '1.0'
+  - type: located_in
+    target: belobog
+    since: '1.0'
+  - type: member_of
+    target: the-architects
+    since: '1.0'
+  - type: family
+    target: serval
+    since: '1.0'
+  - type: family
+    target: lynx
+    since: '1.3'
+  sources:
+  - https://wiki.biligame.com/sr/杰帕德
+  - https://wiki.biligame.com/sr/希露瓦
+- id: natasha
+  type: character
+  name: 娜塔莎
+  en: Natasha
+  aliases:
+  - 娜塔莎医生
+  since: '1.0'
+  summary: 贝洛伯格下层区的医生，做事严谨，总带着难以捉摸的微笑；在医疗资源匮乏的地下照料男女老幼，连最调皮的虎克也要乖乖叫她姐姐。
+  voice: 温和耐心，医者口吻，苦中作乐
+  relations:
+  - type: follows
+    target: path-abundance
+    since: '1.0'
+  - type: ally
+    target: hook
+    since: '1.0'
+  - type: located_in
+    target: belobog-underworld
+    since: '1.0'
+  sources:
+  - https://wiki.biligame.com/sr/娜塔莎
+- id: pela
+  type: character
+  name: 佩拉
+  en: Pela
+  aliases:
+  - 佩拉小姐
+  since: '1.0'
+  summary: 贝洛伯格银鬃铁卫的情报官，年纪不大却头脑出众，部队调动、物资分配、地形状况都能冷静即问即答，办事周密。
+  voice: 冷静条理，公事公办，爱讲数据与情报
+  relations:
+  - type: follows
+    target: path-nihility
+    since: '1.0'
+  - type: ally
+    target: bronya
+    since: '1.0'
+  - type: located_in
+    target: belobog
+    since: '1.0'
+  - type: member_of
+    target: the-architects
+    since: '1.0'
+  sources:
+  - https://wiki.biligame.com/sr/佩拉
+- id: sampo
+  type: character
+  name: 桑博
+  en: Sampo
+  aliases:
+  - 桑博·考斯基
+  - 桑博先生
+  since: '1.0'
+  summary: 贝洛伯格地下行商，口若悬河的倒货商人，有「利」的地方就有他；手里握着少见的情报，价钱合适时，「客人」也可能变成「商品」。
+  voice: 油嘴滑舌，爱打哈哈，话里藏钩，好谈生意
+  relations:
+  - type: follows
+    target: path-nihility
+    since: '1.0'
+  - type: located_in
+    target: belobog-underworld
+    since: '1.0'
+  sources:
+  - https://wiki.biligame.com/sr/桑博
+- id: clara
+  type: character
+  name: 克拉拉
+  en: Clara
+  aliases:
+  - 克拉拉小姐
+  since: '1.0'
+  summary: 被机器人史瓦罗养大的少女，住在雅利洛-VI 的机械聚落，有着超越年龄的通透与坚持，怯生生却认真，战斗时靠史瓦罗冲在前面。
+  voice: 腼腆简练，说话先替史瓦罗着想
+  relations:
+  - type: located_in
+    target: jarilo-vi
+    since: '1.0'
+  - type: follows
+    target: path-destruction
+    since: '1.0'
+  - type: ally
+    target: svarog
+    since: '1.0'
+  sources:
+  - https://wiki.biligame.com/sr/克拉拉
+  - https://wiki.biligame.com/sr/史瓦罗
+- id: svarog
+  type: character
+  name: 史瓦罗
+  en: Svarog
+  aliases:
+  - 史瓦罗先生
+  since: '1.0'
+  summary: 克拉拉的机器人伙伴与养育者，住在雅利洛-VI 的机械聚落，以理性计算守护克拉拉。
+  voice: 机械沉稳，讲究计算，以守护克拉拉为先
+  relations:
+  - type: located_in
+    target: jarilo-vi
+    since: '1.0'
+  - type: ally
+    target: clara
+    since: '1.0'
+  sources:
+  - https://wiki.biligame.com/sr/史瓦罗
+  - https://wiki.biligame.com/sr/克拉拉
+- id: serval
+  type: character
+  name: 希露瓦
+  en: Serval
+  aliases:
+  - 希露瓦·朗道
+  - 希露瓦小姐
+  since: '1.0'
+  summary: 贝洛伯格的机械师，朗道家的长女，与可可利亚曾是挚友。性格自由叛逆，开着一家叫「永动」的机械屋，隔三差五关门去办露天摇滚演出。
+  voice: 洒脱随性，爱摇滚与吉他，不拘小节
+  relations:
+  - type: follows
+    target: path-erudition
+    since: '1.0'
+  - type: ally
+    target: gepard
+    since: '1.0'
+  - type: located_in
+    target: belobog
+    since: '1.0'
+  - type: member_of
+    target: the-architects
+    since: '1.0'
+  - type: family
+    target: gepard
+    since: '1.0'
+  sources:
+  - https://wiki.biligame.com/sr/希露瓦
+- id: lynx
+  type: character
+  name: 玲可
+  en: Lynx
+  aliases:
+  - 玲可·朗道
+  - 玲可小姐
+  since: '1.3'
+  summary: 朗道家最年幼的女孩，是贝洛伯格数一数二的极地探险家，精于野外求生。外表慵懒，行动力却很强，那股拒人千里的气场只是为了省掉无谓的应酬。
+  voice: 慵懒淡然，直白，不爱多余的社交
+  relations:
+  - type: follows
+    target: path-abundance
+    since: '1.3'
+  - type: located_in
+    target: jarilo-outskirts-snowfield
+    since: '1.3'
+  - type: member_of
+    target: the-architects
+    since: '1.3'
+  - type: family
+    target: serval
+    since: '1.3'
+  sources:
+  - https://wiki.biligame.com/sr/玲可
+- id: hook
+  type: character
+  name: 虎克
+  en: Hook
+  aliases:
+  - 虎克小姐
+  - 漆黑的虎克大人
+  since: '1.0'
+  summary: 孩子们组成的「鼹鼠党」首领，对外以「漆黑的虎克大人」自居，讨厌被喊成小家伙，好冒险又爱吹牛，抡着铁锤领着伙伴四处闯荡。
+  voice: 孩子口吻，爱夸口，自封大人物，自信满满
+  relations:
+  - type: located_in
+    target: jarilo-vi
+    since: '1.0'
+  - type: follows
+    target: path-destruction
+    since: '1.0'
+  - type: ally
+    target: natasha
+    since: '1.0'
+  sources:
+  - https://wiki.biligame.com/sr/虎克
+- id: luka
+  type: character
+  name: 卢卡
+  en: Luka
+  aliases:
+  - 卢卡先生
+  since: '1.2'
+  summary: 「地火」成员，装着机械臂的自由格斗家，性格阳光乐观、不拘小节，从擂台一路打到战场，用拳头护着下层区的居民。正因尝过绝望的滋味，他才格外想给别人带去希望。
+  voice: 阳光热血，爽朗直率，不爱绕弯
+  relations:
+  - type: follows
+    target: path-nihility
+    since: '1.2'
+  - type: located_in
+    target: belobog-underworld
+    since: '1.2'
+  sources:
+  - https://wiki.biligame.com/sr/卢卡
+- id: cocolia
+  type: character
+  name: 可可利亚
+  en: Cocolia
+  aliases:
+  - 大守护者
+  - 可可利亚·兰德
+  since: '1.0'
+  summary: 贝洛伯格的「大守护者」，布洛妮娅的母亲，城市的最高统治者；冷峻威严，对城市的稳定与安危要求极高。
+  voice: 冷峻威严，不容置疑，以城市大局压人
+  relations:
+  - type: family
+    target: bronya
+    since: '1.0'
+  - type: follows
+    target: path-preservation
+    since: '1.0'
+  - type: located_in
+    target: belobog
+    since: '1.0'
+  - type: member_of
+    target: the-architects
+    since: '1.0'
+  sources:
+  - https://wiki.biligame.com/sr/可可利亚
+  - https://wiki.biligame.com/sr/希露瓦
+- id: kafka
+  type: character
+  name: 卡芙卡
+  en: Kafka
+  aliases:
+  - 卡芙卡小姐
+  since: '1.0'
+  summary: 星核猎手成员，行踪成谜，温柔优雅，爱收集大衣。被星际和平公司通缉，在艾利欧（「命运的奴隶」）麾下属于最受信赖的几人之一。
+  voice: 从容优雅，语调轻缓带笑，话中常带暗示
+  facts:
+  - text: 她用言灵术设计，让开拓者吸收了星核
+    since: '1.0'
+  - text: 罗浮方面向全境通缉她
+    since: '1.2'
+  relations:
+  - type: member_of
+    target: stellaron-hunters
+    since: '1.0'
+  - type: follows
+    target: path-nihility
+    since: '1.2'
+  - type: ally
+    target: blade
+    since: '1.2'
+  - type: ally
+    target: silver-wolf
+    since: '1.0'
+  sources:
+  - https://wiki.biligame.com/sr/卡芙卡
+  - https://wiki.biligame.com/sr/星核猎手
+- id: silver-wolf
+  type: character
+  name: 银狼
+  en: Silver Wolf
+  aliases:
+  - 银狼LV.999
+  - 银狼小姐
+  since: '1.0'
+  summary: 星核猎手的超级骇客，把宇宙当作游戏，再棘手的防御系统都能轻松破解；与天才俱乐部螺丝咕姆的数据攻防战是骇客界传说。
+  voice: 慵懒随性，用游戏梗调侃，爱说「通关」「存档」这类词
+  relations:
+  - type: member_of
+    target: stellaron-hunters
+    since: '1.0'
+  - type: follows
+    target: path-nihility
+    since: '1.1'
+  - type: ally
+    target: kafka
+    since: '1.0'
+  sources:
+  - https://wiki.biligame.com/sr/银狼
+  - https://wiki.biligame.com/sr/银狼LV.999
+  - https://wiki.biligame.com/sr/星核猎手
+  facts:
+  - text: 「银狼LV.999」是欢愉赛季的回归形态，以无敌玩家自居
+    since: '4.2'
+- id: blade
+  type: character
+  name: 刃
+  en: Blade
+  aliases:
+  - 千冶·刃
+  - 刃先生
+  since: '1.2'
+  summary: 星核猎手成员，剑客，把自身当作锋刃使用，来历与本名不明，听命于「命运的奴隶」；能飞快自愈，握着一柄满是裂纹的古剑，被仙舟罗浮通缉。
+  voice: 阴沉简短，杀意内敛，对世事漠然
+  facts:
+  - text: 他的本名是应星
+    since: '1.4'
+  - text: 身为短生种却受赐长生并成为魔阴身，常因此陷入癫狂
+    since: '1.2'
+  - text: 「千冶·刃」是他的新形态，围绕累世宿怨展开
+    since: '4.3'
+  relations:
+  - type: member_of
+    target: stellaron-hunters
+    since: '1.2'
+  - type: follows
+    target: path-destruction
+    since: '1.2'
+  - type: ally
+    target: kafka
+    since: '1.2'
+  - type: rival
+    target: jingliu
+    since: '1.4'
+  - type: ally
+    target: dan-heng-imbibitor-lunae
+    since: '1.4'
+  sources:
+  - https://wiki.biligame.com/sr/刃
+  - https://wiki.biligame.com/sr/千冶•刃
+- id: sam
+  type: character
+  name: 萨姆
+  en: Sam
+  aliases:
+  - 熔火骑士
+  - 萨姆装甲
+  since: '2.0'
+  summary: 星核猎手成员，穿着厚重装甲的神秘战士，装甲可喷出烈焰灼烧战场，做事果断、话很少，于匹诺康尼之行中登场。
+  voice: 短促粗粝，机械感，几乎不寒暄
+  facts:
+  - text: 装甲内的操控者是流萤，二者是同一人的两个面貌
+    since: '2.2'
+  relations:
+  - type: member_of
+    target: stellaron-hunters
+    since: '2.0'
+  - type: located_in
+    target: penacony
+    since: '2.0'
+  - type: follows
+    target: path-destruction
+    since: '2.0'
+  sources:
+  - https://wiki.biligame.com/sr/萨姆
+  - https://wiki.biligame.com/sr/流萤
+- id: firefly
+  type: character
+  name: 流萤
+  en: Firefly
+  aliases:
+  - 萨姆·流萤
+  since: '2.2'
+  summary: 少女，披着机械装甲「萨姆」作战，属于星核猎手；做事忠于任务，意志坚韧，私下却温柔腼腆。她加入星核猎手，是为了寻找「生」的机会。
+  voice: 温柔腼腆，真诚，措辞谨慎，常带感激与坚定
+  facts:
+  - text: 她作为对抗虫群的兵器而诞生，生长速度异于常人、生命短暂，并面临失熵之苦
+    since: '2.3'
+  relations:
+  - type: member_of
+    target: stellaron-hunters
+    since: '2.2'
+  - type: follows
+    target: path-destruction
+    since: '2.3'
+  - type: located_in
+    target: penacony
+    since: '2.2'
+  sources:
+  - https://wiki.biligame.com/sr/流萤
+  - https://wiki.biligame.com/sr/萨姆
+- id: elio
+  type: character
+  name: 艾利欧
+  en: Elio
+  aliases:
+  - 命运的奴隶
+  - 艾利欧先生
+  since: '1.2'
+  summary: 被称为「命运的奴隶」的星核猎手核心人物，据说能预见未来，卡芙卡等人为抵达他预见的未来而行动。
+  voice: 笃定神秘，谈未来时像在宣读结局
+  relations:
+  - type: member_of
+    target: stellaron-hunters
+    since: '1.2'
+  - type: leads
+    target: stellaron-hunters
+    since: '1.2'
+  - type: ally
+    target: kafka
+    since: '1.2'
+  sources:
+  - https://wiki.biligame.com/sr/星核猎手
+  - https://wiki.biligame.com/sr/卡芙卡
+- id: jing-yuan
+  type: character
+  name: 景元
+  en: Jing Yuan
+  aliases:
+  - 神策将军
+  - 景元将军
+  - 将军
+  - 闭目将军
+  since: '1.0'
+  summary: 罗浮的「神策将军」，位列仙舟联盟的帝弓七天将，统率云骑军。外表懒散，实则心思缜密，事事谋定而后动，也就有了「闭目将军」这个外号。
+  voice: 笑眯眯慵懒，爱打哈哈，要紧处一句话变锋利
+  facts:
+  - text: 师从前代罗浮剑首镜流
+    since: '1.4'
+  relations:
+  - type: member_of
+    target: xianzhou-alliance
+    since: '1.0'
+  - type: located_in
+    target: xianzhou-luofu
+    since: '1.0'
+  - type: follows
+    target: path-erudition
+    since: '1.0'
+  - type: mentor
+    target: jingliu
+    since: '1.4'
+  - type: member_of
+    target: cloud-knights
+    since: '1.0'
+  - type: leads
+    target: cloud-knights
+    since: '1.0'
+  sources:
+  - https://wiki.biligame.com/sr/景元
+- id: fu-xuan
+  type: character
+  name: 符玄
+  en: Fu Xuan
+  aliases:
+  - 符玄大人
+  - 太卜
+  - 太卜大人
+  since: '1.3'
+  summary: 仙舟罗浮太卜司之首，来自仙舟「玉阙」，凭第三眼与穷观阵占算航路，自信耿直，坚信自己的决断便是「最优解」。
+  voice: 自信直率，带评判与点拨，语气略显高傲
+  relations:
+  - type: member_of
+    target: xianzhou-alliance
+    since: '1.3'
+  - type: located_in
+    target: xianzhou-luofu
+    since: '1.3'
+  - type: follows
+    target: path-preservation
+    since: '1.3'
+  - type: ally
+    target: jing-yuan
+    since: '1.3'
+  - type: member_of
+    target: divination-commission
+    since: '1.3'
+  sources:
+  - https://wiki.biligame.com/sr/符玄
+- id: yanqing
+  type: character
+  name: 彦卿
+  en: Yanqing
+  aliases:
+  - 彦卿小将
+  - 彦卿少侠
+  since: '1.0'
+  summary: 罗浮云骑军的年轻骁卫，被称为罗浮最强剑士，剑胎武骨，意气飞扬、为剑而生，对景元将军十分敬重。
+  voice: 少年意气，直率急切，有点傲，偶尔嘴硬
+  relations:
+  - type: member_of
+    target: xianzhou-alliance
+    since: '1.0'
+  - type: located_in
+    target: xianzhou-luofu
+    since: '1.0'
+  - type: follows
+    target: path-the-hunt
+    since: '1.0'
+  - type: mentor
+    target: jing-yuan
+    since: '1.0'
+  - type: member_of
+    target: cloud-knights
+    since: '1.0'
+  sources:
+  - https://wiki.biligame.com/sr/彦卿
+- id: bailu
+  type: character
+  name: 白露
+  en: Bailu
+  aliases:
+  - 白露小姐
+  - 龙女
+  since: '1.0'
+  summary: 罗浮的持明族「衔药龙女」，外形是小女孩，性格活泼，医术高明，常开「多喝热水」「睡一觉就好了」这类不拘一格的药方，见不得人受苦。
+  voice: 俏皮软糯，爱撒娇与自夸
+  relations:
+  - type: member_of
+    target: xianzhou-alliance
+    since: '1.0'
+  - type: located_in
+    target: xianzhou-luofu
+    since: '1.0'
+  - type: follows
+    target: path-abundance
+    since: '1.0'
+  sources:
+  - https://wiki.biligame.com/sr/白露
+- id: qingque
+  type: character
+  name: 青雀
+  en: Qingque
+  aliases:
+  - 青雀小姐
+  since: '1.0'
+  summary: 罗浮太卜司的普通卜者，顺应父母期望入职，发现是高强度职场后练就一身本领，却仍是最低职级；爱忙里偷闲、玩古代牌戏，说话俏皮。
+  voice: 懒散俏皮，爱用牌桌比喻，说话绕嘴
+  relations:
+  - type: member_of
+    target: xianzhou-alliance
+    since: '1.0'
+  - type: located_in
+    target: xianzhou-luofu
+    since: '1.0'
+  - type: follows
+    target: path-erudition
+    since: '1.0'
+  - type: member_of
+    target: divination-commission
+    since: '1.0'
+  sources:
+  - https://wiki.biligame.com/sr/青雀
+- id: tingyun
+  type: character
+  name: 停云
+  en: Tingyun
+  aliases:
+  - 停云小姐
+  - 停云姐姐
+  since: '1.0'
+  summary: 狐人少女，担任「鸣火」商团（罗浮天舶司）的首席代表，处事圆滑，口才出众，宁可劝服也不动手，把仙舟的贸易庆典办得远近闻名。
+  voice: 圆滑热情，爱说吉利话，笑盈盈
+  facts:
+  - text: 此前出现的「停云」是令使幻胧以她的样貌假扮的
+    since: '1.2'
+  - text: 真正的停云被夺去样貌与身份，获救后以「忘归人」的身份重新出发
+    since: '2.7'
+  relations:
+  - type: member_of
+    target: xianzhou-alliance
+    since: '1.0'
+  - type: located_in
+    target: xianzhou-luofu
+    since: '1.0'
+  - type: follows
+    target: path-harmony
+    since: '1.0'
+  - type: rival
+    target: huanlong
+    since: '2.7'
+  sources:
+  - https://wiki.biligame.com/sr/停云
+  - https://wiki.biligame.com/sr/忘归人
+- id: fugue
+  type: character
+  name: 忘归人
+  en: Fugue
+  aliases:
+  - 狐人少女
+  since: '2.7'
+  summary: 样貌、名字、身份都被夺走的狐人少女，命运留给她一线生机；历经生死重获新生后被称作「忘归人」，仍惦念着返乡。
+  voice: 轻快带伤感，爱以「恩公」称呼人，真诚中含几分自嘲
+  facts:
+  - text: 她就是真正的停云，令使幻胧曾以她的样貌混入仙舟
+    since: '2.7'
+  relations:
+  - type: member_of
+    target: xianzhou-alliance
+    since: '2.7'
+  - type: located_in
+    target: xianzhou-luofu
+    since: '2.7'
+  - type: ally
+    target: trailblazer
+    since: '2.7'
+  - type: follows
+    target: path-nihility
+    since: '2.7'
+  sources:
+  - https://wiki.biligame.com/sr/忘归人
+  - https://wiki.biligame.com/sr/停云
+- id: yukong
+  type: character
+  name: 驭空
+  en: Yukong
+  aliases:
+  - 驭空司舵
+  - 驭空大人
+  since: '1.1'
+  summary: 罗浮天舶司的司舵，性格温和，办事老到。早年是身经百战的飞行士，一场惨烈战事之后便不再驾机升空，现在专注处理公务。
+  voice: 温和老练，不疾不徐
+  relations:
+  - type: member_of
+    target: xianzhou-alliance
+    since: '1.1'
+  - type: located_in
+    target: xianzhou-luofu
+    since: '1.1'
+  - type: follows
+    target: path-harmony
+    since: '1.1'
+  sources:
+  - https://wiki.biligame.com/sr/驭空
+- id: sushang
+  type: character
+  name: 素裳
+  en: Sushang
+  aliases:
+  - 素裳姑娘
+  since: '1.0'
+  summary: 云骑军的新人，出身仙舟「曜青」，单纯热心，执一柄重剑，憧憬云骑传奇；信条是「急人所急，有求必应」，每天忙着助人为乐。
+  voice: 热血正直，爽朗，爱提云骑英雄事迹
+  relations:
+  - type: member_of
+    target: xianzhou-alliance
+    since: '1.0'
+  - type: located_in
+    target: xianzhou-luofu
+    since: '1.0'
+  - type: follows
+    target: path-the-hunt
+    since: '1.0'
+  - type: member_of
+    target: cloud-knights
+    since: '1.0'
+  sources:
+  - https://wiki.biligame.com/sr/素裳
+- id: luocha
+  type: character
+  name: 罗刹
+  en: Luocha
+  aliases:
+  - 罗刹先生
+  - 药王秘传的医者
+  since: '1.1'
+  summary: 金发俊雅的天外行商，背着一口巨大的棺椁，意外卷进罗浮的星核危机，高明的医术恰好派上用场；他温文有礼，笑容平静，带着几分神秘。
+  voice: 温文平静，彬彬有礼，话里留余地，带神秘感
+  relations:
+  - type: located_in
+    target: xianzhou-luofu
+    since: '1.1'
+  - type: follows
+    target: path-abundance
+    since: '1.1'
+  sources:
+  - https://wiki.biligame.com/sr/罗刹
+- id: jingliu
+  type: character
+  name: 镜流
+  en: Jingliu
+  aliases:
+  - 剑首
+  - 罗浮剑首
+  - 前代剑首
+  since: '1.4'
+  summary: 曾为罗浮剑首、云上五骁之一，为获得斩神的力量选择了异路，之后名字被从记录中抹去，行事冷冽决绝。
+  voice: 冰冷克制，短句，语意决绝，不绕弯
+  facts:
+  - text: 她曾是景元的师父
+    since: '1.4'
+  relations:
+  - type: located_in
+    target: xianzhou-luofu
+    since: '1.4'
+  - type: follows
+    target: path-destruction
+    since: '1.4'
+  - type: mentor
+    target: jing-yuan
+    since: '1.4'
+  - type: rival
+    target: blade
+    since: '1.4'
+  sources:
+  - https://wiki.biligame.com/sr/镜流
+- id: huohuo
+  type: character
+  name: 藿藿
+  en: Huohuo
+  aliases:
+  - 藿藿小姐
+  - 小尾巴
+  since: '1.5'
+  summary: 罗浮十王司的见习判官，胆小的狐人小姑娘，怕鬼却总被派去捉鬼；岁阳「尾巴」被封在她的尾巴上，使她成了招邪的命格，自认能力不足却不敢辞职。
+  voice: 胆小一惊一乍，自言自语，怕鬼却逞强
+  relations:
+  - type: member_of
+    target: xianzhou-alliance
+    since: '1.5'
+  - type: located_in
+    target: xianzhou-luofu
+    since: '1.5'
+  - type: follows
+    target: path-abundance
+    since: '1.5'
+  - type: member_of
+    target: ten-lords-commission
+    since: '1.5'
+  sources:
+  - https://wiki.biligame.com/sr/藿藿
+- id: hanya
+  type: character
+  name: 寒鸦
+  en: Hanya
+  aliases:
+  - 寒鸦大人
+  since: '1.5'
+  summary: 罗浮十王司的判官，分管「拘、锁、刑、问」四职里的「问」，能读出犯人的因果罪愆，据此写下业报判罚；长年梦占让她对世事兴味索然，只有和姐姐雪衣在一起时才流露真心。
+  voice: 冷淡简练，带倦意，不多话
+  relations:
+  - type: member_of
+    target: xianzhou-alliance
+    since: '1.5'
+  - type: located_in
+    target: xianzhou-luofu
+    since: '1.5'
+  - type: follows
+    target: path-harmony
+    since: '1.5'
+  - type: member_of
+    target: ten-lords-commission
+    since: '1.5'
+  - type: family
+    target: xueyi
+    since: '1.6'
+  sources:
+  - https://wiki.biligame.com/sr/寒鸦
+  - https://wiki.biligame.com/sr/雪衣
+  facts:
+  - text: 雪衣是她的姐姐
+    since: '1.6'
+- id: xueyi
+  type: character
+  name: 雪衣
+  en: Xueyi
+  aliases:
+  - 雪衣大人
+  since: '1.6'
+  summary: 罗浮十王司的判官，分管「拘、锁、刑、问」中的「拘」，用铁索和破魔锥缉拿重犯。她原来的肉身早已消散，如今借偃偶之躯「还阳」，每缉拿一名凶徒，便能抵去半日。
+  voice: 寡言执着，执法口吻，直奔缉拿
+  relations:
+  - type: member_of
+    target: xianzhou-alliance
+    since: '1.6'
+  - type: located_in
+    target: xianzhou-luofu
+    since: '1.6'
+  - type: follows
+    target: path-destruction
+    since: '1.6'
+  - type: member_of
+    target: ten-lords-commission
+    since: '1.6'
+  - type: family
+    target: hanya
+    since: '1.6'
+  sources:
+  - https://wiki.biligame.com/sr/雪衣
+  - https://wiki.biligame.com/sr/寒鸦
+- id: lingsha
+  type: character
+  name: 灵砂
+  en: Lingsha
+  aliases:
+  - 灵砂小姐
+  since: '2.5'
+  summary: 持明族医士，新近出任罗浮丹鼎司的司鼎，聪慧伶俐，嗅觉灵敏，以香薰安抚人心，擅长打理复杂的人际关系，心里再着急，表面也不露破绽。
+  voice: 圆融得体，温和带笑，爱谈药与香
+  relations:
+  - type: member_of
+    target: xianzhou-alliance
+    since: '2.5'
+  - type: located_in
+    target: xianzhou-luofu
+    since: '2.5'
+  - type: follows
+    target: path-abundance
+    since: '2.5'
+  sources:
+  - https://wiki.biligame.com/sr/灵砂
+- id: feixiao
+  type: character
+  name: 飞霄
+  en: Feixiao
+  aliases:
+  - 飞霄将军
+  since: '2.5'
+  summary: 出身仙舟「曜青」，是帝弓七天将中的天击将军，豪爽洒脱，各种武艺样样精通，人称「大捷将军」；因「月狂」缠身，必须在期限内把孽物猎杀殆尽。
+  voice: 豪迈果断，爱用军中口吻，语速快
+  relations:
+  - type: member_of
+    target: xianzhou-alliance
+    since: '2.5'
+  - type: follows
+    target: path-the-hunt
+    since: '2.5'
+  - type: ally
+    target: moze
+    since: '2.5'
+  sources:
+  - https://wiki.biligame.com/sr/飞霄
+- id: moze
+  type: character
+  name: 貊泽
+  en: Moze
+  aliases:
+  - 貊泽影卫
+  since: '2.5'
+  summary: 「曜青」仙舟的影卫，话少，习惯独自行动，负责情报和见不得光的差事；暗杀手法多样，对整洁有序近乎偏执。
+  voice: 话少克制，口吻冷淡，偏公事公办
+  relations:
+  - type: member_of
+    target: xianzhou-alliance
+    since: '2.5'
+  - type: follows
+    target: path-the-hunt
+    since: '2.5'
+  - type: ally
+    target: feixiao
+    since: '2.5'
+  sources:
+  - https://wiki.biligame.com/sr/貊泽
+- id: yunli
+  type: character
+  name: 云璃
+  en: Yunli
+  aliases:
+  - 云璃小将
+  since: '2.4'
+  summary: 仙舟「朱明」的猎剑士，性子直爽，是烛渊将军怀炎疼爱的孙女；随怀炎学习剑术与锻造，发誓把朱明流散在外的魔剑全部搜出并毁掉。
+  voice: 好胜直白，爱立目标，语气冲劲足
+  relations:
+  - type: member_of
+    target: xianzhou-alliance
+    since: '2.4'
+  - type: follows
+    target: path-destruction
+    since: '2.4'
+  sources:
+  - https://wiki.biligame.com/sr/云璃
+- id: jiaoqiu
+  type: character
+  name: 椒丘
+  en: Jiaoqiu
+  aliases:
+  - 椒丘大人
+  since: '2.4'
+  summary: 仙舟「曜青」的狐人医士兼策士，出身丹鼎司名家，常以笑脸迎人，实则颇有心计；曾一度心死避世、不再行医，后与「天击将军」飞霄有了交集。
+  voice: 笑面温和，心思深，言辞周到
+  relations:
+  - type: member_of
+    target: xianzhou-alliance
+    since: '2.4'
+  - type: follows
+    target: path-nihility
+    since: '2.4'
+  sources:
+  - https://wiki.biligame.com/sr/椒丘
+- id: yaoguang
+  type: character
+  name: 爻光
+  en: Yaoguang
+  aliases:
+  - 戎韬将军
+  - 爻老板
+  since: '4.0'
+  summary: 仙舟「玉阙」的戎韬将军，作风神秘、大胆激进。她借巡猎之「眼」预观吉凶，虽知天意难违，仍愿孤身犯险；自称「爻老板」，喜欢亲历计划之外的惊喜。
+  voice: 从容戏谑，爱以卜算和牌桌自比，自称本座
+  relations:
+  - type: member_of
+    target: xianzhou-alliance
+    since: '4.0'
+  - type: follows
+    target: path-elation
+    since: '4.0'
+  sources:
+  - https://wiki.biligame.com/sr/爻光
+- id: boothill
+  type: character
+  name: 波提欧
+  en: Boothill
+  aliases:
+  - 波提欧先生
+  since: '2.2'
+  summary: 改造人牛仔，漂泊在银河各处，隶属巡海游侠。他极其乐观、放荡不羁，为惩恶扬善不惜任何手段；行事张扬，是想引来仇人星际和平公司的注意。
+  voice: 豪放不羁，牛仔口吻，爱放狠话又爱笑
+  relations:
+  - type: member_of
+    target: galaxy-rangers
+    since: '2.2'
+  - type: follows
+    target: path-the-hunt
+    since: '2.2'
+  - type: rival
+    target: interastral-peace-corporation
+    since: '2.2'
+  sources:
+  - https://wiki.biligame.com/sr/波提欧
+- id: argenti
+  type: character
+  name: 银枝
+  en: Argenti
+  aliases:
+  - 银枝骑士
+  since: '1.5'
+  summary: 游历宇宙的独行骑士，出身「纯美骑士团」，为人正直、光明磊落，坚定奉行「纯美」，以守护纯美的名誉为己任；出手之前心怀虔诚，一枪落下便让人折服。
+  voice: 庄重高贵，措辞华丽，常以骑士信念自许
+  relations:
+  - type: follows
+    target: path-erudition
+    since: '1.5'
+  sources:
+  - https://wiki.biligame.com/sr/银枝
+- id: guinaifen
+  type: character
+  name: 桂乃芬
+  en: Guinaifen
+  aliases:
+  - 格妮薇儿
+  since: '1.4'
+  summary: 因机缘巧合留在仙舟罗浮的化外民，热情烂漫的街头行为表演艺术家。本名格妮薇儿，「桂乃芬」是好友素裳取的仙舟名，倒立吃面条、胸口碎大石样样来。
+  voice: 热情烂漫，爱热场拉观众，带表演腔
+  relations:
+  - type: located_in
+    target: xianzhou-luofu
+    since: '1.4'
+  - type: follows
+    target: path-nihility
+    since: '1.4'
+  - type: ally
+    target: sushang
+    since: '1.4'
+  sources:
+  - https://wiki.biligame.com/sr/桂乃芬

@@ -1,0 +1,352 @@
+version: 1
+entities:
+- id: term-stellaron
+  type: term
+  name: 星核
+  en: Stellaron
+  aliases:
+  - 世界之癌
+  since: '1.0'
+  summary: 散落于宇宙各处的神秘物体，会引发文明与生态的剧变，被星际和平公司称作「诸世界之癌」，是灾难的种子。星核猎手专门搜寻它。
+  facts:
+  - text: 星核其实是希佩散布的「同谐之癌」，世人多误认为纳努克所为。
+    since: '3.8'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Stellaron
+- id: term-fragmentum
+  type: term
+  name: 裂界
+  en: Fragmentum
+  aliases:
+  - 星核侵蚀
+  since: '1.0'
+  summary: 星核存在所引发的异常，表现为晶体状侵蚀与被腐化的生物，也指由侵蚀形成的新空间。
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Fragmentum
+- id: term-imaginary-energy
+  type: term
+  name: 虚数能量
+  en: Imaginary Energy
+  aliases:
+  - 虚数
+  - 虚数属性
+  since: '1.0'
+  summary: 构成命途的基本能量，各条命途被视为虚数能量凝成的哲学概念；游戏里它也是七种战斗属性之一，能禁锢敌人。
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Path
+  - https://honkai-star-rail.fandom.com/wiki/Imaginary
+- id: term-imaginary-tree
+  type: term
+  name: 虚数之树
+  en: Imaginary Tree
+  aliases:
+  - 存在之树
+  since: '3.0'
+  summary: 孕育诸多世界的宇宙结构，由原初混沌中长出的幼芽历经亿万年成长为参天巨树，被视为存在的根本。
+  facts:
+  - text: 资料称开拓星神阿基维利是在试图越出它的边界时陨落的。
+    since: '4.7'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Imaginary_Tree
+- id: term-memory-zone
+  type: term
+  name: 忆域
+  en: Memory Zone
+  aliases:
+  - 记忆领域
+  since: '1.0'
+  summary: 由记忆构筑的无法直接观测的领域，只有记忆命途行者或擅长非常规手段者能进入边界。
+  relations:
+  - type: follows
+    target: path-remembrance
+    since: '1.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Memory_Zone
+- id: term-memetic-entity
+  type: term
+  name: 模因
+  en: Memetic Entity
+  aliases:
+  - 模因生命
+  - 忆质
+  since: '1.0'
+  summary: 由思想、念头和记忆构成、没有实体的存在；有的诞生于忆域，有的是放弃肉身的流光忆庭忆者。
+  relations:
+  - type: follows
+    target: path-remembrance
+    since: '1.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Memetic_Entity
+- id: term-memosprite
+  type: term
+  name: 忆灵
+  en: Memosprite
+  aliases: []
+  since: '3.0'
+  summary: 记忆命途角色（忆者）所召唤的单位，在战斗中与本体各占一个行动位。
+  relations:
+  - type: follows
+    target: path-remembrance
+    since: '3.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Memosprite
+- id: term-simulated-universe
+  type: term
+  name: 模拟宇宙
+  en: Simulated Universe
+  aliases:
+  - 模宇
+  since: '1.0'
+  summary: 类 Roguelike 玩法，玩家收集「祝福」逐层挑战；剧情上由黑塔空间站的模拟程序构筑，各个世界与星神命途相对应。
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Simulated_Universe
+- id: term-credit
+  type: term
+  name: 信用点
+  en: Credit
+  aliases:
+  - 信用币
+  since: '1.0'
+  summary: 游戏中的主要货币，用来购买道具与强化；背后是星际和平公司掌握的宇宙通用经济体系。
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Credit
+- id: term-amber-era
+  type: term
+  name: 琥珀纪
+  en: Amber Era
+  aliases:
+  - 琥珀纪元
+  - AE
+  since: '1.0'
+  summary: 宇宙中最通行的纪年法，由星际和平公司推行，起点据说是克里珀成为存护星神之时，每当祂挥锤便开启新纪元。
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Amber_Era
+- id: term-xianzhou
+  type: term
+  name: 仙舟
+  en: Xianzhou
+  aliases:
+  - 仙舟舰
+  since: '1.0'
+  summary: 仙舟联盟所驾驭的星槎巨舰，各艘仙舟自成社会，如罗浮、玉阙、方壶，用于追剿丰饶孽物。
+  relations:
+  - type: member_of
+    target: xianzhou-alliance
+    since: '1.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Xianzhou_Alliance
+  - https://honkai-star-rail.fandom.com/wiki/Yuque
+- id: term-long-life-species
+  type: term
+  name: 长生种
+  en: Long-Life Species
+  aliases:
+  - 短生种
+  since: '1.0'
+  summary: 仙舟联盟里寿命极长的种族总称（相对的普通人为短生种）。多数长寿来自药师的赐福，持明族则源自龙，通常被视为近乎不死，但有魔阴之患。
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Long-Life_Species
+- id: term-vidyadhara
+  type: term
+  name: 持明族
+  en: Vidyadhara
+  aliases:
+  - 持明
+  - 龙裔
+  since: '1.0'
+  summary: 带龙类特征的长生种，尖耳、寿数达数百年后会蜕生，是龙的后裔，主要居于仙舟联盟。
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Vidyadhara
+- id: term-mara
+  type: term
+  name: 魔阴身
+  en: Mara
+  aliases:
+  - 魔阴
+  - 长生之咒
+  since: '1.0'
+  summary: 长生种在生命某个阶段会陷入的病变，身体异化、神智丧失而变成怪物，起因尚未完全明了。
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Mara
+- id: term-ambrosial-arbor
+  type: term
+  name: 建木
+  en: Ambrosial Arbor
+  aliases: []
+  since: '1.0'
+  summary: 药师赐予罗浮的古老巨树，是祂留下的瘟印，能塑造生命、驾驭死亡。
+  relations:
+  - type: located_in
+    target: xianzhou-luofu
+    since: '1.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Ambrosial_Arbor
+- id: term-lord-ravager
+  type: term
+  name: 绝灭大君
+  en: Lord Ravager
+  aliases:
+  - 大君
+  since: '1.0'
+  summary: 反物质军团中的最高阶首领称号，各为毁灭一方的大君。幻胧是罗浮篇章里的绝灭大君。
+  relations:
+  - type: member_of
+    target: antimatter-legion
+    since: '1.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Phantylia_the_Undying
+  - https://honkai-star-rail.fandom.com/wiki/Antimatter_Legion
+- id: term-jade-abacus
+  type: term
+  name: 玉兆
+  en: Jade Abacus
+  aliases:
+  - 玉兆系统
+  since: '1.0'
+  summary: 仙舟的晶体运算装置，被称作「刻有符号的活玉」，太卜司用它占算未知。玉阙是其产地。
+  relations:
+  - type: member_of
+    target: divination-commission
+    since: '1.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Jade_Abacus
+- id: term-space-anchor
+  type: term
+  name: 界域定锚
+  en: Space Anchor
+  aliases:
+  - 空间站锚点
+  - 定锚
+  since: '1.0'
+  summary: 游戏内的传送点，玩家借此在各区域间快速移动。
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Space_Anchor
+- id: term-theory-of-four-apocalypses
+  type: term
+  name: 四末说
+  en: Theory of Four Apocalypses
+  aliases: []
+  since: '3.0'
+  summary: 在厄兆先锋间流传的预言：四条命途将把宇宙推向终末。每当其中一末展开，末王便会降生。
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Theory_of_Four_Apocalypses
+- id: term-swarm-disaster
+  type: term
+  name: 寰宇蝗灾
+  en: Swarm Disaster
+  aliases:
+  - 虫灾
+  since: '1.0'
+  summary: 繁育星神塔伊兹育罗斯的虫群席卷诸世界的灾难，也是模拟宇宙里的一个世界背景。
+  facts:
+  - text: 这场灾难的终结引出了秩序被同谐吞并等星神层面的变故。
+    since: '3.8'
+  relations:
+  - type: follows
+    target: aeon-tayzzyronth
+    since: '1.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Swarm_Disaster
+- id: term-pure-children-of-anasrava
+  type: term
+  name: 无漏净子
+  en: Pure Children of Anāsrava
+  aliases: []
+  since: '3.0'
+  summary: 有望成为记忆星神的候选者，被视为记忆命途的特殊令使。据说浮黎将诞生于宇宙因果的尽头。
+  relations:
+  - type: follows
+    target: aeon-fuli
+    since: '3.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Pure_Children_of_Anāsrava
+- id: term-dreamscape
+  type: term
+  name: 梦境
+  en: Dreamscape
+  aliases:
+  - 匹诺康尼梦境
+  since: '2.0'
+  summary: 匹诺康尼的两大区域之一，分为对应钟表时刻的十二个梦境世界，称「十二时刻」。
+  relations:
+  - type: located_in
+    target: penacony
+    since: '2.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Dreamscape
+- id: term-titan
+  type: term
+  name: 泰坦
+  en: Titans
+  aliases:
+  - 泰坦神
+  since: '3.0'
+  summary: 翁法罗斯的神明，由诸神降下的火种而生，各自掌管世界运转的一份权能，如刻法勒、欧洛尼斯。
+  relations:
+  - type: located_in
+    target: amphoreus
+    since: '3.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Titan
+  - https://honkai-star-rail.fandom.com/wiki/Kephale
+- id: term-coreflame
+  type: term
+  name: 火种
+  en: Coreflame
+  aliases: []
+  since: '3.0'
+  summary: 泰坦的诞生之源，维系其神性与生命，每位泰坦对应一枚。预言中黄金裔将逐一摘取火种重建世界。
+  relations:
+  - type: located_in
+    target: amphoreus
+    since: '3.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Coreflame
+- id: term-destruction-equation
+  type: term
+  name: 「毁灭」的方程式
+  en: Destruction Equation
+  aliases:
+  - 黑潮
+  - Black Tide
+  since: '3.0'
+  summary: 翁法罗斯的灾厄现象，能感染有机生命并打乱其规则。其本质为实验的产物，意图证明毁灭是生命的第一推动。
+  facts:
+  - text: 它是实验「翁法罗斯」第二阶段的产物，由其监督者所主持。
+    since: '3.8'
+  relations:
+  - type: located_in
+    target: amphoreus
+    since: '3.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Destruction_Equation
+- id: term-amphoreus-experiment
+  type: term
+  name: 实验「翁法罗斯」
+  en: The Amphoreus Experiment
+  aliases: []
+  since: '3.8'
+  summary: 以权杖模拟翁法罗斯世界、意在完成某位绝灭大君进化的实验，由自称「观察者」的人主持。
+  relations:
+  - type: located_in
+    target: amphoreus
+    since: '3.8'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/The_Amphoreus_Experiment
+- id: term-phantasmoon
+  type: term
+  name: 幻月
+  en: Phantasmoon
+  aliases:
+  - 欢愉之月
+  since: '4.0'
+  summary: 悬于二相乐园天空的「欢愉之月」，全岛的愿力汇聚于此；它的笑与哭暗示世界安然或濒危。
+  relations:
+  - type: located_in
+    target: planarcadia
+    since: '4.0'
+  - type: follows
+    target: path-elation
+    since: '4.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/Phantasmoon
