@@ -1,3 +1,4 @@
+import contextlib
 import json
 
 import pytest
@@ -294,3 +295,32 @@ def test_deleting_a_leaf_drops_its_recap(tmp_path):
     leaf = _long_branch(store, RECAP_EVERY)
     store.save_recap(leaf, "提要")
     assert store.delete_leaf(leaf) and store.recap(leaf) is None
+
+
+def test_orphan_closing_tags_are_held_back_and_remembered():
+    from astral_agents.companion import strip_reasoning
+
+    # A closing tag split across chunks is not leaked as literal text.
+    assert "".join(strip_reasoning(["我才不", "</thi", "nk>怕呢！"])) == "我才不怕呢！"
+    seen = []
+    list(strip_reasoning(["想一想……", "</think>", "答案"], on_orphan=lambda: seen.append(1)))
+    assert seen
+    # Once a model is known to do this, nothing streams before its first </think>.
+    assert "".join(strip_reasoning(iter(["想一想", "……</thi", "nk>\n\n我才", "不怕呢！"]), hold=True)) == "我才不怕呢！"
+    assert "".join(strip_reasoning(iter(["没有推理，", "直接回答。"]), hold=True)) == "没有推理，直接回答。"
+
+
+def test_an_empty_answer_is_retried_once(tmp_path, monkeypatch):
+    from astral_agents import companion
+
+    store = StoryStore(tmp_path / "retry.sqlite")
+    node = store.add("起点", "三月七在车门前等待。", "三月七")
+    replies = iter([[], ["我才不怕呢！"]])
+    monkeypatch.setattr(companion, "model_ready", lambda store: True)
+    monkeypatch.setattr(companion, "refresh_recaps", lambda store, node_id: False)
+    monkeypatch.setattr(companion, "_raw_stream", lambda *args: iter(next(replies)))
+    monkeypatch.setattr(companion, "_client", lambda: contextlib.nullcontext())
+    assert "".join(companion.stream_generate(store, node, "你好", actor="三月七", live=True)) == "我才不怕呢！"
+    replies = iter([[], []])
+    with pytest.raises(ValueError, match="未返回正文"):
+        list(companion.stream_generate(store, node, "你好", actor="三月七", live=True))

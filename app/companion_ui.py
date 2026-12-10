@@ -31,7 +31,7 @@ from astral_agents.companion import (
     tidy,
 )
 from astral_agents.companion_models import CaptureProfile, CharacterCard, StoryArchive
-from astral_agents.lore import RELATION_NAMES, TYPE_LABELS, default_lore, infer_progress
+from astral_agents.lore import RELATION_NAMES, TYPE_LABELS, branch_progress, default_lore
 from astral_agents.screen_owner import covering_program
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -202,7 +202,8 @@ def render(database: Path):
     hero()
     ready = model_ready(store)
     # Poll only while the capture thread runs; an idle page should not rerun every 2 s.
-    refresh = 2 if service.running else None
+    # Another process (the overlay) capturing into this database also changes what the page shows.
+    refresh = 2 if service.running or service.remote_owner() else None
     st.fragment(workbench_metrics, run_every=refresh)(store, service, live, ready)
     view = navigation()
     if view == CONSOLE:
@@ -788,7 +789,7 @@ def lore_atlas(store, node):
     lore = default_lore()
     branch = store.lineage(node["id"]) if node else []
     setting = store.setting("lore_progress", "")
-    progress = infer_progress(lore, [n["content"] for n in branch] + [n["cast"] for n in branch], setting)
+    progress = branch_progress(lore, branch, setting)
     section("WORLD / 设定图谱", "这个宇宙里，谁和谁有关",
             f"按你的剧情进度（{progress}）显示，之后才揭晓的人物、事实和关系不会出现。进度可在「连接与设置」里调整。")
     known = sorted((e for e in lore.entities.values() if e.known(progress)),

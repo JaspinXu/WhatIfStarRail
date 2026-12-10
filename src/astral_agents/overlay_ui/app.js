@@ -59,7 +59,10 @@
 
   // ------------------------------------------------------------ polling
   async function refresh() {
-    const snap = await api.snapshot(state.follow ? null : state.nodeId);
+    // The collapsed orb only needs capture state; skip building the scene while the game runs.
+    const brief = !state.expanded;
+    const snap = await api.snapshot(state.follow ? null : state.nodeId, brief);
+    if (brief && state.expanded) return;  // the panel opened meanwhile; a full refresh is on its way
     state.snap = snap;
     renderCapture(snap.capture);
     const latest = snap.latest;
@@ -168,7 +171,10 @@
       return;
     }
     if (!state.actor) { renderThreadEmpty(state.snap); return; }
+    const key = state.threadKey;
     const chats = await api.chats(state.nodeId, state.actor);
+    if (key !== state.threadKey) return;  // the scene, person or mode changed while loading
+    if (state.request) { state.threadKey = ""; return; }  // a reply started; reload once it is done
     const items = [];
     if (state.snap && !state.snap.live) {
       items.push(el("p", "msg system", "没有连接模型，回复只是离线示意。可以在工作室的「连接与设置」里配置。"));
@@ -215,20 +221,33 @@
   async function send(text) {
     text = (text ?? $("input").value).trim();
     if (!text || state.request || !state.nodeId) return;
+    const whatif = state.whatif, actor = state.actor, nodeId = state.nodeId;
+    // The page names the request: its first events can arrive before the call below returns.
+    const request = `r${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+    state.request = request;
     const thread = $("thread");
     thread.querySelectorAll(".hint").forEach((n) => n.remove());
-    const result = state.whatif ? await api.whatif(state.nodeId, text) : await api.ask(state.nodeId, state.actor, text);
-    if (!result.ok) { flash(result.error); return; }
-    $("input").value = "";
-    state.request = result.request;
-    thread.append(bubble("me", state.whatif ? `如果：${text}` : text));
+    const mine = bubble("me", whatif ? `如果：${text}` : text);
     const reply = bubble("them", "");
-    if (state.whatif) reply.querySelector(".who-name").textContent = "改写中的分支";
+    if (whatif) reply.querySelector(".who-name").textContent = "改写中的分支";
     reply.classList.add("is-streaming");
     state.streamBody = reply.querySelector(".body");
-    thread.append(reply);
+    waitFor(state.streamBody, whatif ? "正在改写" : `${actor}在想`);
+    thread.append(mine, reply);
     scrollThread();
     $("send").disabled = true;
+    $("input").value = "";
+    let result;
+    try {
+      result = whatif ? await api.whatif(nodeId, text, request) : await api.ask(nodeId, actor, text, request);
+    } catch (err) {
+      result = { ok: false, error: "悬浮助手没有响应，请重试。" };
+    }
+    if (!result.ok && state.request === request) {
+      finish(); mine.remove(); reply.remove();
+      $("input").value = text;
+      flash(result.error);
+    }
   }
 
   function flash(message) {
@@ -238,7 +257,25 @@
     setTimeout(() => note.remove(), 4000);
   }
 
+  // Reasoning models think for 10-20 s before the first word; show that the wait is alive.
+  function waitFor(body, label) {
+    const started = Date.now();
+    const tick = () => {
+      const seconds = Math.round((Date.now() - started) / 1000);
+      body.dataset.wait = seconds >= 3 ? `${label}… ${seconds} 秒` : `${label}…`;
+    };
+    tick();
+    clearInterval(state.waitTimer);
+    state.waitTimer = setInterval(tick, 1000);
+  }
+
+  function stopWaiting() {
+    clearInterval(state.waitTimer);
+    state.waitTimer = null;
+  }
+
   function finish() {
+    stopWaiting();
     state.request = null;
     $("send").disabled = false;
     const body = state.streamBody;
@@ -252,6 +289,7 @@
       if (kind === "mode") { setMode(payload.expanded); return; }
       if (request !== state.request) return;
       if (kind === "chunk" && state.streamBody) {
+        stopWaiting();
         state.streamBody.textContent += payload;
         scrollThread();
       } else if (kind === "done") {

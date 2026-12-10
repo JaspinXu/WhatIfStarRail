@@ -228,3 +228,51 @@ def test_snapshot_steps_through_the_captured_lines(tmp_path, offline):
     middle = api.snapshot(second)["node"]
     assert (middle["prev"], middle["next"]) == (first, narration)  # the fork is not the next line
     assert api.snapshot(fork)["node"]["next"] is None and api.snapshot(first)["node"]["prev"] is None
+
+
+def test_the_page_names_its_request_and_bad_ids_are_replaced(tmp_path, offline):
+    recorder = Recorder()
+    api, store, (first, second, narration) = make_api(tmp_path, recorder)
+    # Offline replies finish within milliseconds, often before ask() returns to the page.
+    assert api.ask(second, "蒂玛·声波", "你好", request="rpage0001")["request"] == "rpage0001"
+    assert recorder.finished.wait(5)
+    assert {request for _, request, _ in recorder.events} == {"rpage0001"}
+    recorder.finished.clear()
+    started = api.ask(second, "蒂玛·声波", "再说一次", request="x');alert(1)//")
+    assert started["request"] != "x');alert(1)//" and recorder.finished.wait(5)
+
+
+def test_collapsed_snapshot_skips_the_scene_and_punctuated_names_stay_speakers(tmp_path, offline):
+    path = tmp_path / "overlay.sqlite"
+    store = StoryStore(path)
+    capture(store, "？？？\n我们走吧。", 1)
+    capture(store, "@欢笑！怜悯！\n拜托了！", 2)
+    api = OverlayApi(path)
+    assert api.snapshot(brief=True)["node"] is None and api.snapshot(brief=True)["latest"]
+    node = api.snapshot()["node"]
+    assert (node["speaker"], node["line"]) == ("@欢笑！怜悯！", "拜托了！")
+    assert node["cast"] == ["@欢笑！怜悯！", "？？？"]
+
+
+def test_collapsing_returns_focus_to_the_window_before_the_orb_click(tmp_path, offline, monkeypatch):
+    from astral_agents import overlay
+
+    class Window:
+        x = y = 0
+        def resize(self, *size): pass
+        def move(self, x, y): pass
+        def evaluate_js(self, code): pass
+
+    api, *_ = make_api(tmp_path)
+    api._window = Window()
+    focused = []
+    monkeypatch.setattr(overlay, "_hwnd", lambda window: 111)
+    monkeypatch.setattr(overlay, "_shape", lambda window, shape: None)
+    monkeypatch.setattr(overlay, "_focus", lambda window: None)
+    monkeypatch.setattr(overlay, "_focus_handle", focused.append)
+    monkeypatch.setattr(overlay, "_foreground", lambda: 222)  # the game
+    api.snapshot(brief=True)
+    monkeypatch.setattr(overlay, "_foreground", lambda: 111)  # clicking the orb focused us
+    api.toggle_panel()
+    api.collapse()
+    assert focused == [222]

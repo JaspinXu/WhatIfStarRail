@@ -261,3 +261,48 @@ def test_worker_does_not_repeat_the_last_line_after_restart(tmp_path, monkeypatc
         assert len(service.store.nodes()) == 1
     finally:
         service.close()
+
+
+def test_start_releases_the_process_lock_when_setup_fails(tmp_path, monkeypatch):
+    service = CaptureService(tmp_path / "leak.sqlite", Screen(1), lambda image: LINES[1])
+    other = CaptureService(tmp_path / "leak.sqlite", Screen(1), lambda image: LINES[1])
+    monkeypatch.setattr(service.store, "save_setting", lambda *a, **k: (_ for _ in ()).throw(OSError("disk")))
+    with pytest.raises(OSError):
+        service.start(fast_profile())
+    assert other.remote_owner() == ""  # the lock is free, not "another window"
+    try:
+        other.start(fast_profile())
+        assert other.running
+    finally:
+        other.close()
+
+
+def test_start_retries_while_another_process_probes_the_lock(tmp_path, monkeypatch):
+    service = CaptureService(tmp_path / "probe.sqlite", Screen(1), lambda image: LINES[1])
+    real, calls = service._process_lock.acquire, []
+
+    def flaky():
+        calls.append(1)
+        return len(calls) > 2 and real()
+
+    monkeypatch.setattr(service._process_lock, "acquire", flaky)
+    try:
+        service.start(fast_profile())
+        assert len(calls) == 3
+    finally:
+        service.close()
+
+
+def test_legacy_capture_profile_interval_is_migrated_once():
+    legacy = CaptureProfile.model_validate({"left": 0, "top": 0, "width": 800, "height": 200, "interval": 2.0})
+    assert legacy.interval == 0.5
+    saved = CaptureProfile(interval=1.5).model_dump()
+    assert CaptureProfile.model_validate(saved).interval == 1.5  # new profiles are not re-migrated
+    assert CaptureProfile.model_validate({**saved, "interval": 10}).interval == 2.0  # clamped to the slider
+
+
+def test_click_through_overlays_are_skipped_in_the_window_walk():
+    from astral_agents.screen_owner import click_through
+
+    assert click_through(0x80000 | 0x20 | 0x8)
+    assert not click_through(0x80000) and not click_through(0x20) and not click_through(0)

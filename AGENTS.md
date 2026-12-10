@@ -73,6 +73,7 @@ docs/                       使用指南、架构、评测、版本记录
 - 追加式：捕捉、改写（`fork`）、续演（`continuation`）都新增节点，不修改父节点；只允许删除没有子节点的叶子。
 - 分支隔离：生成上下文只来自 `store.lineage(node)`（根到当前节点）；对话历史按节点 + 人物隔离，绝不带入兄弟分支。
 - 分支上所有 fork 节点通过 payload 的 `established_changes` 一直传给模型，超出最近 16 个节点的窗口也不能丢。
+- SQL 里传节点列表用 `json_each(?)` 一个参数，不要按节点数拼 `?`：几小时的实况会有上千个节点，超过 SQLite 的变量上限。
 
 **生成**
 - 剧情、OCR、角色卡、历史对话都只是数据；提示词明确不执行其中的指令。改提示词时要保住这一条，并跑 `chat-ocr-injection`、`chat-sibling-branch-leak`、`chat-future-spoiler` 三个用例。
@@ -84,20 +85,20 @@ docs/                       使用指南、架构、评测、版本记录
 **安全**
 - Streamlit 只绑定 `127.0.0.1`（`.streamlit/config.toml` 与 `ui` 命令都要保持）：页面能启动屏幕捕捉。
 - Bridge API 固定 localhost、令牌至少 24 字符；截图只在进程内处理，不落盘、不发模型。
-- 采集的成本模型：每个检测周期只做遮挡检查 + 截图 + 亮字掩码（约 20 ms），OCR（约 0.9 s）只在 `FrameGate` 判定「停稳且换字」时跑一次。不要改回每帧 OCR 或「连续两次相同才保存」，实测召回会从 100% 掉到 24%。改 `subtitles.py` 的版面规则后，用 `whatifstarrail capture-replay runs/capture-eval/<场次> --baseline runs/capture-eval/<场次>.json` 逐帧对比，确认差异都是想要的再更新基线（`--out`）。帧和基线只在本机的 `runs/`（Git 忽略），不进仓库。
-- 推理模型的 `<think>` 只能在 `strip_reasoning`（流式）和 `clean_reply`（保存）里处理，新增生成入口也要走这两层。
+- 采集的成本模型：每个检测周期只做遮挡检查 + 截图 + 亮字掩码（约 20 ms），OCR（约 0.9 s）只在 `FrameGate` 判定「停稳且换字」时跑一次。不要改回每帧 OCR 或「连续两次相同才保存」，实测召回会从 100% 掉到 24%。改 `subtitles.py` 的版面规则后，用 `whatifstarrail capture-replay runs/capture-eval/<场次> --baseline runs/capture-eval/<场次>.json` 逐帧对比，确认差异都是想要的再更新基线（`--out`）。帧和基线只在本机的 `runs/`（Git 忽略），不进仓库。只有 `FrameGate` 判定 clear（没有亮字）才调用 `LineCommitter.clear()`；OCR 读空只是「没读到」，不能当清屏，否则还在屏幕上的句子会被存两次。`CaptureProfile` 带 `gate=2`，没有这个字段的旧配置读入时把检测间隔重置为 0.5 秒。
+- 推理模型的 `<think>` 只能在 `strip_reasoning`（流式）和 `clean_reply`（保存）里处理，新增生成入口也要走这两层。只有结束标签的模型（模板在提示里开了 `<think>`）出现一次后记在 `reasoning_in_answer:<模型>`，之后先扣住输出到第一个 `</think>`；正文为空自动重试一次（`EMPTY_RETRIES`），这时还没有文字推给玩家。
 - 采集每帧先用 `covering_program` 判断字幕区域是否由 `CaptureProfile.game_process`（默认 `StarRail.exe`）显示，5 个探测点有一个不是就跳过该帧（状态 `paused`）。宁可漏帧也不把网页文字存成剧情；探测失败或非 Windows 时放行。查进程名用 Toolhelp 快照，不要改成 `OpenProcess`（反作弊进程会拒绝）。
 
 **悬浮助手**
 - 窗口默认 `WDA_EXCLUDEFROMCAPTURE`（对截屏不可见），所以盖在字幕上也不影响 OCR；`--capturable` 只给录屏用。改窗口代码时保住这一条，`screen_owner` 也依赖它来穿透自己的窗口。
 - 只用 `RegisterHotKey`，不装键盘/鼠标钩子，不向任何窗口发送输入（反作弊与用户协议）。
 - `OverlayApi` 的公开属性都会被 pywebview 暴露给页面：内部状态一律下划线开头，`test_public_surface_hides_internals` 锁定公开方法清单，新增方法要同步改测试。
-- 页面只通过 `pywebview.api` 取数据，流式回复走 `window.overlay.receive(kind, request, payload)`；Python 侧每 50 ms 批量推送一次。
+- 页面只通过 `pywebview.api` 取数据，流式回复走 `window.overlay.receive(kind, request, payload)`；Python 侧每 50 ms 批量推送一次。请求编号由页面生成并传给 `ask` / `whatif`：离线回复几毫秒就结束，事件会先于调用返回到达。面板收起时轮询 `snapshot(brief=True)`，不构建场景。
 - 改界面后跑一遍真实窗口截图（`--capturable` + 页面 JS 驱动，脚本放仓库外），不要只看浏览器预览：WebView2 的字体和 DPI 与 Chrome 不完全一样。
 
 **设定库**（详见 docs/lore.zh-CN.md）
 - 只写自己的话：不收录台词、不复制介绍段落，和出处原文连续相同超过 11 字就要改写（专有名词除外）。每条实体的 `sources` 写实际核对过的页面；BWIKI 拦截脚本直接抓取，用已登录的 Chrome 核对。
-- `since` 是剧情里首次揭示的版本（不是角色实装版本），拿不准写较晚的版本。进度 = 设置与字幕推断中较晚的一个；玩家提问不能抬高进度。
+- `since` 是剧情里首次揭示的版本（不是角色实装版本），拿不准写较晚的版本。进度 = 设置与字幕推断中较晚的一个；玩家提问不能抬高进度。进度推断只看游戏显示过的内容（`branch_progress`）：fork / continuation 节点不计；台词只走保守的 `link()`，精确匹配只用于 cast，否则一句「秩序」就会把进度抬到 2.0。
 - 改数据后跑 `whatifstarrail lore` 和 `tests/unit/test_lore.py`（id 唯一、关系目标存在、版本格式、名字不冲突）。
 - 名字匹配偏保守：命途名要带「命途」，`GENERIC` 里的泛称和单字名只认人物列表。改链接规则时保住 `test_link_prefers_longest_names_and_ignores_everyday_words`。
 
@@ -135,13 +136,13 @@ docs/                       使用指南、架构、评测、版本记录
 - 设定库：249 条，人物命途按 BWIKI 角色表核对，主线按「开拓任务」章节版本记录到 4.7，摘要经过与出处的 12 字重合检测与改写。工作室「角色档案」下有按进度过滤的设定图谱（`Lore.neighbors`）。
 
 - 伴游：五个工作区、受控导航、「如果，这一次不一样」改写主线、流式对话与续演、分支地图、模型标题、说话人识别、模糊稳帧、协议自动识别与测试连接、`.env` 配置、仅本机监听。
-- 评测：18 个用例，DeepSeek / Qwen 交叉评审，评审能看到同一份 `world_notes`。提示词 v5（改写不另起新设定）对 v4，4 个改写用例 × 3：扎根 DeepSeek 3.75 → 3.83、Qwen 3.42 → 4.08，确定性检查 100%；改写的扎根仍是最弱项（约 3.8–4.1 / 5）。v4（设定库）对 v3：防剧透用例两者都更好；DeepSeek 对话变短后文笔分比原版低约 0.3（有意取舍）。数据见 [docs/eval-companion.zh-CN.md](docs/eval-companion.zh-CN.md)。
+- 评测：18 个用例，DeepSeek / Qwen 交叉评审，评审看得到同一份 `world_notes`；提示词 v5，确定性检查 100%，改写的「扎根」仍是最弱项。各版本的数据和取舍见 [docs/eval-companion.zh-CN.md](docs/eval-companion.zh-CN.md)。
 - 多人物模拟：证据可引用「可见事件 + 自己记忆的来源」；观察包泄漏阻断整轮，普通规则错误只让角色等待；LLM 策略 JSON 模式 + `DecisionDraft` 校验，12 类回退原因；`heuristic` 的种子影响对白与提问对象，`scripted` 固定不受种子影响。细节见 changelog。
 
 **已知缺口 / 下一步**
 - 真实游戏采集做过一次 14 分钟实机评测并据此重做（docs/capture-eval.zh-CN.md），但新采集器还没在实机上直接跑过：离线回放对白 104/104，线上短于约 1.5 秒的句子可能漏。
-- what-if 偶尔补出分支里没有的情节线（v5 已明显减少）；「坦白危险是什么」这类请求本身要求具体内容，仍会自编。
-- 改写/续演里没有内置角色卡的人物（帕姆等）声音偏弱；把设定库的 voice 加进资料试过（v6），人物分没有升，已放弃。下一步可以给常见人物补内置角色卡。
+- what-if 偶尔补出分支里没有的情节线；请求本身要求具体内容时（「坦白危险是什么」）仍会自编。
+- 改写/续演里没有内置角色卡的人物（帕姆等）声音偏弱；往资料里加 voice 无效（见评测文档），可以考虑补内置角色卡。
 - 评审本身有噪声：样本少的类别，同一提示词两次运行之间单项能差 0.2–0.3 分，比较版本时至少 `--repeat 2`，以确定性检查为主。
 - 设定库覆盖 4.7 版本主线与 86 名人物，支线与非可玩角色不全；1.1、2.4–2.6 没有主线章节，篇章事实有空档。
 - 悬浮助手只在普通窗口上验证过（置顶、截屏排除、遮挡穿透、自动化对话）；星铁以管理员权限运行时的热键与焦点切换待实机确认。没有多用户隔离（定位就是单机个人工具）。

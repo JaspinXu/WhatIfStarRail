@@ -124,7 +124,20 @@ def test_committer_merges_typewriter_pauses_and_drops_rereads():
     assert saved == Subtitle("暗布雷拉", "说到评理……或许该问问他们自己。")
     assert committer.offer(Subtitle("暗布雷拉", "说到评理……或许该问问他们自己"), 3) is None  # re-read
     assert committer.offer(Subtitle("伊莉莎", "打住。"), 4) is None
-    assert committer.offer(Subtitle(), 4.5) == Subtitle("伊莉莎", "打住。")  # box cleared: save now
+    assert committer.clear() == Subtitle("伊莉莎", "打住。")  # box cleared: save now
+
+
+def test_empty_read_is_not_a_clear_so_a_lingering_line_is_saved_once():
+    committer = LineCommitter()
+    line = Subtitle("三月七", "出发吧。")
+    assert committer.offer(line, 0) is None
+    assert committer.due(2) == line
+    assert committer.offer(Subtitle(), 2.5) is None  # a flash / dropped hint: no reading
+    assert committer.offer(line, 3) is None
+    assert committer.due(5) is None  # still the same line: not saved twice
+    committer.clear()  # the gate saw the box really disappear
+    assert committer.offer(line, 6) is None
+    assert committer.due(8) == line
 
 
 def test_committer_saves_previous_line_when_the_next_arrives():

@@ -245,7 +245,7 @@ class LineCommitter:
 
     A read becomes pending; a longer read that extends it (a paused typewriter
     reveal) replaces it. The pending line is saved when the next line arrives, the
-    text box clears, or it has held for ``HOLD`` seconds. Re-reads of the line just
+    text box clears (``clear``), or it has held for ``HOLD`` seconds. Re-reads of the line just
     saved are dropped until the box clears, so a lingering subtitle is saved once.
     """
 
@@ -255,12 +255,19 @@ class LineCommitter:
         self.last = last_text
         self.speakers = list(speakers)
 
+    def clear(self):
+        """The gate saw no text pixels: the box is gone. Save what is pending and forget
+        the last line so the same words may be saved again later."""
+        done = self.flush()
+        self.last = ""
+        return done
+
     def offer(self, subtitle, now):
-        """Feed one read (an empty Subtitle means the box cleared); return a line to save."""
+        """Feed one read; return a line to save. An empty Subtitle is "no reading" (a flash,
+        a dropped hint, a non-dialogue panel) and keeps the dedup state: only ``clear``
+        resets it."""
         if not subtitle.line:
-            done = self.flush()
-            self.last = ""
-            return done
+            return self.due(now)
         name = canonical_speaker(subtitle.speaker, self.speakers)
         if name and name not in self.speakers:
             self.speakers.append(name)

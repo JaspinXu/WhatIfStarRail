@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -49,6 +50,7 @@ STUDIO_PORT = 8501
 UI_DIR = Path(__file__).with_name("overlay_ui")
 PLAYER = {"开拓者", "星", "穹", "玩家"}
 STREAM_FLUSH = 0.05  # seconds; batch tokens so the page is not flooded with tiny updates
+_REQUEST_ID = re.compile(r"[A-Za-z0-9_-]{6,40}")
 
 
 class OverlayApi:
@@ -66,6 +68,9 @@ class OverlayApi:
         self._window = None
         self._expanded = False
         self._previous_foreground = None
+        self._outside = None  # last foreground window that was not ours (the game, usually)
+        self._own = None
+        self._lineage = (None, [])  # (node id, root-to-node path); a node's lineage never changes
         self._drag_origin = None
         self._screen = (1920, 1080)
         self._busy = threading.Lock()
@@ -73,8 +78,12 @@ class OverlayApi:
 
     # ------------------------------------------------------------------ state
 
-    def snapshot(self, node_id=None):
-        """Everything the panel renders, polled about once a second."""
+    def snapshot(self, node_id=None, brief=False):
+        """Everything the panel renders, polled about once a second.
+
+        ``brief`` (the orb is collapsed) skips the scene: the orb only shows capture state.
+        """
+        self._note_foreground()
         latest = self._store.latest("capture")
         node = self._find(node_id) or latest
         status = self._service.status()
@@ -92,7 +101,7 @@ class OverlayApi:
             "live": live,
             "model": configured_model(self._store) if live else "",
             "latest": latest["id"] if latest else None,
-            "node": self._node_view(node) if node else None,
+            "node": self._node_view(node) if node and not brief else None,
             "expanded": self._expanded,
         }
 
@@ -103,31 +112,38 @@ class OverlayApi:
         except KeyError:
             return None
 
+    def _path(self, node_id):
+        if self._lineage[0] != node_id:
+            self._lineage = (node_id, self._store.lineage(node_id))
+        return self._lineage[1]
+
     def _node_view(self, node):
-        speaker, line = parse_speaker(node["content"]) if node["kind"] == "capture" else ("", "")
-        lineage = self._store.lineage(node["id"])
+        speaker, line = _speaker_of(node) if node["kind"] == "capture" else ("", "")
+        lineage = self._path(node["id"])
         # Stepping only walks the captured timeline: back to the parent, forward to the next captured line.
         following = (c["id"] for c in self._store.children(node["id"]) if c["kind"] == node["kind"] == "capture")
         return {"id": node["id"], "title": node["title"], "kind": node["kind"],
-                "speaker": speaker, "line": line or node["content"][:600], "cast": self._scene_cast(node),
-                "terms": self._glossary(node), "recap": context_window(self._store, lineage)[0],
+                "speaker": speaker, "line": line or node["content"][:600], "cast": self._scene_cast(lineage),
+                "terms": self._glossary(node, lineage), "recap": context_window(self._store, lineage)[0],
                 "prev": node["parent"], "next": next(following, None)}
 
-    def _glossary(self, node):
+    def _glossary(self, node, lineage):
         key = (node["id"], self._store.setting("lore_progress", ""))
-        if key not in self._terms:  # nodes never change, so one entry per node is enough
-            self._terms = {key: glossary(self._store.lineage(node["id"]), node["content"], setting=key[1])}
-        return self._terms[key]
+        terms = self._terms.get(key)
+        if terms is None:  # nodes never change, so one entry per node is enough
+            terms = glossary(lineage, node["content"], setting=key[1])
+            self._terms = {key: terms}  # snapshot() runs on several pywebview threads: return the local
+        return terms
 
-    def _scene_cast(self, node):
+    def _scene_cast(self, lineage):
         """Who is in the scene: recent speakers first (newest first), then the listed cast.
 
         Each captured line lists only its own speaker, so the scene is read from the
         last lines of the branch; the conversation partner does not vanish when
         someone else speaks next.
         """
-        recent = list(reversed(self._store.lineage(node["id"])[-CONTEXT_NODES:]))
-        speakers = [parse_speaker(step["content"])[0] for step in recent if step["kind"] == "capture"]
+        recent = list(reversed(lineage[-CONTEXT_NODES:]))
+        speakers = [_speaker_of(step)[0] for step in recent if step["kind"] == "capture"]
         listed = [name for step in recent for name in split_cast(step["cast"])]
         return [n for n in dict.fromkeys(speakers + listed) if n and n not in PLAYER][:12]
 
@@ -135,33 +151,37 @@ class OverlayApi:
         """This character's conversation along the branch, as the model will see it."""
         if not self._find(node_id):
             return []
-        ids = [n["id"] for n in self._store.lineage(node_id)]
+        ids = [n["id"] for n in self._path(node_id)]
         return [{"q": c["question"], "a": c["answer"], "here": c["node"] == node_id}
                 for c in self._store.branch_history(ids, actor, limit=30)]
 
     # ------------------------------------------------------------- generation
 
-    def ask(self, node_id, actor, question):
-        """Start a streamed reply; chunks arrive through ``overlay.receive`` in the page."""
+    def ask(self, node_id, actor, question, request=None):
+        """Start a streamed reply; chunks arrive through ``overlay.receive`` in the page.
+
+        The page passes its own ``request`` id: events can arrive before this call returns.
+        """
         question = (question or "").strip()
         if not question:
             return {"ok": False, "error": "先写下你想说的话。"}
         if not actor or not self._find(node_id):
             return {"ok": False, "error": "先选一个剧情时刻和人物。"}
-        return self._start(self._run_ask, node_id, actor, question)
+        return self._start(self._run_ask, node_id, actor, question, request=request)
 
-    def whatif(self, node_id, change):
+    def whatif(self, node_id, change, request=None):
         change = (change or "").strip()
         if not change:
             return {"ok": False, "error": "先写下你想改变的那一件事。"}
         if not self._find(node_id):
             return {"ok": False, "error": "先选一个剧情时刻。"}
-        return self._start(self._run_whatif, node_id, change)
+        return self._start(self._run_whatif, node_id, change, request=request)
 
-    def _start(self, target, *args):
+    def _start(self, target, *args, request=None):
         if not self._busy.acquire(blocking=False):
             return {"ok": False, "error": "上一条回复还在生成，请稍等。"}
-        request = uuid4().hex[:12]
+        if not (isinstance(request, str) and _REQUEST_ID.fullmatch(request)):
+            request = uuid4().hex[:12]
 
         def run():
             try:
@@ -243,7 +263,9 @@ class OverlayApi:
         if not window:
             return
         if expanded:
-            self._previous_foreground = _foreground()
+            # Clicking the orb already made us the foreground window; go back to what was before.
+            current = _foreground()
+            self._previous_foreground = current if current and current != self._own_handle() else self._outside
             x, y = self._panel_origin()
             _shape(window, None)
             window.resize(*PANEL)
@@ -258,6 +280,16 @@ class OverlayApi:
             if focus and self._previous_foreground:
                 _focus_handle(self._previous_foreground)  # straight back to the game
         self._emit("mode", "", {"expanded": expanded})
+
+    def _own_handle(self):
+        if self._own is None and self._window:
+            self._own = _hwnd(self._window)
+        return self._own
+
+    def _note_foreground(self):
+        current = _foreground()
+        if current and current != self._own_handle():
+            self._outside = current
 
     def _settle(self):
         """Windows widens a new window to its minimum track size; shrink it back into the orb."""
@@ -305,6 +337,15 @@ class OverlayApi:
         self._service.stop()
         if self._window:
             self._window.destroy()
+
+
+def _speaker_of(node):
+    """Captured lines are saved as "speaker\nline" with the speaker added to the cast. Trust that
+    layout first: names such as ？？？ or @欢笑！怜悯！ carry punctuation parse_speaker rejects."""
+    first, _, rest = node["content"].partition("\n")
+    if rest.strip() and first.strip() in split_cast(node["cast"]):
+        return first.strip(), rest.strip()
+    return parse_speaker(node["content"])
 
 
 # ------------------------------------------------------------------ launching

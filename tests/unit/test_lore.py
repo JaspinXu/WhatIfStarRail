@@ -42,7 +42,8 @@ def test_link_prefers_longest_names_and_ignores_everyday_words(lore):
 
 def test_single_character_names_count_in_cast_lists_only(lore):
     assert lore.link("刀刃很锋利") == []
-    assert infer_progress(lore, ["刃：我来了", "丹恒，刃"]) == "1.2"
+    assert infer_progress(lore, ["刃：我来了", "丹恒，刃"]) == "1.0"
+    assert infer_progress(lore, [], names=["刃：我来了", "丹恒，刃"]) == "1.2"
 
 
 def test_progress_comes_from_what_the_branch_has_shown(lore):
@@ -50,6 +51,26 @@ def test_progress_comes_from_what_the_branch_has_shown(lore):
     assert infer_progress(lore, ["昔涟轻声说"]) == "3.7"
     assert infer_progress(lore, ["丹恒看着窗外"], setting="2.0") == "2.0"
     assert infer_progress(lore, ["丹恒看着窗外"], setting="胡写") == "1.0"
+
+
+def test_dialogue_fragments_do_not_raise_progress():
+    lore = Lore([entity("dan-heng", "丹恒"), entity("path-order", "秩序", since="2.0", type="path"),
+                 entity("blade", "刃", since="1.2")])
+    assert infer_progress(lore, ["三月七\n你是说，秩序，对吧？"]) == "1.0"
+    branch = [{"content": "三月七\n你是说，秩序，刃？", "cast": "三月七，丹恒", "kind": "capture"}]
+    assert world_context(branch, lore=lore)["progress"] == "1.0"
+    bridge = [{"content": "丹恒：秩序，刃，都不重要。", "cast": "丹恒", "kind": "capture"}]
+    assert world_context(bridge, lore=lore)["progress"] == "1.0"
+    cast = [{"content": "走吧。", "cast": "丹恒，刃", "kind": "capture"}]
+    assert world_context(cast, lore=lore)["progress"] == "1.2"
+
+
+def test_generated_nodes_do_not_raise_progress(lore):
+    shown = {"content": "丹恒：别走太远。", "cast": "丹恒", "kind": "capture"}
+    fork = {"content": "如果：昔涟来了\n昔涟笑着说话。", "cast": "丹恒，昔涟", "kind": "fork"}
+    cont = {"content": "昔涟走过来。", "cast": "昔涟", "kind": "continuation"}
+    world = world_context([shown, fork, cont], lore=lore)
+    assert world["progress"] == "1.0" and "昔涟" not in json.dumps(world, ensure_ascii=False)
 
 
 def test_world_context_hides_later_facts_and_entities(lore):

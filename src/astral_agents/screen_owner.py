@@ -57,6 +57,13 @@ def covering_program(
     return others[0] if others else None
 
 
+def click_through(ex_style: int) -> bool:
+    """A layered window that is also transparent to input (GPU/launcher overlays):
+    WindowFromPoint's hit-testing skips it, and so must the manual z-order walk."""
+    both = 0x80000 | 0x20  # WS_EX_LAYERED | WS_EX_TRANSPARENT
+    return (ex_style & both) == both
+
+
 def _windows_region_owners(region: Region) -> list[str] | None:
     import ctypes
     from ctypes import wintypes as w
@@ -90,7 +97,12 @@ def _windows_region_owners(region: Region) -> list[str] | None:
         affinity = w.DWORD()
         return bool(user32.GetWindowDisplayAffinity(hwnd, ctypes.byref(affinity))) and affinity.value == 0x11
 
+    user32.GetWindowLongW.argtypes = [w.HWND, ctypes.c_int]
+    user32.GetWindowLongW.restype = ctypes.c_long
+
     def shows_at(hwnd, x, y):
+        if click_through(user32.GetWindowLongW(hwnd, -20)):  # GWL_EXSTYLE
+            return False
         rect, cloaked = w.RECT(), w.DWORD()
         dwmapi.DwmGetWindowAttribute(hwnd, 14, ctypes.byref(cloaked), ctypes.sizeof(cloaked))  # DWMWA_CLOAKED
         return (user32.IsWindowVisible(hwnd) and not user32.IsIconic(hwnd) and not cloaked.value

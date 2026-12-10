@@ -15,12 +15,13 @@ from astral_agents.screen_owner import covering_program
 from astral_agents.subtitles import (
     FrameGate,
     LineCommitter,
-    Subtitle,
     grab,
     ocr_engine,
     read_subtitle,
     text_mask,
 )
+
+LOCK_RETRIES, LOCK_RETRY_WAIT = 5, 0.1
 
 
 class ProcessLock:
@@ -111,20 +112,31 @@ class CaptureService:
         with self._lock:
             if self._thread and self._thread.is_alive():
                 raise ValueError("采集器正在运行或停止中，请先停止后再启动")
-            if not self._process_lock.acquire():
+            # held_elsewhere() of another process may be probing the lock this instant: retry briefly.
+            for attempt in range(LOCK_RETRIES):
+                if self._process_lock.acquire():
+                    break
+                if attempt < LOCK_RETRIES - 1:
+                    time.sleep(LOCK_RETRY_WAIT)
+            else:
                 raise ValueError(f"「{self.remote_owner() or '另一个窗口'}」正在采集这个故事库，"
                                  "同一时间只能有一个采集器，请先在那里停止")
-            self.store.save_setting("capture_owner", {"owner": self.owner, "pid": os.getpid()})
-            timeline = self.store.setting("capture_timeline")
-            if new_timeline or not timeline:
-                timeline = uuid4().hex
-                self.store.save_setting("capture_timeline", timeline)
-            self._stop.clear()
-            self._status.update(state="starting", error="", timeline=timeline,
-                                frames=0, reads=0, saved=0, latency_ms=0, blocker="")
-            self._thread = threading.Thread(target=self._run, args=(profile, timeline),
-                                            name="whatif-capture", daemon=True)
-            self._thread.start()
+            try:
+                self.store.save_setting("capture_owner", {"owner": self.owner, "pid": os.getpid()})
+                timeline = self.store.setting("capture_timeline")
+                if new_timeline or not timeline:
+                    timeline = uuid4().hex
+                    self.store.save_setting("capture_timeline", timeline)
+                self._stop.clear()
+                self._status.update(state="starting", error="", timeline=timeline,
+                                    frames=0, reads=0, saved=0, latency_ms=0, blocker="")
+                self._thread = threading.Thread(target=self._run, args=(profile, timeline),
+                                                name="whatif-capture", daemon=True)
+                self._thread.start()
+            except BaseException:
+                self._process_lock.release()  # never leak the lock: the UI would blame another window
+                self._status["state"] = "stopped"
+                raise
 
     @property
     def running(self):
@@ -143,13 +155,14 @@ class CaptureService:
             self._thread.join(timeout=5)
 
     def _run(self, profile, timeline):
-        # Do not duplicate the last visible subtitle after pausing/restarting.
-        previous = self.store.setting("capture_last", {})
-        committer = LineCommitter(previous.get("text", "") if previous.get("timeline") == timeline else "",
-                                  speakers=profile.cast.split("，"))
-        gate = FrameGate()
+        committer = None
         failed = False
         try:
+            # Do not duplicate the last visible subtitle after pausing/restarting.
+            previous = self.store.setting("capture_last", {})
+            committer = LineCommitter(previous.get("text", "") if previous.get("timeline") == timeline else "",
+                                      speakers=profile.cast.split("，"))
+            gate = FrameGate()
             region = profile.region()
             grab_frame = self._grab or (lambda: grab(region))
             if self._read:
@@ -182,8 +195,6 @@ class CaptureService:
                     began = time.perf_counter()
                     subtitle = read(frame)
                     latency = round((time.perf_counter() - began) * 1000)
-                elif decision == "clear":
-                    subtitle = Subtitle()
                 with self._lock:
                     if self._stop.is_set():
                         break  # a frame read after Stop is never saved
@@ -192,7 +203,12 @@ class CaptureService:
                         self._status.update(reads=self._status["reads"] + 1, last_text=subtitle.text,
                                             last_seen=datetime.now(UTC).isoformat(), latency_ms=latency)
                     now = time.monotonic()
-                    done = committer.offer(subtitle, now) if subtitle is not None else committer.due(now)
+                    if decision == "clear":
+                        done = committer.clear()  # no text pixels: the box is really gone
+                    elif subtitle is not None:
+                        done = committer.offer(subtitle, now)  # an empty read keeps the dedup state
+                    else:
+                        done = committer.due(now)
                     if done:
                         self._commit(done, profile, timeline)
                 self._stop.wait(max(0.0, profile.interval - (time.monotonic() - started)))
@@ -203,7 +219,7 @@ class CaptureService:
         finally:
             with self._lock:
                 try:
-                    if not failed:
+                    if not failed and committer:
                         # The line on screen when Stop was pressed was seen in full: keep it.
                         done = committer.flush()
                         if done:

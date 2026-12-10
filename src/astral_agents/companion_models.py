@@ -62,6 +62,9 @@ class CharacterCard(BaseModel):
     boundaries: str = Field(default="只依据当前剧情，不预知未来。", max_length=1500)
 
 
+MAX_SLIDER_INTERVAL = 2.0  # the studio slider's upper bound
+
+
 class CaptureProfile(BaseModel):
     model_config = ConfigDict(extra="forbid")
     left: int = Field(default=200, ge=-16000, le=16000)
@@ -74,6 +77,18 @@ class CaptureProfile(BaseModel):
     cast: str = "三月七，丹恒"
     # OCR runs only while this program is what the region shows; empty disables the check.
     game_process: str = Field(default="StarRail.exe", max_length=300)
+    # 2 = saved with the change-gated sampler (0.5 s default). A stored profile without it is
+    # legacy: its 2.0-10 s interval belonged to the old per-frame OCR and is reset on load.
+    gate: int = Field(default=2, ge=1, le=2)
+
+    @classmethod
+    def model_validate(cls, obj, *args, **kwargs):
+        """Load a stored profile, migrating legacy ones; plain construction is untouched."""
+        if isinstance(obj, dict) and "gate" not in obj:
+            obj = {k: v for k, v in obj.items() if k != "interval"}
+        elif isinstance(obj, dict) and isinstance(obj.get("interval"), int | float):
+            obj = {**obj, "interval": min(obj["interval"], MAX_SLIDER_INTERVAL)}
+        return super().model_validate(obj, *args, **kwargs)
 
     @field_validator("cast")
     @classmethod

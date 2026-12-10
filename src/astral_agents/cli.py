@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -533,16 +534,20 @@ def lore_command(
     """查询或检查星铁设定库（人物、星神、命途、组织、地点、术语、主线篇章）。"""
     from astral_agents.lore import TYPE_LABELS, default_lore, latest
 
+    if progress and not re.match(r"^\d+\.\d+$", progress):
+        console.print(f"[red]--progress 要写成「主版本.小版本」，比如 2.3，收到的是 {progress!r}。[/red]")
+        raise typer.Exit(1)
     lore = default_lore()
     if name is None:
-        counts = {}
-        for entity in lore.entities.values():
-            counts[TYPE_LABELS[entity.type]] = counts.get(TYPE_LABELS[entity.type], 0) + 1
-        console.print(f"设定库 {len(lore)} 条：" + "，".join(f"{k} {v}" for k, v in counts.items())
-                      + f"；覆盖到 {latest(lore.versions())} 版本。")
         problems = lore.validate()
         for problem in problems:
             console.print(f"[red]✗[/red] {problem}")
+        counts = {}
+        for entity in lore.entities.values():
+            label = TYPE_LABELS.get(entity.type, entity.type)
+            counts[label] = counts.get(label, 0) + 1
+        console.print(f"设定库 {len(lore)} 条：" + "，".join(f"{k} {v}" for k, v in counts.items())
+                      + f"；覆盖到 {latest(lore.versions())} 版本。")
         if problems:
             raise typer.Exit(1)
         console.print("[green]✓[/green] 没有发现问题。")

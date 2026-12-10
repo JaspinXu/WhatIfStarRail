@@ -42,7 +42,8 @@ def version_key(version: str) -> tuple[int, int]:
 
 
 def latest(versions) -> str:
-    return max(versions, key=version_key, default="1.0")
+    """The newest well-formed version; malformed ones are validate()'s business."""
+    return max((v for v in versions if _VERSION.match(v)), key=version_key, default="1.0")
 
 
 @dataclass(frozen=True)
@@ -222,24 +223,48 @@ def default_lore() -> Lore:
     return Lore.load()
 
 
-def infer_progress(lore: Lore, texts, setting: str = "") -> str:
-    """The later of the player's setting and the newest entity the branch has shown."""
+def infer_progress(lore: Lore, texts, setting: str = "", names=()) -> str:
+    """The later of the player's setting and the newest entity the branch has shown.
+
+    ``texts`` are free text and only link through the conservative name rules. ``names``
+    (cast lists, speaker lines) are matched exactly, single-character names included, so
+    they must never be dialogue: a spoken 「秩序」 would otherwise raise the gate.
+    """
     seen = [e.since for text in texts for e in lore.link(text)]
-    for text in texts:  # cast lists are matched exactly, single-character names included
+    for text in names:
         seen += [lore.find(name).since for name in re.split(r"[，,、/：:\s]+", text) if name and lore.find(name)]
     if setting and _VERSION.match(setting):
         seen.append(setting)
     return latest(seen)
 
 
-def _seen(branch):
-    return [n["content"] for n in branch] + [n.get("cast", "") for n in branch]
+def _seen(branch) -> tuple[list[str], list[str]]:
+    """(free texts, exact-match names) that count towards progress.
+
+    Only what the game showed counts: fork and continuation nodes carry the player's
+    what-if wording and the model's prose, so they are skipped. Dialogue is free text;
+    only the cast is matched exactly (the capture worker adds each speaker to it; a
+    bridge plugin's "姬子：台词" first line is dialogue, not a name).
+    """
+    texts, names = [], []
+    for n in branch:
+        if n.get("kind") in ("fork", "continuation"):
+            continue
+        texts.append(n["content"])
+        names.append(n.get("cast", ""))
+    return texts, names
+
+
+def branch_progress(lore: Lore, branch, setting: str = "") -> str:
+    """Spoiler progress for a branch: the setting, or the newest entity the game has shown in it."""
+    texts, names = _seen(branch)
+    return infer_progress(lore, texts, setting, names=names)
 
 
 def glossary(branch, text, *, setting="", lore: Lore | None = None, limit=6) -> list[dict]:
     """In-game 智库: notes on what ``text`` names, for a player who has seen ``branch``."""
     lore = lore if lore is not None else default_lore()
-    progress = infer_progress(lore, _seen(branch), setting)
+    progress = branch_progress(lore, branch, setting)
     return [lore.note(e, progress) for e in lore.link(text) if e.known(progress)][:limit]
 
 
@@ -255,7 +280,7 @@ def world_context(branch, *, actor=None, setting="", lore: Lore | None = None,
     lore = lore if lore is not None else default_lore()
     if not len(lore):
         return None
-    progress = infer_progress(lore, _seen(branch), setting)
+    progress = branch_progress(lore, branch, setting)
     ordered: dict[str, Entity] = {}
     if actor and (me := lore.find(actor)):
         ordered[me.id] = me
