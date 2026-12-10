@@ -88,3 +88,11 @@ def test_build_request_sends_gated_world_notes(tmp_path):
     world = json.loads(payload)["world_notes"]
     assert "world_notes" in system and world["progress"] == "1.0"
     assert world["notes"][0]["name"] == "丹恒" and "丹枫" not in payload
+
+
+def test_neighbors_go_both_ways_and_respect_progress(lore):
+    hunt, dan_heng = lore.entities["path-hunt"], lore.entities["dan-heng"]
+    assert lore.neighbors(hunt, "1.0") == [("follows", dan_heng, False)]
+    assert lore.neighbors(dan_heng, "1.0") == [("follows", hunt, True)]
+    late = Lore([entity("a", "甲", relations=(Relation("ally", "b", "2.0"),)), entity("b", "乙")])
+    assert late.neighbors(late.entities["a"], "1.0") == []

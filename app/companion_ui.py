@@ -30,7 +30,7 @@ from astral_agents.companion import (
     tidy,
 )
 from astral_agents.companion_models import CaptureProfile, CharacterCard, StoryArchive
-from astral_agents.lore import default_lore
+from astral_agents.lore import RELATION_NAMES, TYPE_LABELS, default_lore, infer_progress
 from astral_agents.screen_owner import covering_program
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -212,6 +212,7 @@ def render(database: Path):
         character_chat(store, node, live)
     elif view == CARDS:
         character_editor(store)
+        lore_atlas(store, node)
     else:
         connections(store, ready)
 
@@ -774,6 +775,52 @@ def character_editor(store):
             else:
                 st.toast("角色卡已保存：" + name)
                 st.rerun()
+
+
+# Border colours per entity type on the dark atlas; the centre node is filled gold.
+_ATLAS = {"character": "#dcc293", "faction": "#58d6c7", "world": "#7aa2ff", "location": "#7aa2ff",
+          "aeon": "#c49bff", "path": "#c49bff", "term": "#9aa6c2", "arc": "#f5c86a"}
+
+
+def lore_atlas(store, node):
+    """设定图谱: one entity, what the player knows about it, and its known relations."""
+    lore = default_lore()
+    branch = store.lineage(node["id"]) if node else []
+    setting = store.setting("lore_progress", "")
+    progress = infer_progress(lore, [n["content"] for n in branch] + [n["cast"] for n in branch], setting)
+    section("WORLD / 设定图谱", "这个宇宙里，谁和谁有关",
+            f"按你的剧情进度（{progress}）显示，之后才揭晓的人物、事实和关系不会出现。进度可在「连接与设置」里调整。")
+    known = sorted((e for e in lore.entities.values() if e.known(progress)),
+                   key=lambda e: (list(TYPE_LABELS).index(e.type), e.since, e.name))
+    names = [e.id for e in known]
+    default = names.index("astral-express") if "astral-express" in names else 0
+    chosen = st.selectbox("查看", names, index=default, key="atlas_entity",
+                          format_func=lambda i: f"{lore.entities[i].name}（{TYPE_LABELS[lore.entities[i].type]}）")
+    entity = lore.entities[chosen]
+    left, right = st.columns([2, 3], gap="large")
+    note = lore.note(entity, progress, voice=True)
+    with left, st.container(border=True):
+        st.markdown(f"**{esc(entity.name)}** · {note['kind']} · {entity.since} 起" + (f" · {esc(entity.en)}" if entity.en else ""))
+        st.write(note["note"])
+        if note.get("voice"):
+            st.caption("说话方式：" + note["voice"])
+        st.caption("出处：" + "　".join(f"[{i + 1}]({url})" for i, url in enumerate(entity.sources)))
+    edges = lore.neighbors(entity, progress)
+    with right:
+        if not edges:
+            st.caption("这一条在当前进度下还没有已知的关系。")
+            return
+        dot = ['digraph { bgcolor="transparent"; rankdir=LR; pad=0.2; nodesep=0.18; ranksep=0.5;',
+               'node [shape=box style="rounded,filled" fontname="Microsoft YaHei" fontsize=11 '
+               'fillcolor="#182139" fontcolor="#edf1fb" penwidth=1.3];',
+               'edge [color="#56627f" fontcolor="#9aa6c2" fontname="Microsoft YaHei" fontsize=9 arrowsize=0.6];',
+               f'"{entity.id}" [label="{entity.name}" fillcolor="#dcc293" fontcolor="#0b0f1e" color="#dcc293"];']
+        for kind, other, outgoing in edges:
+            dot.append(f'"{other.id}" [label="{other.name}" color="{_ATLAS[other.type]}"];')
+            a, b = (entity.id, other.id) if outgoing else (other.id, entity.id)
+            dot.append(f'"{a}" -> "{b}" [label="{RELATION_NAMES.get(kind, kind)}"];')
+        st.graphviz_chart("\n".join(dot + ["}"]))
+        st.caption("边框颜色：金色人物，青色组织，蓝色世界与地点，紫色星神与命途，灰色设定。")
 
 
 # ----------------------------------------------------------- settings tab

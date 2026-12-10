@@ -150,6 +150,17 @@ class Lore:
     def versions(self) -> list[str]:
         return sorted({e.since for e in self._all}, key=version_key)
 
+    def neighbors(self, entity: Entity, progress: str, limit=24) -> list[tuple[str, Entity, bool]]:
+        """Relations known at ``progress`` in both directions: (type, other entity, outgoing)."""
+        def known(r, other):
+            return version_key(r.since) <= version_key(progress) and other.known(progress)
+
+        edges = [(r.type, self.entities[r.target], True) for r in entity.relations
+                 if r.target in self.entities and known(r, self.entities[r.target])]
+        edges += [(r.type, e, False) for e in self._all for r in e.relations
+                  if r.target == entity.id and e.id != entity.id and known(r, e)]
+        return list(dict.fromkeys(edges))[:limit]
+
     def note(self, entity: Entity, progress: str, *, voice=False) -> dict:
         text = entity.summary
         facts = entity.facts_at(progress)[-MAX_FACTS:]
@@ -202,6 +213,8 @@ class Lore:
 
 _RELATION_LABELS = {"member_of": "属于", "follows": "行于", "aeon_of": "星神", "located_in": "位于",
                     "family": "亲属", "mentor": "师徒", "leads": "领导"}
+RELATION_NAMES = _RELATION_LABELS | {"aeon_of": "星神是", "appears_in": "出场于", "ally": "同伴", "rival": "对立",
+                                     "created": "创造"}
 
 
 @lru_cache(maxsize=1)
