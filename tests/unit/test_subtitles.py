@@ -11,6 +11,8 @@ from astral_agents.subtitles import (
     normalize_line,
     normalize_name,
     read_subtitle,
+    replay,
+    replay_changes,
     text_mask,
 )
 
@@ -142,3 +144,13 @@ def test_committer_saves_previous_line_when_the_next_arrives():
 ])
 def test_normalize_line(raw, clean):
     assert normalize_line(raw) == clean
+
+
+def test_replay_snaps_speakers_and_reports_changed_frames():
+    reads = iter([[box("蒂玛·声波", .5, .25, .08, 42), box("之前苏鲁支送给我一叶书签。", .5, .6, .3, 34)],
+                  [box("蒂玛··声波", .5, .25, .08, 42), box("上面写着这样的诗句。", .5, .6, .3, 34)]])
+    frames = [np.zeros((H, W, 3), np.uint8)] * 2
+    results, seconds = replay(frames, lambda image: (next(reads), None))
+    assert [r["speaker"] for r in results] == ["蒂玛·声波", "蒂玛·声波"] and len(seconds) == 2
+    edited = [results[0], {"speaker": "蒂玛·声波", "line": "上面写着别的诗句。"}]
+    assert [i for i, *_ in replay_changes(results, edited)] == [1]

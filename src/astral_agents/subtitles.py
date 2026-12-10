@@ -291,3 +291,30 @@ def _similar(a, b, threshold=0.88):
     from difflib import SequenceMatcher
 
     return a == b or (bool(a and b) and SequenceMatcher(None, a, b).ratio() >= threshold)
+
+
+# ------------------------------------------------------------------ offline replay
+
+def replay(frames, engine, confidence=0.75):
+    """Read saved frames (BGR arrays) in order, as the live reader would; returns
+    ``[{"speaker", "line"}]`` plus per-frame OCR seconds. Used to check layout changes
+    against a recorded session before trying them in the game."""
+    import time
+
+    known, results, seconds = [], [], []
+    for frame in frames:
+        started = time.perf_counter()
+        subtitle = read_subtitle(frame, engine, confidence)
+        seconds.append(time.perf_counter() - started)
+        if subtitle.speaker:
+            name = canonical_speaker(subtitle.speaker, known)
+            known += [] if name in known else [name]
+            subtitle = Subtitle(name, subtitle.line)
+        results.append({"speaker": subtitle.speaker, "line": subtitle.line})
+    return results, seconds
+
+
+def replay_changes(before, after):
+    """Frames whose reading changed between two replays of the same session."""
+    return [(i, a, b) for i, (a, b) in enumerate(zip(before, after, strict=True))
+            if (a["speaker"], a["line"]) != (b["speaker"], b["line"])]

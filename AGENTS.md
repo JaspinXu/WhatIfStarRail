@@ -84,7 +84,7 @@ docs/                       使用指南、架构、评测、版本记录
 **安全**
 - Streamlit 只绑定 `127.0.0.1`（`.streamlit/config.toml` 与 `ui` 命令都要保持）：页面能启动屏幕捕捉。
 - Bridge API 固定 localhost、令牌至少 24 字符；截图只在进程内处理，不落盘、不发模型。
-- 采集的成本模型：每个检测周期只做遮挡检查 + 截图 + 亮字掩码（约 20 ms），OCR（约 0.9 s）只在 `FrameGate` 判定「停稳且换字」时跑一次。不要改回每帧 OCR 或「连续两次相同才保存」，实测召回会从 100% 掉到 24%。改 `subtitles.py` 的版面规则后，用本机评测帧回放对比（见 docs/capture-eval.zh-CN.md），帧不进仓库。
+- 采集的成本模型：每个检测周期只做遮挡检查 + 截图 + 亮字掩码（约 20 ms），OCR（约 0.9 s）只在 `FrameGate` 判定「停稳且换字」时跑一次。不要改回每帧 OCR 或「连续两次相同才保存」，实测召回会从 100% 掉到 24%。改 `subtitles.py` 的版面规则后，用 `whatifstarrail capture-replay runs/capture-eval/<场次> --baseline runs/capture-eval/<场次>.json` 逐帧对比，确认差异都是想要的再更新基线（`--out`）。帧和基线只在本机的 `runs/`（Git 忽略），不进仓库。
 - 推理模型的 `<think>` 只能在 `strip_reasoning`（流式）和 `clean_reply`（保存）里处理，新增生成入口也要走这两层。
 - 采集每帧先用 `covering_program` 判断字幕区域是否由 `CaptureProfile.game_process`（默认 `StarRail.exe`）显示，5 个探测点有一个不是就跳过该帧（状态 `paused`）。宁可漏帧也不把网页文字存成剧情；探测失败或非 Windows 时放行。查进程名用 Toolhelp 快照，不要改成 `OpenProcess`（反作弊进程会拒绝）。
 

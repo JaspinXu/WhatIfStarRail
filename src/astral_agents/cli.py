@@ -491,6 +491,40 @@ def eval_companion(
         console.print(f"完整结果：{out}")
 
 
+@app.command("capture-replay")
+def capture_replay(
+    frames: Annotated[Path, typer.Argument(help="评测帧目录（按文件名排序的 .jpg / .png，只放本机，不进仓库）。")],
+    baseline: Annotated[Path | None, typer.Option(help="上一次回放保存的 JSON，用来逐帧对比。")] = None,
+    out: Annotated[Path | None, typer.Option(help="保存这次回放的 JSON，作为下次的基线。")] = None,
+) -> None:
+    """离线回放录下的游戏画面：改字幕版面规则后，先和上一次的识别结果逐帧对比。"""
+    import numpy as np
+    from PIL import Image
+
+    from astral_agents.subtitles import ocr_engine, replay, replay_changes
+
+    paths = sorted(p for p in frames.iterdir() if p.suffix.lower() in {".jpg", ".jpeg", ".png"})
+    if not paths:
+        raise typer.BadParameter(f"{frames} 里没有 .jpg / .png 帧。")
+    images = (np.ascontiguousarray(np.asarray(Image.open(p).convert("RGB"))[:, :, ::-1]) for p in paths)
+    results, seconds = replay(images, ocr_engine())
+    lines = [r for r in results if r["line"]]
+    console.print(f"{len(paths)} 帧：{len(lines)} 帧读出台词，其中 {sum(1 for r in lines if r['speaker'])} 帧有说话人；"
+                  f"OCR 中位 {np.median(seconds) * 1000:.0f} ms，p90 {np.percentile(seconds, 90) * 1000:.0f} ms。")
+    console.print("说话人：" + "、".join(dict.fromkeys(r["speaker"] for r in lines if r["speaker"])))
+    if baseline:
+        before = json.loads(baseline.read_text(encoding="utf-8"))
+        if len(before) != len(results):
+            raise typer.BadParameter(f"基线有 {len(before)} 帧，这次有 {len(results)} 帧，不是同一组帧。")
+        changes = replay_changes(before, results)
+        console.print(f"和基线相比有 {len(changes)} 帧不同：")
+        for i, a, b in changes[:30]:
+            console.print(f"  {paths[i].name}  {a['speaker']}「{a['line'][:40]}」→ {b['speaker']}「{b['line'][:40]}」")
+    if out:
+        out.write_text(json.dumps(results, ensure_ascii=False, indent=1), encoding="utf-8")
+        console.print(f"已保存：{out}")
+
+
 @app.command("lore")
 def lore_command(
     name: Annotated[str | None, typer.Argument(help="人物、地点、术语的名字、别名或 id；不填则检查整个设定库。")] = None,
