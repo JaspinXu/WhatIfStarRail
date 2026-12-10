@@ -27,7 +27,7 @@ NAME_ZONE = 0.36          # names sit in the upper third; lines start near the m
 RELAXED = 0.5             # confidence floor for the line under a confidently read name
 STILL, NEW, INK = 0.004, 0.01, 0.002
 
-_CJK = "㐀-鿿"  # CJK unified ideographs incl. extension A
+_CJK = "\\u3400-\\u9fff"  # CJK unified ideographs incl. extension A, as a regex range
 _DOTS = re.compile(rf"(?<=[{_CJK}])\s*[·•・‧.．]+\s*(?=[{_CJK}])")
 _WORD = re.compile(rf"[{_CJK}A-Za-z0-9]")
 # Tutorial hints share the dialogue's centre line ("鼠标右键和键盘Q键可以快速旋转芯片");

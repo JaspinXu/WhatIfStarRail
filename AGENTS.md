@@ -4,12 +4,13 @@
 
 ## 项目是什么
 
-非官方、非商业的《崩坏：星穹铁道》同人伴游原型，两个相互独立的工作台：
+非官方、非商业的《崩坏：星穹铁道》同人伴游。产品主体是**悬浮助手**，Streamlit 页面是配套的**工作室**，另有一个实验性的多人物模拟器：
 
-- **星铁伴游**（主线）：OCR 捕捉游戏字幕 → 追加式故事图 → 与角色跨屏对话、写「如果」改写分支、续演。
+- **悬浮助手**（`whatifstarrail overlay`，主产品，Windows）：游戏上方的悬浮球 + 侧边面板。跟随实时字幕，不切屏就能和当前场景的人物对话，或写「如果」生成分支。
+- **工作室 · 星铁伴游**（`whatifstarrail ui`）：框选字幕区域、配置模型、故事档案与分支地图、角色档案、原创开局与续演。和悬浮助手读写同一个故事库。
 - **多人物模拟**（实验）：「静默航线」原创封闭调查场景，四名角色依据各自观察与私有记忆行动，规则裁决后确定性归约，事件日志可回放与审计。
 
-两者分别存库，伴游生成的自由文本永远不写入模拟器的事件日志。
+伴游与模拟分别存库，伴游生成的自由文本永远不写入模拟器的事件日志。
 
 ## 环境与命令
 
@@ -33,14 +34,16 @@ whatifstarrail bridge                  # 可选本地接入 API，需要 WHATIF_
 
 ```text
 app/streamlit_app.py        入口：品牌、侧栏工作台切换、多人物模拟页
-app/companion_ui.py         伴游五个工作区（控制台/故事档案/跨屏对话/角色档案/连接与设置）
+app/companion_ui.py         工作室五个工作区（控制台/故事档案/跨屏对话/角色档案/连接与设置）
 app/companion.css           伴游样式
 src/astral_agents/
   companion.py              StoryStore（SQLite WAL 故事图）、提示词、流式生成（过滤 <think>）
   subtitles.py              画面变化门控（FrameGate）、OCR 参数、版面拼句、LineCommitter 挂起去重
   companion_eval.py         伴游评测：确定性检查 + 跨模型评审
   companion_models.py       节点、归档、角色卡、接入契约（Pydantic）
-  capture_service.py        后台采集线程：遮挡检查 → 截图 → 掩码门控 → OCR → 提交，独立于浏览器会话
+  capture_service.py        后台采集线程：遮挡检查 → 截图 → 掩码门控 → OCR → 提交；ProcessLock 保证每个故事库只有一个采集器
+  overlay.py                悬浮助手：OverlayApi（页面可调用的方法）、pywebview 窗口、截屏排除、RegisterHotKey
+  overlay_ui/               悬浮助手页面（index.html / style.css / app.js），作为 package-data 打包
   screen_owner.py           Win32 探测字幕区域的最上层窗口属于哪个进程，非游戏则暂停识别
   bridge_api.py             FastAPI 本地接入，Bearer 认证、原子去重
   env.py                    .env 读取、项目根、默认数据库路径
@@ -82,6 +85,13 @@ docs/                       使用指南、架构、评测、版本记录
 - 推理模型的 `<think>` 只能在 `strip_reasoning`（流式）和 `clean_reply`（保存）里处理，新增生成入口也要走这两层。
 - 采集每帧先用 `covering_program` 判断字幕区域是否由 `CaptureProfile.game_process`（默认 `StarRail.exe`）显示，5 个探测点有一个不是就跳过该帧（状态 `paused`）。宁可漏帧也不把网页文字存成剧情；探测失败或非 Windows 时放行。查进程名用 Toolhelp 快照，不要改成 `OpenProcess`（反作弊进程会拒绝）。
 
+**悬浮助手**
+- 窗口默认 `WDA_EXCLUDEFROMCAPTURE`（对截屏不可见），所以盖在字幕上也不影响 OCR；`--capturable` 只给录屏用。改窗口代码时保住这一条，`screen_owner` 也依赖它来穿透自己的窗口。
+- 只用 `RegisterHotKey`，不装键盘/鼠标钩子，不向任何窗口发送输入（反作弊与用户协议）。
+- `OverlayApi` 的公开属性都会被 pywebview 暴露给页面：内部状态一律下划线开头，`test_public_surface_hides_internals` 锁定公开方法清单，新增方法要同步改测试。
+- 页面只通过 `pywebview.api` 取数据，流式回复走 `window.overlay.receive(kind, request, payload)`；Python 侧每 50 ms 批量推送一次。
+- 改界面后跑一遍真实窗口截图（`--capturable` + 页面 JS 驱动，脚本放仓库外），不要只看浏览器预览：WebView2 的字体和 DPI 与 Chrome 不完全一样。
+
 ## Streamlit 1.50 的坑（UI 改动前先读）
 
 - **主导航不要用 `st.tabs`**：它每次 rerun 都渲染所有标签内容，而且 1.55 之前不能用代码切换。现在用带 key 的 `st.radio(key="wf_view")` 加 CSS 做成标签栏；跨区跳转一律调用 `jump(node_id, view)`，它写入 `pending_story` / `pending_view`，由 `render()` 在下一次运行开头消费（widget 实例化后不能再改它的 session_state）。
@@ -120,5 +130,5 @@ docs/                       使用指南、架构、评测、版本记录
 - 真实游戏采集做过一次 14 分钟实机评测并据此重做（docs/capture-eval.zh-CN.md），但新采集器还没在实机上直接跑过：离线回放对白 104/104，线上短于约 1.5 秒的句子可能漏。
 - what-if 偶尔补出分支里没有的情节线；可以考虑加一个「只用已知事实」的自检步骤，或给评审加更细的扎根量表。
 - 评审本身有噪声：样本少的类别，同一提示词两次运行之间单项能差 0.2–0.3 分，比较版本时至少 `--repeat 2`，以确定性检查为主。
-- 没有游戏内悬浮窗，也没有多用户隔离（定位就是单机个人工具）。
+- 悬浮助手只在普通窗口上验证过（置顶、截屏排除、遮挡穿透、自动化对话）；星铁以管理员权限运行时的热键与焦点切换待实机确认。没有多用户隔离（定位就是单机个人工具）。
 - 模拟器的 `CONCEAL` 行动没有归约语义，目前只是不出现在可选动作里。

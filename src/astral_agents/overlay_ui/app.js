@@ -1,0 +1,295 @@
+// 悬浮助手 page logic. All data comes from Python through window.pywebview.api;
+// streamed replies come back through window.overlay.receive(kind, request, payload).
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const QUICK = ["你在想什么？", "怎么看刚才的事？", "我站你这边呢？"];
+  const WHATIF_QUICK = ["如果我当场拦住了TA", "如果这句话没说出口", "如果我们晚到一步"];
+  const state = {
+    snap: null, follow: true, nodeId: null, actor: null, whatif: false,
+    request: null, streamBody: null, threadKey: "", lastLatest: undefined, expanded: false,
+  };
+  let api = null;
+
+  // ------------------------------------------------------------ helpers
+  const hue = (name) => [...name].reduce((h, c) => (h * 31 + c.codePointAt(0)) % 360, 17);
+  const el = (tag, cls, text) => {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  };
+  const scrollThread = () => { const t = $("thread"); t.scrollTop = t.scrollHeight; };
+
+  // ------------------------------------------------------------ orb
+  function setupOrb() {
+    const orb = $("orb");
+    let start = null, moved = false, frame = 0, last = null;
+    orb.addEventListener("pointerdown", (e) => {
+      start = { x: e.screenX, y: e.screenY }; moved = false;
+      orb.setPointerCapture(e.pointerId);
+      api.drag_start();
+    });
+    orb.addEventListener("pointermove", (e) => {
+      if (!start) return;
+      const dx = e.screenX - start.x, dy = e.screenY - start.y;
+      if (!moved && Math.hypot(dx, dy) < 4) return;
+      moved = true; last = [dx, dy];
+      if (!frame) frame = requestAnimationFrame(() => { frame = 0; api.drag_by(...last); });
+    });
+    const end = () => {
+      if (!start) return;
+      start = null;
+      api.drag_end();
+      if (!moved) api.toggle_panel();
+    };
+    orb.addEventListener("pointerup", end);
+    orb.addEventListener("pointercancel", end);
+    orb.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); api.toggle_panel(); } });
+  }
+
+  function setMode(expanded) {
+    state.expanded = expanded;
+    document.documentElement.className = expanded ? "is-panel" : "is-orb";
+    if (expanded) {
+      $("orb").querySelector(".orb-badge").hidden = true;
+      refresh().then(() => $("input").focus());
+    }
+  }
+
+  // ------------------------------------------------------------ polling
+  async function refresh() {
+    const snap = await api.snapshot(state.follow ? null : state.nodeId);
+    state.snap = snap;
+    renderCapture(snap.capture);
+    const latest = snap.latest;
+    if (state.lastLatest !== undefined && latest && latest !== state.lastLatest && !state.expanded) {
+      const orb = $("orb");
+      orb.querySelector(".orb-badge").hidden = false;
+      orb.classList.remove("is-new"); void orb.offsetWidth; orb.classList.add("is-new");
+    }
+    state.lastLatest = latest;
+    if (state.expanded) renderPanel(snap);
+  }
+
+  function renderCapture(c) {
+    const state_ = c.running ? c.state : (c.error ? "error" : "stopped");
+    $("orb").dataset.state = state_;
+    const button = $("capture");
+    button.dataset.state = state_;
+    let text;
+    if (c.elsewhere) text = `${c.elsewhere}正在采集`;
+    else if (!c.running) text = c.error ? "采集出错，点此重试" : (c.configured ? "未采集，点此开始" : "先设置字幕区域");
+    else if (c.state === "paused") text = `已暂停：画面被 ${c.blocker} 挡住`;
+    else text = `采集中，已存 ${c.saved} 句`;
+    button.querySelector("span").textContent = text;
+    button.title = c.error || (c.running ? "点击停止采集" : "点击开始采集游戏字幕");
+  }
+
+  function renderPanel(snap) {
+    const node = snap.node;
+    const moment = $("moment");
+    moment.classList.toggle("is-empty", !node);
+    moment.classList.toggle("is-fork", !!node && node.kind !== "capture");
+    $("follow").setAttribute("aria-pressed", String(state.follow));
+    $("follow").textContent = state.follow ? "跟随游戏" : "回到游戏进度";
+    if (!node) {
+      $("speaker").textContent = "";
+      $("line").textContent = snap.capture.configured
+        ? "还没有捕捉到台词。开始采集后，游戏里的对白会出现在这里。"
+        : "先在工作室里框选字幕区域，再回来开始采集。";
+      $("whatif-toggle").hidden = true;
+      renderCast([]);
+      renderThreadEmpty(snap);
+      return;
+    }
+    $("whatif-toggle").hidden = false;
+    state.nodeId = node.id;
+    $("speaker").textContent = node.kind === "capture" ? node.speaker : node.title;
+    $("line").textContent = node.line;
+    if (!state.actor || !node.cast.includes(state.actor)) state.actor = node.cast[0] || null;
+    renderCast(node.cast, node.speaker);
+    const key = `${node.id}|${state.actor}|${state.whatif}`;
+    if (key !== state.threadKey && !state.request) { state.threadKey = key; loadThread(); }
+    $("input").placeholder = state.whatif ? "如果……写下这一刻不一样的地方" :
+      (state.actor ? `想对${state.actor}说什么？` : "这一刻还没有可以对话的人物");
+  }
+
+  function renderCast(names, speaker) {
+    const nav = $("cast");
+    nav.replaceChildren(...names.map((name) => {
+      const b = el("button", "who" + (name === speaker ? " is-speaking" : ""));
+      b.type = "button";
+      b.style.setProperty("--hue", hue(name));
+      b.setAttribute("aria-pressed", String(name === state.actor));
+      b.append(el("b", "", [...name.replace(/^@/, "")][0] || "?"), el("span", "", name));
+      b.addEventListener("click", () => { state.actor = name; state.whatif = false; syncComposer(); refresh(); });
+      return b;
+    }));
+  }
+
+  // ------------------------------------------------------------ thread
+  async function loadThread() {
+    const thread = $("thread");
+    if (state.whatif) {
+      thread.replaceChildren(el("p", "hint",
+        "写下一件和原剧情不一样的事，模型会把它当作已经发生，写出接下来的情节，并保存为新的分支。原来的剧情不会被改动。"));
+      return;
+    }
+    if (!state.actor) { renderThreadEmpty(state.snap); return; }
+    const chats = await api.chats(state.nodeId, state.actor);
+    const items = [];
+    if (state.snap && !state.snap.live) {
+      items.push(el("p", "msg system", "没有连接模型，回复只是离线示意。可以在工作室的「连接与设置」里配置。"));
+    }
+    if (!chats.length) items.push(el("p", "hint", `和${state.actor}聊聊这一刻吧。TA 只知道这条分支里已经发生的事。`));
+    for (const c of chats) {
+      items.push(bubble("me", c.q, !c.here));
+      items.push(bubble("them", c.a, !c.here));
+    }
+    thread.replaceChildren(...items);
+    scrollThread();
+  }
+
+  function renderThreadEmpty(snap) {
+    const hint = el("p", "hint");
+    if (snap && !snap.capture.configured) {
+      hint.append("字幕区域还没设置。");
+      const go = el("button", "", "打开工作室设置");
+      go.type = "button"; go.addEventListener("click", () => api.open_studio());
+      hint.append(go);
+    } else {
+      hint.textContent = "这一刻还没有识别到人物。等有人开口，或者在工作室里手动建立一个开局。";
+    }
+    $("thread").replaceChildren(hint);
+  }
+
+  function bubble(who, text, earlier) {
+    const m = el("div", `msg ${who}` + (earlier ? " is-earlier" : ""));
+    if (who === "them") {
+      m.append(el("span", "who-name", state.actor || ""), el("span", "body", text));
+    } else {
+      m.textContent = text;
+    }
+    return m;
+  }
+
+  // ------------------------------------------------------------ sending
+  async function send(text) {
+    text = (text ?? $("input").value).trim();
+    if (!text || state.request || !state.nodeId) return;
+    const thread = $("thread");
+    thread.querySelectorAll(".hint").forEach((n) => n.remove());
+    const result = state.whatif ? await api.whatif(state.nodeId, text) : await api.ask(state.nodeId, state.actor, text);
+    if (!result.ok) { flash(result.error); return; }
+    $("input").value = "";
+    state.request = result.request;
+    thread.append(bubble("me", state.whatif ? `如果：${text}` : text));
+    const reply = bubble("them", "");
+    if (state.whatif) reply.querySelector(".who-name").textContent = "改写中的分支";
+    reply.classList.add("is-streaming");
+    state.streamBody = reply.querySelector(".body");
+    thread.append(reply);
+    scrollThread();
+    $("send").disabled = true;
+  }
+
+  function flash(message) {
+    const note = el("p", "msg system", message);
+    $("thread").append(note);
+    scrollThread();
+    setTimeout(() => note.remove(), 4000);
+  }
+
+  function finish() {
+    state.request = null;
+    $("send").disabled = false;
+    const body = state.streamBody;
+    state.streamBody = null;
+    if (body) body.parentElement.classList.remove("is-streaming");
+    return body;
+  }
+
+  window.overlay = {
+    receive(kind, request, payload) {
+      if (kind === "mode") { setMode(payload.expanded); return; }
+      if (request !== state.request) return;
+      if (kind === "chunk" && state.streamBody) {
+        state.streamBody.textContent += payload;
+        scrollThread();
+      } else if (kind === "done") {
+        const body = finish();
+        if (payload.node) {          // a what-if fork: continue the story from there
+          state.follow = false; state.nodeId = payload.node; state.whatif = false; syncComposer();
+          state.threadKey = "";
+          refresh();
+        } else if (body) {
+          body.textContent = payload.answer;
+        }
+      } else if (kind === "error") {
+        const body = finish();
+        if (body) { body.parentElement.classList.add("is-error"); body.textContent = payload; }
+      }
+    },
+  };
+
+  function syncComposer() {
+    $("whatif-toggle").setAttribute("aria-pressed", String(state.whatif));
+    $("composer").classList.toggle("is-whatif", state.whatif);
+    $("send").textContent = state.whatif ? "写下这个如果" : "发送";
+    const quick = $("quick");
+    quick.replaceChildren(...(state.whatif ? WHATIF_QUICK : QUICK).map((q) => {
+      const b = el("button", "", q);
+      b.type = "button";
+      b.addEventListener("click", () => {
+        if (state.whatif) { $("input").value = q; $("input").focus(); } else send(q);
+      });
+      return b;
+    }));
+  }
+
+  // ------------------------------------------------------------ wiring
+  function wire() {
+    setupOrb();
+    $("composer").addEventListener("submit", (e) => { e.preventDefault(); send(); });
+    $("input").addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); }
+    });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") api.collapse(); });
+    $("collapse").addEventListener("click", () => api.collapse());
+    $("studio").addEventListener("click", () => api.open_studio());
+    let armed = null;
+    $("quit").addEventListener("click", () => {
+      const quit = $("quit");
+      if (armed) { api.quit(); return; }
+      quit.classList.add("is-armed"); quit.title = "再点一次关闭（采集会一起停止）";
+      armed = setTimeout(() => { armed = null; quit.classList.remove("is-armed"); quit.title = "关闭悬浮助手"; }, 2500);
+    });
+    $("capture").addEventListener("click", async () => {
+      const c = state.snap && state.snap.capture;
+      if (c && !c.configured && !c.running) { api.open_studio(); return; }
+      const r = await api.toggle_capture();
+      if (!r.ok) flash(r.error);
+      refresh();
+    });
+    $("follow").addEventListener("click", () => {
+      state.follow = !state.follow;
+      if (state.follow) state.nodeId = null;
+      refresh();
+    });
+    $("whatif-toggle").addEventListener("click", () => {
+      state.whatif = !state.whatif; syncComposer(); state.threadKey = ""; refresh(); $("input").focus();
+    });
+    syncComposer();
+  }
+
+  function loop() {
+    refresh().catch(() => {}).finally(() => setTimeout(loop, state.expanded ? 1000 : 2000));
+  }
+
+  window.addEventListener("pywebviewready", () => {
+    api = window.pywebview.api;
+    wire();
+    loop();
+  });
+})();

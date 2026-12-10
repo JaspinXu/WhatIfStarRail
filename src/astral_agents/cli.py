@@ -505,6 +505,28 @@ def bridge(
 
 
 @app.command()
+def overlay(
+    database: CompanionDatabaseOption = COMPANION_DB_DEFAULT,
+    hotkey: Annotated[str, typer.Option(help="展开 / 收起面板的全局快捷键。")] = "Ctrl+Shift+X",
+    capturable: Annotated[bool, typer.Option(
+        help="让录屏软件也能录到悬浮助手。默认对截屏隐藏，这样它盖住字幕也不影响识别。")] = False,
+    debug: Annotated[bool, typer.Option(help="打开 WebView 开发者工具。")] = False,
+) -> None:
+    """启动游戏悬浮助手：悬浮球 + 侧边对话面板，不用切屏和人物对话（Windows）。"""
+    import importlib.util
+
+    if importlib.util.find_spec("webview") is None:
+        raise typer.BadParameter('缺少悬浮窗依赖，请先安装：pip install -e ".[overlay,capture,llm]"')
+    from astral_agents.overlay import launch, parse_hotkey
+
+    try:
+        parse_hotkey(hotkey)
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc), param_hint="--hotkey") from exc
+    launch(database, hotkey=hotkey, capturable=capturable, debug=debug)
+
+
+@app.command()
 def ui(
     database: DatabaseOption = SIMULATION_DB_DEFAULT,
     companion_database: Annotated[

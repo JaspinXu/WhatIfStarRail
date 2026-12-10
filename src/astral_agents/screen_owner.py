@@ -5,6 +5,9 @@ browser would make OCR read the web page and save it as story, so the worker ask
 Windows which top-level window sits at a few probe points before every frame.
 Process names come from a Toolhelp snapshot rather than OpenProcess, because
 anti-cheat-protected games refuse handle requests from ordinary processes.
+Windows excluded from screen capture (our own floating assistant sets
+WDA_EXCLUDEFROMCAPTURE) cannot appear in a grab, so probing looks through them to
+the window underneath instead of pausing for them.
 Elsewhere, or if any call fails, the answer is "unknown" and capture proceeds.
 """
 from __future__ import annotations
@@ -74,6 +77,37 @@ def _windows_region_owners(region: Region) -> list[str] | None:
     user32.GetAncestor.restype = w.HWND
     user32.GetWindowThreadProcessId.argtypes = [w.HWND, ctypes.POINTER(w.DWORD)]
     user32.GetWindowThreadProcessId.restype = w.DWORD
+    user32.GetWindow.argtypes = [w.HWND, ctypes.c_uint]
+    user32.GetWindow.restype = w.HWND
+    user32.IsWindowVisible.argtypes = [w.HWND]
+    user32.IsIconic.argtypes = [w.HWND]
+    user32.GetWindowRect.argtypes = [w.HWND, ctypes.POINTER(w.RECT)]
+    user32.GetWindowDisplayAffinity.argtypes = [w.HWND, ctypes.POINTER(w.DWORD)]
+    dwmapi = ctypes.WinDLL("dwmapi")
+    dwmapi.DwmGetWindowAttribute.argtypes = [w.HWND, w.DWORD, ctypes.c_void_p, w.DWORD]
+
+    def invisible_to_capture(hwnd):
+        affinity = w.DWORD()
+        return bool(user32.GetWindowDisplayAffinity(hwnd, ctypes.byref(affinity))) and affinity.value == 0x11
+
+    def shows_at(hwnd, x, y):
+        rect, cloaked = w.RECT(), w.DWORD()
+        dwmapi.DwmGetWindowAttribute(hwnd, 14, ctypes.byref(cloaked), ctypes.sizeof(cloaked))  # DWMWA_CLOAKED
+        return (user32.IsWindowVisible(hwnd) and not user32.IsIconic(hwnd) and not cloaked.value
+                and user32.GetWindowRect(hwnd, ctypes.byref(rect))
+                and rect.left <= x < rect.right and rect.top <= y < rect.bottom)
+
+    def visible_root(x, y):
+        hwnd = user32.WindowFromPoint(w.POINT(x, y))
+        root = user32.GetAncestor(hwnd, 2) if hwnd else None  # GA_ROOT
+        # Look through capture-excluded windows to the next top-level window in z-order.
+        for _ in range(64):
+            if not root or not invisible_to_capture(root):
+                return root
+            root = user32.GetWindow(root, 2)  # GW_HWNDNEXT
+            while root and not shows_at(root, x, y):
+                root = user32.GetWindow(root, 2)
+        return None
     kernel32.CreateToolhelp32Snapshot.argtypes = [w.DWORD, w.DWORD]
     kernel32.CreateToolhelp32Snapshot.restype = w.HANDLE
     kernel32.Process32FirstW.argtypes = [w.HANDLE, ctypes.POINTER(PROCESSENTRY32W)]
@@ -90,8 +124,7 @@ def _windows_region_owners(region: Region) -> list[str] | None:
     try:
         pids = []
         for x, y in probe_points(region):
-            hwnd = user32.WindowFromPoint(w.POINT(x, y))
-            root = user32.GetAncestor(hwnd, 2) if hwnd else None  # GA_ROOT
+            root = visible_root(x, y)
             if not root:
                 continue
             pid = w.DWORD()

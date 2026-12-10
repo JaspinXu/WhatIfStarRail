@@ -376,10 +376,14 @@ def capture_settings(store, service):
                     store.save_setting("capture_profile", profile.model_dump())
                     st.success("配置已保存，下一次启动采集时生效。")
         running = service.running
-        new_timeline = st.checkbox("本次开始新的捕捉时间线", disabled=running,
+        elsewhere = "" if running else service.remote_owner()
+        if elsewhere:
+            st.info(f"「{elsewhere}」正在采集这个故事库，新台词会自动出现在故事档案里。"
+                    "同一时间只能有一个采集器，要在这里采集请先在那边停止。")
+        new_timeline = st.checkbox("本次开始新的捕捉时间线", disabled=running or bool(elsewhere),
                                    help="切换任务或章节时勾选，新的字幕不会接在旧剧情后面。")
         a, b, c = st.columns(3)
-        if a.button("▶ 启动捕捉", type="primary", width="stretch", disabled=running):
+        if a.button("▶ 启动捕捉", type="primary", width="stretch", disabled=running or bool(elsewhere)):
             try:
                 service.start(CaptureProfile.model_validate(store.setting("capture_profile", {})),
                               new_timeline=new_timeline)

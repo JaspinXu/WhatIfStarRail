@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="is-orb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>星铁如果说 · 悬浮助手</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- Collapsed: a round button that also shows whether capture is running. -->
+<button id="orb" class="orb" type="button" aria-label="展开悬浮助手（Ctrl+Shift+X）" title="点击展开，拖动换位置（Ctrl+Shift+X 随时唤出）">
+  <svg viewBox="0 0 48 48" aria-hidden="true">
+    <circle class="orb-ring" cx="24" cy="24" r="21"></circle>
+    <path class="orb-rail" d="M9 31c6-9 24-9 30 0"></path>
+    <path class="orb-star" d="M24 9l2.4 7.6L34 19l-7.6 2.4L24 29l-2.4-7.6L14 19l7.6-2.4z"></path>
+  </svg>
+  <span class="orb-badge" hidden></span>
+</button>
+
+<main id="panel" class="panel" aria-label="悬浮助手">
+  <header class="bar pywebview-drag-region">
+    <button id="capture" class="capture" type="button" data-state="stopped">
+      <i aria-hidden="true"></i><span id="capture-text">未采集</span>
+    </button>
+    <div class="bar-actions">
+      <button id="studio" class="icon" type="button" title="打开工作室：故事档案、分支地图、设置" aria-label="打开工作室">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4h12v12H4zM8 4v12M4 9h4"/></svg>
+      </button>
+      <button id="collapse" class="icon" type="button" title="收起（Esc）" aria-label="收起">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10h10"/></svg>
+      </button>
+      <button id="quit" class="icon" type="button" title="关闭悬浮助手" aria-label="关闭悬浮助手">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 6l8 8M14 6l-8 8"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <section id="moment" class="moment" aria-live="polite">
+    <p class="moment-speaker" id="speaker"></p>
+    <p class="moment-line" id="line"></p>
+    <div class="moment-tools">
+      <button id="follow" class="follow" type="button" aria-pressed="true">跟随游戏</button>
+      <button id="whatif-toggle" class="whatif-toggle" type="button">⑂ 如果这一刻不一样</button>
+    </div>
+  </section>
+
+  <nav id="cast" class="cast" aria-label="选择对话的人物"></nav>
+
+  <section id="thread" class="thread" aria-live="polite"></section>
+
+  <form id="composer" class="composer">
+    <div id="quick" class="quick"></div>
+    <div class="field">
+      <textarea id="input" rows="2" placeholder="想对 TA 说什么？" aria-label="输入"></textarea>
+      <button id="send" class="send" type="submit">发送</button>
+    </div>
+    <p class="note">非官方同人推演，只用这条分支里已经发生的剧情</p>
+  </form>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

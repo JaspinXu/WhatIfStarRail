@@ -28,10 +28,26 @@ Capture the moment, talk to the characters, and explore what happens when the st
 
 </div>
 
-面向星铁玩家的「魔改剧情」工作台：捕捉游戏字幕，在当前剧情节点与人物对话，改写一个选择，或者从零构建全新的故事线。
+面向星铁玩家的「魔改剧情」伴游：玩游戏时，屏幕边上有一个悬浮球，点开就能和当前剧情里的人物说话，或者写一句「如果这一刻不一样」，不用切屏。浏览器里的工作室负责整理故事档案、查看分支地图，以及从零构建全新的故事线。
 
 > [!NOTE]
 > 非官方本地伴游原型。故事改写保存在独立分支中，不会改变游戏客户端剧情或存档。默认离线模式可体验流程；情境化对话和完整故事生成需要配置模型。
+
+## 悬浮助手：不用切屏和人物说话
+
+<img src="docs/assets/readme/overlay.webp" alt="悬浮助手：屏幕边上的悬浮球，展开后是侧边面板，上方是刚识别到的台词，下面可以选人物对话" width="100%">
+
+```bash
+pip install -e ".[overlay,capture,llm]"
+whatifstarrail overlay          # Ctrl+Shift+X 展开 / 收起，Esc 回到游戏
+```
+
+- **跟着游戏走**：刚识别到的台词会出现在面板顶部，版式和游戏里的对话框一样；最近开过口的人物排在前面，点谁就和谁说话。
+- **不挡字幕，也不被读进去**：悬浮窗对截屏不可见，就算盖在字幕上，OCR 看到的仍然是游戏画面。
+- **不碰游戏**：快捷键用系统热键注册，不装键盘钩子，也不向游戏发送任何按键。
+- **「如果」一键分支**：写一句改变，模型续写后果并保存为新分支，接着和分支里的人物聊。
+
+设计取舍和已知限制见 [悬浮助手](docs/overlay.zh-CN.md)。
 
 ## 和列车组聊聊「如果」
 
@@ -82,7 +98,8 @@ Capture the moment, talk to the characters, and explore what happens when the st
 
 | 你想做什么 | 操作 |
 | --- | --- |
-| 边玩边记录剧情 | 在「伴游控制台」保存并预览字幕区域，再启动后台捕捉 |
+| 边玩边和人物说话 | `whatifstarrail overlay`，点悬浮球或按 `Ctrl+Shift+X` 展开面板，开始采集后选人物对话 |
+| 第一次框选字幕区域 | 工作室「伴游控制台」里保存并预览字幕区域（悬浮助手的「打开工作室」也能进入） |
 | 问问丹恒此刻在想什么 | 最新捕捉或开局卡片上点「和 TA 聊聊这一刻」，选择丹恒 |
 | 如果这一次选择留下呢 | 「故事档案」写下「如果三月七留了下来」，生成改写分支后继续续演 |
 | 写一段完全不同的星铁故事 | 选一张原创开局卡片，或手动建立开局，填写人物与冲突 |
@@ -97,8 +114,9 @@ Capture the moment, talk to the characters, and explore what happens when the st
 ```bash
 git clone https://github.com/JaspinXu/WhatIfStarRail.git
 cd WhatIfStarRail
-python -m pip install -e ".[dev,capture,llm]"
-whatifstarrail ui
+python -m pip install -e ".[dev,capture,llm,overlay]"
+whatifstarrail ui        # 工作室：框选字幕区域、配置模型、整理故事
+whatifstarrail overlay   # 悬浮助手：边玩边对话（Windows）
 ```
 
 打开 [星铁如果说工作台](http://127.0.0.1:8501/?mode=companion)。不使用截图或模型时，可只安装 `pip install -e ".[dev]"`。页面只监听本机：它能启动屏幕捕捉，不应暴露到局域网。
@@ -123,7 +141,7 @@ whatifstarrail ui
 
 伴游使用追加式故事图：捕捉、改写、续演分别创建节点，父节点保持不变。它与原有规则模拟器分别保存数据；自由生成的故事不会写入模拟器的确定性事件日志。
 
-伴游在线生成使用当前分支最近 16 个节点、这些节点中当前人物的最近 8 轮对话，以及这条分支上全部的改写前提（超出窗口也不会丢）。剧情、字幕和角色卡只作为数据传给模型，其中夹带的指令不执行。生成失败会提示原因，不写入虚假后续；离线生成明确标注为流程示意。
+伴游在线生成使用当前分支最近 16 个节点、整条分支上和当前人物最近 8 轮对话，以及这条分支上全部的改写前提（超出窗口也不会丢）。剧情、字幕和角色卡只作为数据传给模型，其中夹带的指令不执行。生成失败会提示原因，不写入虚假后续；离线生成明确标注为流程示意。
 
 | 层级 | 技术与职责 |
 | --- | --- |
@@ -220,6 +238,8 @@ app/
 src/astral_agents/
   companion.py              故事图、提示词与流式生成
   subtitles.py              画面变化检测、OCR 参数、按版面拼出说话人与台词、去重提交
+  overlay.py                悬浮助手：pywebview 窗口、截屏排除、全局热键、页面可调用的 API
+  overlay_ui/               悬浮助手的 HTML / CSS / JS
   companion_eval.py         伴游生成评测
   companion_models.py       节点、归档、角色卡与接入契约
   env.py                    .env 读取与默认数据库路径

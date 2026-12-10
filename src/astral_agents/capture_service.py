@@ -1,6 +1,8 @@
 """A process-owned capture worker: browser reruns only observe its status."""
 from __future__ import annotations
 
+import os
+import sys
 import threading
 import time
 from datetime import UTC, datetime
@@ -21,6 +23,57 @@ from astral_agents.subtitles import (
 )
 
 
+class ProcessLock:
+    """An exclusive, non-blocking lock on a file: one capture worker per story database,
+    whether it runs in the floating assistant or the studio. The OS drops it if the
+    process dies, so a crash never leaves capture locked."""
+
+    def __init__(self, path: Path):
+        self.path = Path(path)
+        self._handle = None
+
+    def acquire(self) -> bool:
+        handle = open(self.path, "a+b")  # noqa: SIM115 - held open for the lock's lifetime
+        try:
+            if sys.platform == "win32":
+                import msvcrt
+
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            handle.close()
+            return False
+        self._handle = handle
+        return True
+
+    def held_elsewhere(self) -> bool:
+        if self._handle:
+            return False
+        if self.acquire():
+            self.release()
+            return False
+        return True
+
+    def release(self):
+        handle, self._handle = self._handle, None
+        if not handle:
+            return
+        try:
+            if sys.platform == "win32":
+                import msvcrt
+
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+        except OSError:
+            pass
+        finally:
+            handle.close()
+
+
 class CaptureService:
     """Sample the subtitle region cheaply and run OCR only when the text changed.
 
@@ -29,8 +82,10 @@ class CaptureService:
     settled, new frame (~1 s). ``grab``/``read`` are injectable for tests.
     """
 
-    def __init__(self, database: Path, grab_frame=None, read_frame=None, region_blocker=None):
+    def __init__(self, database: Path, grab_frame=None, read_frame=None, region_blocker=None, owner="工作室"):
         self.store = StoryStore(database)
+        self.owner = owner
+        self._process_lock = ProcessLock(Path(f"{database}.capture.lock"))
         self._grab = grab_frame
         self._read = read_frame
         # Real capture checks what the region shows; injected test grabbers opt in explicitly.
@@ -46,10 +101,20 @@ class CaptureService:
         with self._lock:
             return dict(self._status)
 
+    def remote_owner(self):
+        """Who captures into this database from another process, or "" if nobody does."""
+        if not self._process_lock.held_elsewhere():
+            return ""
+        return (self.store.setting("capture_owner") or {}).get("owner") or "另一个窗口"
+
     def start(self, profile: CaptureProfile, *, new_timeline=False):
         with self._lock:
             if self._thread and self._thread.is_alive():
                 raise ValueError("采集器正在运行或停止中，请先停止后再启动")
+            if not self._process_lock.acquire():
+                raise ValueError(f"「{self.remote_owner() or '另一个窗口'}」正在采集这个故事库，"
+                                 "同一时间只能有一个采集器，请先在那里停止")
+            self.store.save_setting("capture_owner", {"owner": self.owner, "pid": os.getpid()})
             timeline = self.store.setting("capture_timeline")
             if new_timeline or not timeline:
                 timeline = uuid4().hex
@@ -137,12 +202,15 @@ class CaptureService:
                 self._status.update(state="error", error=f"{type(exc).__name__}：采集已停止，请检查依赖与字幕区域后重试")
         finally:
             with self._lock:
-                if not failed:
-                    # The line on screen when Stop was pressed was seen in full: keep it.
-                    done = committer.flush()
-                    if done:
-                        self._commit(done, profile, timeline)
-                    self._status["state"] = "stopped"
+                try:
+                    if not failed:
+                        # The line on screen when Stop was pressed was seen in full: keep it.
+                        done = committer.flush()
+                        if done:
+                            self._commit(done, profile, timeline)
+                        self._status["state"] = "stopped"
+                finally:
+                    self._process_lock.release()
 
     def _commit(self, subtitle, profile, timeline):
         """Save one line; a detected speaker joins the scene cast so chat can address them."""

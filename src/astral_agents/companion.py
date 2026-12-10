@@ -94,6 +94,13 @@ class StoryStore:
         with self.connect() as db:
             return [dict(r) for r in db.execute("SELECT * FROM story_nodes ORDER BY rowid")]
 
+    def latest(self, kind=None):
+        """The newest node, optionally of one kind (``capture`` follows the game)."""
+        with self.connect() as db:
+            row = db.execute("SELECT * FROM story_nodes" + (" WHERE kind=?" if kind else "")
+                             + " ORDER BY rowid DESC LIMIT 1", (kind,) if kind else ()).fetchone()
+        return dict(row) if row else None
+
     def node(self, node_id):
         with self.connect() as db:
             row = db.execute("SELECT * FROM story_nodes WHERE id=?", (node_id,)).fetchone()
@@ -369,7 +376,9 @@ def build_request(store, node_id, instruction, *, actor=None, mode=None):
     recent = branch[-CONTEXT_NODES:]
     context = [{"kind": n["kind"], "title": n["title"], "content": n["content"], "cast": n["cast"]}
                for n in recent]
-    history = store.branch_history([n["id"] for n in recent], actor) if actor else []
+    # The whole branch: with live capture a scene is dozens of lines long, and the last
+    # turns with this character should not vanish just because the story moved on.
+    history = store.branch_history([n["id"] for n in branch], actor) if actor else []
     wanted = {actor} if actor else set(split_cast(current["cast"]))
     cards = [c for c in store.cards() if c["name"] in wanted]
     direction = "" if mode != "continue" or instruction.strip() in {"", "自然演进下一轮。"} \
