@@ -1,4 +1,5 @@
 """Versioned, transport-independent contracts for companion integrations."""
+import re
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -70,14 +71,28 @@ class CaptureProfile(BaseModel):
     interval: float = Field(default=2.0, ge=0.5, le=30)
     confidence: float = Field(default=0.75, ge=0.1, le=1)
     cast: str = "三月七，丹恒"
+    # OCR runs only while this program is what the region shows; empty disables the check.
+    game_process: str = Field(default="StarRail.exe", max_length=300)
 
     @field_validator("cast")
     @classmethod
     def validate_cast(cls, value):
         return NodeDraft.validate_cast(value)
 
+    @field_validator("game_process")
+    @classmethod
+    def validate_game_process(cls, value):
+        return "，".join(_split_names(value))
+
     def region(self):
         return self.model_dump(include={"left", "top", "width", "height"})
+
+    def game_processes(self):
+        return _split_names(self.game_process)
+
+
+def _split_names(value):
+    return [part.strip() for part in re.split(r"[,，、;；\n]+", value or "") if part.strip()]
 
 
 class IngestEvent(BaseModel):

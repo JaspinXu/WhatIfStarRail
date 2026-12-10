@@ -9,18 +9,21 @@ from uuid import uuid4
 
 from astral_agents.companion import StoryStore, SubtitleBuffer, capture_subtitles, parse_speaker
 from astral_agents.companion_models import CaptureProfile, IngestEvent
+from astral_agents.screen_owner import covering_program
 
 
 class CaptureService:
-    def __init__(self, database: Path, read_frame=None):
+    def __init__(self, database: Path, read_frame=None, region_blocker=None):
         self.store = StoryStore(database)
         self._read_frame = read_frame
+        # Real capture checks what the region shows; injected test readers opt in explicitly.
+        self._region_blocker = region_blocker or (None if read_frame else covering_program)
         self._lock = threading.RLock()
         self._stop = threading.Event()
         self._thread = None
         self._status = {"state": "stopped", "frames": 0, "saved": 0,
                         "last_text": "", "last_node": None, "last_seen": None,
-                        "latency_ms": 0, "error": "", "timeline": ""}
+                        "latency_ms": 0, "error": "", "timeline": "", "blocker": ""}
 
     def status(self):
         with self._lock:
@@ -36,7 +39,7 @@ class CaptureService:
                 self.store.save_setting("capture_timeline", timeline)
             self._stop.clear()
             self._status.update(state="starting", error="", timeline=timeline,
-                                frames=0, saved=0, latency_ms=0)
+                                frames=0, saved=0, latency_ms=0, blocker="")
             self._thread = threading.Thread(target=self._run, args=(profile, timeline),
                                             name="whatif-capture", daemon=True)
             self._thread.start()
@@ -74,7 +77,18 @@ class CaptureService:
             with self._lock:
                 if not self._stop.is_set():
                     self._status["state"] = "running"
+            games = profile.game_processes()
             while not self._stop.is_set():
+                # Single-screen play: when the browser covers the subtitles, OCR would
+                # read the web page. Skip the frame (and its OCR cost) until the game shows.
+                blocker = self._region_blocker(profile.region(), games) if self._region_blocker else None
+                with self._lock:
+                    if self._stop.is_set():
+                        break
+                    self._status.update(state="paused" if blocker else "running", blocker=blocker or "")
+                if blocker:
+                    self._stop.wait(profile.interval)
+                    continue
                 started = time.perf_counter()
                 raw = read()
                 with self._lock:

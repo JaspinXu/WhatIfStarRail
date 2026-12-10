@@ -1,4 +1,5 @@
 import json
+import sys
 import threading
 from concurrent.futures import ThreadPoolExecutor
 
@@ -7,6 +8,7 @@ import pytest
 from astral_agents.capture_service import CaptureService
 from astral_agents.companion import StoryStore
 from astral_agents.companion_models import CaptureProfile, CharacterCard, IngestEvent
+from astral_agents.screen_owner import covering_program, probe_points, region_owners
 
 
 def event(**overrides):
@@ -118,6 +120,87 @@ def test_worker_errors_are_observable(tmp_path):
     assert service.status()["state"] == "error"
     assert "RuntimeError" in service.status()["error"]
     assert service.store.nodes() == []
+
+
+REGION = {"left": 230, "top": 756, "width": 1459, "height": 259}
+
+
+def test_probe_points_stay_inside_the_region():
+    points = probe_points(REGION)
+    assert len(points) == 5
+    assert points[0] == (230 + 1459 // 2, 756 + 259 // 2)
+    for x, y in points:
+        assert 230 <= x < 230 + 1459
+        assert 756 <= y < 756 + 259
+
+
+def test_covering_program_blocks_only_when_another_program_shows():
+    def owners_of(*names):
+        return lambda region: list(names)
+
+    games = ["StarRail.exe"]
+    assert covering_program(REGION, games, owners_of(*["StarRail.exe"] * 5)) is None
+    # Case-insensitive, and any other program anywhere in the region blocks.
+    assert covering_program(REGION, games, owners_of("starrail.EXE")) is None
+    assert covering_program(REGION, games, owners_of("StarRail.exe", "msedge.exe")) == "msedge.exe"
+    assert covering_program(REGION, games, owners_of("chrome.exe")) == "chrome.exe"
+    # Unknown owners (other OS, failed call) and an empty game list never block.
+    assert covering_program(REGION, games, lambda region: None) is None
+    assert covering_program(REGION, [], owners_of("chrome.exe")) is None
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Win32 window probing")
+def test_region_owners_calls_win32_without_raising():
+    owners = region_owners(REGION)
+    assert owners is None or all(name.lower().endswith(".exe") for name in owners)
+
+
+def test_capture_profile_parses_game_processes():
+    profile = CaptureProfile(game_process=" StarRail.exe，云·星穹铁道.exe;  ")
+    assert profile.game_processes() == ["StarRail.exe", "云·星穹铁道.exe"]
+    assert CaptureProfile(game_process="").game_processes() == []
+    # Profiles saved before the field existed keep working and check for the game.
+    legacy = CaptureProfile.model_validate({"left": 0, "top": 0, "width": 800, "height": 200})
+    assert legacy.game_processes() == ["StarRail.exe"]
+
+
+def test_worker_pauses_while_the_region_shows_another_program(tmp_path):
+    blocked = threading.Event()
+    blocked.set()
+    paused_seen = threading.Event()
+    saved = threading.Event()
+    reads = 0
+
+    def blocker(region, games):
+        if blocked.is_set():
+            paused_seen.set()
+            return "msedge.exe"
+        return None
+
+    def read():
+        nonlocal reads
+        reads += 1
+        if reads >= 2:
+            saved.set()
+        return "三月七：出发吧。"
+
+    service = CaptureService(tmp_path / "paused.sqlite", read, region_blocker=blocker)
+    try:
+        service.start(CaptureProfile(interval=.5))
+        assert paused_seen.wait(3)
+        status = service.status()
+        assert status["state"] == "paused"
+        assert status["blocker"] == "msedge.exe"
+        assert status["frames"] == 0 and reads == 0
+        assert service.running
+
+        blocked.clear()
+        assert saved.wait(4)
+        assert service.status()["state"] == "running"
+        assert service.status()["blocker"] == ""
+        assert len(service.store.nodes()) == 1
+    finally:
+        service.close()
 
 
 def test_worker_saves_without_ui_and_deduplicates_frames(tmp_path):

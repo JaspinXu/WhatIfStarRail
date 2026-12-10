@@ -40,6 +40,7 @@ src/astral_agents/
   companion_eval.py         伴游评测：确定性检查 + 跨模型评审
   companion_models.py       节点、归档、角色卡、接入契约（Pydantic）
   capture_service.py        后台采集线程（MSS + RapidOCR），独立于浏览器会话
+  screen_owner.py           Win32 探测字幕区域的最上层窗口属于哪个进程，非游戏则暂停识别
   bridge_api.py             FastAPI 本地接入，Bearer 认证、原子去重
   env.py                    .env 读取、项目根、默认数据库路径
   cli.py                    Typer 命令
@@ -76,6 +77,7 @@ docs/                       使用指南、架构、评测、版本记录
 **安全**
 - Streamlit 只绑定 `127.0.0.1`（`.streamlit/config.toml` 与 `ui` 命令都要保持）：页面能启动屏幕捕捉。
 - Bridge API 固定 localhost、令牌至少 24 字符；截图只在进程内处理，不落盘、不发模型。
+- 采集每帧先用 `covering_program` 判断字幕区域是否由 `CaptureProfile.game_process`（默认 `StarRail.exe`）显示，5 个探测点有一个不是就跳过该帧（状态 `paused`）。宁可漏帧也不把网页文字存成剧情；探测失败或非 Windows 时放行。查进程名用 Toolhelp 快照，不要改成 `OpenProcess`（反作弊进程会拒绝）。
 
 ## Streamlit 1.50 的坑（UI 改动前先读）
 
@@ -105,7 +107,7 @@ docs/                       使用指南、架构、评测、版本记录
 
 ## 当前状态（v0.3.0，之后加了 CI）
 
-- 已发 GitHub Release v0.3.0；之后的改动（CI、CLI 输出编码修复、SPDX 许可证写法）记在 changelog 的「未发布」一节，下次升版本号时一起发版（tag + 中文发版说明，格式照 v0.2.0 / v0.3.0）。
+- 已发 GitHub Release v0.3.0；之后的改动（CI、CLI 输出编码修复、单屏采集遮挡暂停、SPDX 许可证写法）记在 changelog 的「未发布」一节，下次升版本号时一起发版（tag + 中文发版说明，格式照 v0.2.0 / v0.3.0）。
 
 - 伴游：五个工作区、受控导航、「如果，这一次不一样」改写主线、流式对话与续演、分支地图、模型标题、说话人识别、模糊稳帧、协议自动识别与测试连接、`.env` 配置、仅本机监听。
 - 评测：14 个用例，DeepSeek / Qwen 交叉评审；确定性检查全部 100%，what-if 的「扎根」分（不越出当前分支自行编造）仍是最弱项，约 3.75–4.0 / 5；DeepSeek 对话变短后文笔分比原版低约 0.3（有意取舍）。数据见 [docs/eval-companion.zh-CN.md](docs/eval-companion.zh-CN.md)。

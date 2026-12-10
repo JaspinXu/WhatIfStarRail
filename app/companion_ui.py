@@ -8,6 +8,7 @@ import importlib.util
 import io
 import json
 import os
+import time
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -28,6 +29,7 @@ from astral_agents.companion import (
     tidy,
 )
 from astral_agents.companion_models import CaptureProfile, CharacterCard, StoryArchive
+from astral_agents.screen_owner import covering_program
 
 ROOT = Path(__file__).resolve().parents[1]
 MAX_ARCHIVE = 8 * 1024 * 1024
@@ -35,8 +37,10 @@ KINDS = {"manual": "自定义开局", "capture": "剧情实况", "fork": "改写
 KIND_ICONS = {"manual": "✦", "capture": "◉", "fork": "⑂", "continuation": "➝"}
 KIND_COLORS = {"manual": "#dcc293", "capture": "#58d6c7", "fork": "#b59aff", "continuation": "#7fb2ff"}
 STATES = {"stopped": "未运行", "starting": "初始化中", "running": "正在捕捉",
-          "stopping": "正在停止", "error": "需要处理"}
-STATE_TONES = {"stopped": "idle", "starting": "busy", "running": "live", "stopping": "busy", "error": "error"}
+          "paused": "等待游戏画面", "stopping": "正在停止", "error": "需要处理"}
+STATE_TONES = {"stopped": "idle", "starting": "busy", "running": "live", "paused": "busy",
+               "stopping": "busy", "error": "error"}
+PREVIEW_WAIT = 5
 PORTRAITS = {"三月七": "march-7th", "丹恒": "dan-heng", "姬子": "himeko", "瓦尔特": "welt"}
 STARTERS = [
     ("列车启程前", "三月七，丹恒", "【原创开局】星穹列车即将启程。三月七想留下核实一条求助消息，丹恒提醒大家时间有限。玩家站在车门前，还没有作出选择。"),
@@ -333,6 +337,7 @@ def capture_settings(store, service):
     with st.expander("⚙ 字幕区域与后台采集", expanded=False):
         saved = CaptureProfile.model_validate(store.setting("capture_profile", {}))
         st.caption("先选屏幕预设再校准区域。后台采集持续到手动停止或服务退出；关闭网页不会停止采集。"
+                   "字幕区域被浏览器等其他窗口挡住时自动暂停，切回游戏继续，单屏也能边玩边切。"
                    "识别到「名字：台词」时会自动把说话人加入在场人物。")
         preset = st.selectbox("字幕区域预设", ["已保存 / 自定义", *PRESETS])
         region = saved.region()
@@ -350,13 +355,18 @@ def capture_settings(store, service):
             cols = st.columns(4)
             coords = {key: col.number_input(label, value=value, step=10)
                       for col, (key, value), label in zip(cols, region.items(), ["左 X", "上 Y", "宽", "高"], strict=True)}
-            cast = st.text_input("捕捉场景人物", value=saved.cast)
+            a, b = st.columns([3, 2])
+            cast = a.text_input("捕捉场景人物", value=saved.cast)
+            game = b.text_input("游戏进程", value=saved.game_process,
+                                help="只在字幕区域显示的是这个程序时识别；切到浏览器等其他窗口会自动暂停，"
+                                     "不会把网页文字当成台词。多个用逗号分隔，留空则不检查（云游戏、模拟器等）。")
             a, b = st.columns(2)
             interval = a.slider("采样间隔（秒）", .5, 10.0, float(min(saved.interval, 10)), .5)
             confidence = b.slider("最低识别置信度", .1, 1.0, saved.confidence, .05)
             if st.form_submit_button("保存采集配置", width="stretch"):
                 try:
-                    profile = CaptureProfile(**coords, interval=interval, confidence=confidence, cast=cast)
+                    profile = CaptureProfile(**coords, interval=interval, confidence=confidence,
+                                             cast=cast, game_process=game)
                 except ValueError:
                     st.error("请检查区域尺寸、坐标和在场人物。")
                 else:
@@ -382,11 +392,30 @@ def capture_settings(store, service):
                 import mss
                 from PIL import Image
                 profile = CaptureProfile.model_validate(store.setting("capture_profile", {}))
-                with mss.mss() as screen:
-                    shot = screen.grab(profile.region())
-                st.image(Image.frombytes("RGB", shot.size, shot.rgb), caption="已保存的字幕区域")
+                blocker = wait_for_game(profile)
+                if blocker:
+                    st.warning(f"字幕区域现在显示的是 `{blocker}`，不是游戏。单屏时点「预览区域」后 "
+                               f"{PREVIEW_WAIT} 秒内切回游戏，游戏画面一出现就会自动截取。")
+                else:
+                    with mss.mss() as screen:
+                        shot = screen.grab(profile.region())
+                    st.image(Image.frombytes("RGB", shot.size, shot.rgb), caption="已保存的字幕区域")
             except Exception:
                 st.error('无法截取区域，请安装 pip install -e ".[capture]" 并检查屏幕坐标。')
+
+
+def wait_for_game(profile, seconds=PREVIEW_WAIT):
+    """Single screen: the browser covers the game when the button is clicked, so give the
+    player a few seconds to switch back and grab the moment the game shows."""
+    games = profile.game_processes()
+    deadline = time.monotonic() + seconds
+    blocker = covering_program(profile.region(), games)
+    if blocker:
+        with st.spinner(f"等待游戏画面…请在 {seconds} 秒内切回游戏"):
+            while blocker and time.monotonic() < deadline:
+                time.sleep(.25)
+                blocker = covering_program(profile.region(), games)
+    return blocker
 
 
 def capture_status(service, store):
@@ -397,7 +426,9 @@ def capture_status(service, store):
                 f'<span>OCR {status["latency_ms"]} ms</span></div>', unsafe_allow_html=True)
     if status["error"]:
         st.error(status["error"])
-    elif status["last_text"]:
+    elif status["state"] == "paused":
+        st.info(f"字幕区域现在显示的是 `{status['blocker']}`，不是游戏，已暂停识别；切回游戏后自动继续。")
+    if not status["error"] and status["last_text"]:
         st.markdown('<div class="timeline-item"><div class="time">最近识别 · ' +
                     esc((status["last_seen"] or "")[:19].replace("T", " ")) + ' UTC</div><div class="line">' +
                     esc(status["last_text"][:700]) + '</div></div>', unsafe_allow_html=True)

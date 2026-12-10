@@ -1,0 +1,120 @@
+"""Tell which program is actually showing pixels inside the capture region.
+
+Screen capture copies whatever is on top. On a single monitor, switching to the
+browser would make OCR read the web page and save it as story, so the worker asks
+Windows which top-level window sits at a few probe points before every frame.
+Process names come from a Toolhelp snapshot rather than OpenProcess, because
+anti-cheat-protected games refuse handle requests from ordinary processes.
+Elsewhere, or if any call fails, the answer is "unknown" and capture proceeds.
+"""
+from __future__ import annotations
+
+import sys
+from collections.abc import Callable, Iterable
+
+DEFAULT_GAME_PROCESS = "StarRail.exe"
+
+Region = dict[str, int]
+
+
+def probe_points(region: Region) -> list[tuple[int, int]]:
+    """The centre and four points inset 10% from the corners of the region."""
+    left, top, width, height = region["left"], region["top"], region["width"], region["height"]
+    xs = (left + width // 10, left + width // 2, left + width - 1 - width // 10)
+    ys = (top + height // 10, top + height // 2, top + height - 1 - height // 10)
+    return [(xs[1], ys[1]), (xs[0], ys[0]), (xs[2], ys[0]), (xs[0], ys[2]), (xs[2], ys[2])]
+
+
+def region_owners(region: Region) -> list[str] | None:
+    """Executable names of the windows visible at the probe points, or None if unknown."""
+    if sys.platform != "win32":
+        return None
+    try:
+        return _windows_region_owners(region)
+    except Exception:  # pragma: no cover - defensive: never let probing stop capture
+        return None
+
+
+def covering_program(
+    region: Region,
+    games: Iterable[str],
+    owners: Callable[[Region], list[str] | None] = region_owners,
+) -> str | None:
+    """Name of a program shown in the region instead of the game; None means go ahead.
+
+    No configured game, or owners that cannot be determined, never block capture.
+    """
+    wanted = {name.casefold() for name in games if name}
+    if not wanted:
+        return None
+    found = owners(region)
+    if not found:
+        return None
+    others = [name for name in found if name and name.casefold() not in wanted]
+    return others[0] if others else None
+
+
+def _windows_region_owners(region: Region) -> list[str] | None:
+    import ctypes
+    from ctypes import wintypes as w
+
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+
+    class PROCESSENTRY32W(ctypes.Structure):
+        _fields_ = [("dwSize", w.DWORD), ("cntUsage", w.DWORD), ("th32ProcessID", w.DWORD),
+                    ("th32DefaultHeapID", ctypes.c_size_t), ("th32ModuleID", w.DWORD),
+                    ("cntThreads", w.DWORD), ("th32ParentProcessID", w.DWORD),
+                    ("pcPriClassBase", ctypes.c_long), ("dwFlags", w.DWORD),
+                    ("szExeFile", ctypes.c_wchar * 260)]
+
+    user32.WindowFromPoint.argtypes = [w.POINT]
+    user32.WindowFromPoint.restype = w.HWND
+    user32.GetAncestor.argtypes = [w.HWND, ctypes.c_uint]
+    user32.GetAncestor.restype = w.HWND
+    user32.GetWindowThreadProcessId.argtypes = [w.HWND, ctypes.POINTER(w.DWORD)]
+    user32.GetWindowThreadProcessId.restype = w.DWORD
+    kernel32.CreateToolhelp32Snapshot.argtypes = [w.DWORD, w.DWORD]
+    kernel32.CreateToolhelp32Snapshot.restype = w.HANDLE
+    kernel32.Process32FirstW.argtypes = [w.HANDLE, ctypes.POINTER(PROCESSENTRY32W)]
+    kernel32.Process32NextW.argtypes = [w.HANDLE, ctypes.POINTER(PROCESSENTRY32W)]
+    kernel32.CloseHandle.argtypes = [w.HANDLE]
+
+    # Region coordinates are physical pixels (as mss uses them); read the points the same way.
+    set_context = getattr(user32, "SetThreadDpiAwarenessContext", None)
+    previous = None
+    if set_context is not None:
+        set_context.argtypes = [ctypes.c_void_p]
+        set_context.restype = ctypes.c_void_p
+        previous = set_context(ctypes.c_void_p(-4))  # PER_MONITOR_AWARE_V2
+    try:
+        pids = []
+        for x, y in probe_points(region):
+            hwnd = user32.WindowFromPoint(w.POINT(x, y))
+            root = user32.GetAncestor(hwnd, 2) if hwnd else None  # GA_ROOT
+            if not root:
+                continue
+            pid = w.DWORD()
+            user32.GetWindowThreadProcessId(root, ctypes.byref(pid))
+            pids.append(pid.value)
+    finally:
+        if previous:
+            set_context(previous)
+    if not pids:
+        return None
+
+    names: dict[int, str] = {}
+    snapshot = kernel32.CreateToolhelp32Snapshot(0x2, 0)  # TH32CS_SNAPPROCESS
+    if snapshot in (None, w.HANDLE(-1).value):
+        return None
+    try:
+        entry = PROCESSENTRY32W()
+        entry.dwSize = ctypes.sizeof(PROCESSENTRY32W)
+        more = kernel32.Process32FirstW(snapshot, ctypes.byref(entry))
+        while more:
+            names[entry.th32ProcessID] = entry.szExeFile
+            more = kernel32.Process32NextW(snapshot, ctypes.byref(entry))
+    finally:
+        kernel32.CloseHandle(snapshot)
+    found = [names[pid] for pid in pids if pid in names]
+    return found or None
