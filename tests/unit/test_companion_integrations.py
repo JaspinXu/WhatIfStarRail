@@ -3,12 +3,14 @@ import sys
 import threading
 from concurrent.futures import ThreadPoolExecutor
 
+import numpy as np
 import pytest
 
 from astral_agents.capture_service import CaptureService
 from astral_agents.companion import StoryStore
 from astral_agents.companion_models import CaptureProfile, CharacterCard, IngestEvent
 from astral_agents.screen_owner import covering_program, probe_points, region_owners
+from astral_agents.subtitles import Subtitle
 
 
 def event(**overrides):
@@ -79,49 +81,6 @@ def test_settings_and_cards_persist(tmp_path):
     assert reopened.cards()[0]["voice"] == "简短、克制"
 
 
-def test_worker_stop_during_ocr_does_not_commit(tmp_path):
-    entered = threading.Event()
-    release = threading.Event()
-    calls = 0
-
-    def read():
-        nonlocal calls
-        calls += 1
-        if calls == 2:
-            entered.set()
-            assert release.wait(4)
-        return "三月七：等等。"
-
-    service = CaptureService(tmp_path / "worker.sqlite", read)
-    try:
-        service.start(CaptureProfile(interval=.5))
-        assert entered.wait(4)
-        service.stop()
-        release.set()
-        service.close()
-        assert service.status()["state"] == "stopped"
-        assert service.store.nodes() == []
-    finally:
-        release.set()
-        service.close()
-
-
-def test_worker_errors_are_observable(tmp_path):
-    failed = threading.Event()
-
-    def read():
-        failed.set()
-        raise RuntimeError("unavailable")
-
-    service = CaptureService(tmp_path / "failure.sqlite", read)
-    service.start(CaptureProfile())
-    assert failed.wait(3)
-    service._thread.join(3)
-    assert service.status()["state"] == "error"
-    assert "RuntimeError" in service.status()["error"]
-    assert service.store.nodes() == []
-
-
 REGION = {"left": 230, "top": 756, "width": 1459, "height": 259}
 
 
@@ -164,67 +123,141 @@ def test_capture_profile_parses_game_processes():
     assert legacy.game_processes() == ["StarRail.exe"]
 
 
+LINES = {1: Subtitle("三月七", "出发吧。"), 2: Subtitle("丹恒", "该走了。"), 3: Subtitle("", "列车驶离了站台。")}
+
+
+def frame(line):
+    """A synthetic subtitle region: line 0 is an empty box, others a white block of their own width."""
+    image = np.zeros((40, 100, 3), np.uint8)
+    image[10:30, :12 * line] = 255
+    image[0, 0] = line  # too dark to count as text; tells the fake OCR which line this is
+    return image
+
+
+class Screen:
+    """Plays a script of lines, one per sample, then keeps showing the last one."""
+
+    def __init__(self, *script):
+        self.script = list(script)
+        self.samples = 0
+
+    def __call__(self):
+        self.samples += 1
+        return frame(self.script.pop(0) if len(self.script) > 1 else self.script[0])
+
+
+def wait_until(condition, timeout=6):
+    import time
+
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if condition():
+            return True
+        time.sleep(.02)
+    return False
+
+
+def fast_profile():
+    return CaptureProfile(interval=.25, cast="开拓者")
+
+
+def test_worker_reads_each_line_once_and_saves_it(tmp_path, monkeypatch):
+    monkeypatch.setattr("astral_agents.subtitles.HOLD", .3)
+    reads = []
+
+    def read(image):
+        reads.append(int(image[0, 0, 0]))
+        return LINES.get(reads[-1], Subtitle())
+
+    service = CaptureService(tmp_path / "lines.sqlite", Screen(1, 1, 1, 1, 2, 2, 2, 0, 0, 3), read)
+    try:
+        service.start(fast_profile())
+        assert wait_until(lambda: service.status()["saved"] == 3)
+        nodes = service.store.nodes()
+        assert [n["content"] for n in nodes] == [LINES[1].text, LINES[2].text, LINES[3].text]
+        assert "三月七" in nodes[0]["cast"] and "丹恒" in nodes[1]["cast"]
+        # The gate reads a settled frame once, however long it stays on screen.
+        assert reads == [1, 2, 3]
+        with pytest.raises(ValueError):
+            service.start(fast_profile())
+    finally:
+        service.close()
+
+
+def test_worker_never_saves_a_frame_read_after_stop(tmp_path):
+    entered, release = threading.Event(), threading.Event()
+
+    def read(image):
+        line = int(image[0, 0, 0])
+        if line == 2:
+            entered.set()
+            assert release.wait(4)
+        return LINES[line]
+
+    service = CaptureService(tmp_path / "worker.sqlite", Screen(1, 1, 2), read)
+    try:
+        service.start(fast_profile())
+        assert entered.wait(4)
+        service.stop()
+        release.set()
+        service.close()
+        assert service.status()["state"] == "stopped"
+        # Line 1 was fully on screen before Stop and is kept; the in-flight read is not.
+        assert [n["content"] for n in service.store.nodes()] == [LINES[1].text]
+    finally:
+        release.set()
+        service.close()
+
+
+def test_worker_errors_are_observable(tmp_path):
+    def read(image):
+        raise RuntimeError("unavailable")
+
+    service = CaptureService(tmp_path / "failure.sqlite", Screen(1), read)
+    service.start(fast_profile())
+    assert wait_until(lambda: service.status()["state"] == "error")
+    assert "RuntimeError" in service.status()["error"]
+    assert service.store.nodes() == []
+
+
 def test_worker_pauses_while_the_region_shows_another_program(tmp_path):
     blocked = threading.Event()
     blocked.set()
-    paused_seen = threading.Event()
-    saved = threading.Event()
-    reads = 0
+    screen = Screen(1)
 
     def blocker(region, games):
-        if blocked.is_set():
-            paused_seen.set()
-            return "msedge.exe"
-        return None
+        return "msedge.exe" if blocked.is_set() else None
 
-    def read():
-        nonlocal reads
-        reads += 1
-        if reads >= 2:
-            saved.set()
-        return "三月七：出发吧。"
-
-    service = CaptureService(tmp_path / "paused.sqlite", read, region_blocker=blocker)
+    service = CaptureService(tmp_path / "paused.sqlite", screen, lambda image: LINES[1], blocker)
     try:
-        service.start(CaptureProfile(interval=.5))
-        assert paused_seen.wait(3)
+        service.start(fast_profile())
+        assert wait_until(lambda: service.status()["state"] == "paused")
         status = service.status()
-        assert status["state"] == "paused"
         assert status["blocker"] == "msedge.exe"
-        assert status["frames"] == 0 and reads == 0
+        assert status["frames"] == 0 and screen.samples == 0
         assert service.running
 
         blocked.clear()
-        assert saved.wait(4)
+        assert wait_until(lambda: service.status()["reads"] == 1)
         assert service.status()["state"] == "running"
         assert service.status()["blocker"] == ""
+        service.stop()
+        service.close()
         assert len(service.store.nodes()) == 1
     finally:
         service.close()
 
 
-def test_worker_saves_without_ui_and_deduplicates_frames(tmp_path):
-    sampled = threading.Event()
-    release = threading.Event()
-    count = 0
-
-    def read():
-        nonlocal count
-        count += 1
-        if count == 3:
-            sampled.set()
-            assert release.wait(4)
-        return "三月七：出发吧。"
-
-    service = CaptureService(tmp_path / "background.sqlite", read)
+def test_worker_does_not_repeat_the_last_line_after_restart(tmp_path, monkeypatch):
+    monkeypatch.setattr("astral_agents.subtitles.HOLD", .3)
+    service = CaptureService(tmp_path / "restart.sqlite", Screen(1), lambda image: LINES[1])
     try:
-        service.start(CaptureProfile(interval=.5))
-        assert sampled.wait(4)
-        assert service.status()["saved"] == 1
+        service.start(fast_profile())
+        assert wait_until(lambda: service.status()["saved"] == 1)
+        service.close()
+        service.start(fast_profile())
+        assert wait_until(lambda: service.status()["reads"] == 1)
+        service.close()
         assert len(service.store.nodes()) == 1
-        with pytest.raises(ValueError):
-            service.start(CaptureProfile())
     finally:
-        service.stop()
-        release.set()
         service.close()

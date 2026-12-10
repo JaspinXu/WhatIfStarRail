@@ -246,37 +246,6 @@ class StoryStore:
                           ensure_ascii=False, indent=2)
 
 
-def _similar(a, b, threshold=0.88):
-    from difflib import SequenceMatcher
-
-    return a == b or (bool(a and b) and SequenceMatcher(None, a, b).ratio() >= threshold)
-
-
-class SubtitleBuffer:
-    """Emit a subtitle once it holds still for two frames.
-
-    OCR rarely reads the same frame twice byte-for-byte (a stray comma, a misread
-    glyph), so "same" means ≥88% similar. Typewriter-style reveals stay unstable
-    until the line is complete, and a lingering subtitle is not saved twice.
-    """
-    def __init__(self):
-        self.pending = ""
-        self.last = ""
-
-    def push(self, text):
-        text = "\n".join(line.strip() for line in text.splitlines() if line.strip())
-        if not text:
-            self.pending = ""
-            self.last = ""
-            return None
-        stable = _similar(text, self.pending)
-        self.pending = text
-        if stable and not _similar(text, self.last):
-            self.last = text
-            return text
-        return None
-
-
 _SPEAKER_LINE = re.compile(r"^([^\s，。！？…：:「」]{1,10})\s*[：:]\s*(.+)$")
 _SENTENCE = re.compile(r"[，。！？…、,.!?「」“”]")
 
@@ -446,6 +415,56 @@ def _client():
     return OpenAI(timeout=60, max_retries=1)
 
 
+_THINK_OPEN, _THINK_CLOSE = "<think>", "</think>"
+
+
+def strip_reasoning(chunks):
+    """Drop ``<think>…</think>`` blocks from streamed answer text.
+
+    Some local reasoning models (served through Ollama or vLLM without a reasoning
+    parser) put their thinking into the answer itself; it must never reach the page
+    or the story. Partial tags split across chunks are held back until resolved.
+    """
+    buffer, thinking, fresh = "", False, False
+    for chunk in chunks:
+        buffer += chunk
+        while buffer:
+            if thinking:
+                end = buffer.find(_THINK_CLOSE)
+                if end < 0:
+                    buffer = buffer[-(len(_THINK_CLOSE) - 1):]
+                    break
+                buffer, thinking, fresh = buffer[end + len(_THINK_CLOSE):], False, True
+                continue
+            if fresh:
+                buffer = buffer.lstrip()
+                if not buffer:
+                    break
+                fresh = False
+            start = buffer.find(_THINK_OPEN)
+            if start >= 0:
+                if buffer[:start]:
+                    yield buffer[:start]
+                buffer, thinking = buffer[start + len(_THINK_OPEN):], True
+                continue
+            buffer = buffer.replace(_THINK_CLOSE, "")  # an orphan closing tag; clean_reply trims before it
+            keep = next((k for k in range(len(_THINK_OPEN) - 1, 0, -1) if buffer.endswith(_THINK_OPEN[:k])), 0)
+            if len(buffer) > keep:
+                yield buffer[:len(buffer) - keep]
+                buffer = buffer[len(buffer) - keep:]
+            break
+    if buffer and not thinking:
+        yield buffer
+
+
+def clean_reply(text):
+    """The saved answer: text after the last ``</think>`` (some templates open the block
+    in the prompt and only close it in the output), without any think block."""
+    if _THINK_CLOSE in text:
+        text = text.rsplit(_THINK_CLOSE, 1)[1]
+    return re.sub(rf"{_THINK_OPEN}.*?(?:{re.escape(_THINK_CLOSE)}|$)", "", text, flags=re.S).strip()
+
+
 def stream_generate(store, node_id, instruction, *, actor=None, live=False, mode=None):
     """Yield text chunks; offline mode yields one clearly labelled sketch."""
     if not live:
@@ -457,31 +476,35 @@ def stream_generate(store, node_id, instruction, *, actor=None, live=False, mode
     mode, system, data = build_request(store, node_id, instruction, actor=actor, mode=mode)
     produced = False
     with _client() as client:
-        if configured_protocol(store) == "responses" and hasattr(client, "responses"):
-            events = client.responses.create(model=model, instructions=system, input=data,
-                                             max_output_tokens=_MAX_TOKENS[mode], stream=True)
-            for event in events:
-                if getattr(event, "type", "") == "response.output_text.delta" and event.delta:
-                    produced = True
-                    yield event.delta
-        else:
-            chunks = client.chat.completions.create(
-                model=model, max_tokens=_MAX_TOKENS[mode], stream=True,
-                messages=[{"role": "system", "content": system}, {"role": "user", "content": data}])
-            for chunk in chunks:
-                delta = chunk.choices[0].delta.content if chunk.choices else None
-                if delta:
-                    produced = True
-                    yield delta
+        for piece in strip_reasoning(_raw_stream(client, store, model, mode, system, data)):
+            produced = produced or bool(piece.strip())
+            yield piece
     if not produced:
         raise ValueError("模型未返回正文，请重试。")
 
 
+def _raw_stream(client, store, model, mode, system, data):
+    if configured_protocol(store) == "responses" and hasattr(client, "responses"):
+        events = client.responses.create(model=model, instructions=system, input=data,
+                                         max_output_tokens=_MAX_TOKENS[mode], stream=True)
+        for event in events:
+            if getattr(event, "type", "") == "response.output_text.delta" and event.delta:
+                yield event.delta
+    else:
+        chunks = client.chat.completions.create(
+            model=model, max_tokens=_MAX_TOKENS[mode], stream=True,
+            messages=[{"role": "system", "content": system}, {"role": "user", "content": data}])
+        for chunk in chunks:
+            delta = chunk.choices[0].delta.content if chunk.choices else None
+            if delta:
+                yield delta
+
+
 def generate(store, node_id, instruction, *, actor=None, live=False, mode=None):
-    text = "".join(stream_generate(store, node_id, instruction, actor=actor, live=live, mode=mode))
-    if not text.strip():
+    text = clean_reply("".join(stream_generate(store, node_id, instruction, actor=actor, live=live, mode=mode)))
+    if not text:
         raise ValueError("模型未返回正文，请重试。")
-    return text.strip()
+    return text
 
 
 def check_connection(store):
@@ -501,14 +524,3 @@ def check_connection(store):
                 model=model, max_tokens=400,
                 messages=[{"role": "user", "content": "只回复：连接成功"}]).choices[0].message.content
     return (text or "").strip()[:40], round((time.perf_counter() - started) * 1000)
-
-
-def capture_subtitles(region, reader, confidence=0.75):
-    """Capture only the configured rectangle; images never leave this process."""
-    import mss
-    import numpy as np
-
-    with mss.mss() as screen:
-        frame = np.array(screen.grab(region))[:, :, :3]
-    results, _ = reader(frame)
-    return "\n".join(str(row[1]) for row in (results or []) if float(row[2]) >= confidence)

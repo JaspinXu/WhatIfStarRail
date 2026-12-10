@@ -68,7 +68,8 @@ class CaptureProfile(BaseModel):
     top: int = Field(default=750, ge=-16000, le=16000)
     width: int = Field(default=1500, ge=100, le=7680)
     height: int = Field(default=250, ge=50, le=2160)
-    interval: float = Field(default=2.0, ge=0.5, le=30)
+    # Seconds between cheap change checks; OCR itself runs only when the subtitle changed.
+    interval: float = Field(default=0.5, ge=0.25, le=30)
     confidence: float = Field(default=0.75, ge=0.1, le=1)
     cast: str = "三月七，丹恒"
     # OCR runs only while this program is what the region shows; empty disables the check.

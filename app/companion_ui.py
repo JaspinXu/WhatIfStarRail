@@ -18,6 +18,7 @@ from astral_agents.capture_service import CaptureService
 from astral_agents.companion import (
     StoryStore,
     check_connection,
+    clean_reply,
     configured_model,
     configured_protocol,
     describe_error,
@@ -168,7 +169,7 @@ def write_stream(chunks, waiting):
             yield chunk.replace("\n", "  \n")
 
     st.write_stream(relay())
-    text = "".join(parts).strip()
+    text = clean_reply("".join(parts))
     if not text:
         raise ValueError("模型未返回正文，请重试。")
     return text
@@ -338,7 +339,7 @@ def capture_settings(store, service):
         saved = CaptureProfile.model_validate(store.setting("capture_profile", {}))
         st.caption("先选屏幕预设再校准区域。后台采集持续到手动停止或服务退出；关闭网页不会停止采集。"
                    "字幕区域被浏览器等其他窗口挡住时自动暂停，切回游戏继续，单屏也能边玩边切。"
-                   "识别到「名字：台词」时会自动把说话人加入在场人物。")
+                   "字幕换了才识别；说话人按版面识别（名字在上、台词在下），会自动加入在场人物，菜单、任务栏和选项不会存成台词。")
         preset = st.selectbox("字幕区域预设", ["已保存 / 自定义", *PRESETS])
         region = saved.region()
         if preset in PRESETS:
@@ -361,7 +362,9 @@ def capture_settings(store, service):
                                 help="只在字幕区域显示的是这个程序时识别；切到浏览器等其他窗口会自动暂停，"
                                      "不会把网页文字当成台词。多个用逗号分隔，留空则不检查（云游戏、模拟器等）。")
             a, b = st.columns(2)
-            interval = a.slider("采样间隔（秒）", .5, 10.0, float(min(saved.interval, 10)), .5)
+            interval = a.slider("画面检测间隔（秒）", .25, 2.0, float(min(max(saved.interval, .25), 2.0)), .25,
+                                help="每隔这么久比对一次字幕区域的像素（几毫秒）；只有字幕换了才跑 OCR。"
+                                     "0.5 秒能跟上自动播放，调大会漏掉一闪而过的短句。")
             confidence = b.slider("最低识别置信度", .1, 1.0, saved.confidence, .05)
             if st.form_submit_button("保存采集配置", width="stretch"):
                 try:
@@ -422,7 +425,8 @@ def capture_status(service, store):
     status = service.status()
     tone = STATE_TONES[status["state"]]
     st.markdown(f'<div class="capture-line tone-{tone}"><i></i><b>{STATES[status["state"]]}</b>'
-                f'<span>已采样 {status["frames"]} 帧</span><span>保存 {status["saved"]} 条</span>'
+                f'<span>检测 {status["frames"]} 帧</span><span>识别 {status.get("reads", 0)} 次</span>'
+                f'<span>保存 {status["saved"]} 条</span>'
                 f'<span>OCR {status["latency_ms"]} ms</span></div>', unsafe_allow_html=True)
     if status["error"]:
         st.error(status["error"])

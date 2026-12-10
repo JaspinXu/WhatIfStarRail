@@ -36,10 +36,11 @@ app/streamlit_app.py        入口：品牌、侧栏工作台切换、多人物�
 app/companion_ui.py         伴游五个工作区（控制台/故事档案/跨屏对话/角色档案/连接与设置）
 app/companion.css           伴游样式
 src/astral_agents/
-  companion.py              StoryStore（SQLite WAL 故事图）、SubtitleBuffer、提示词、流式生成
+  companion.py              StoryStore（SQLite WAL 故事图）、提示词、流式生成（过滤 <think>）
+  subtitles.py              画面变化门控（FrameGate）、OCR 参数、版面拼句、LineCommitter 挂起去重
   companion_eval.py         伴游评测：确定性检查 + 跨模型评审
   companion_models.py       节点、归档、角色卡、接入契约（Pydantic）
-  capture_service.py        后台采集线程（MSS + RapidOCR），独立于浏览器会话
+  capture_service.py        后台采集线程：遮挡检查 → 截图 → 掩码门控 → OCR → 提交，独立于浏览器会话
   screen_owner.py           Win32 探测字幕区域的最上层窗口属于哪个进程，非游戏则暂停识别
   bridge_api.py             FastAPI 本地接入，Bearer 认证、原子去重
   env.py                    .env 读取、项目根、默认数据库路径
@@ -77,6 +78,8 @@ docs/                       使用指南、架构、评测、版本记录
 **安全**
 - Streamlit 只绑定 `127.0.0.1`（`.streamlit/config.toml` 与 `ui` 命令都要保持）：页面能启动屏幕捕捉。
 - Bridge API 固定 localhost、令牌至少 24 字符；截图只在进程内处理，不落盘、不发模型。
+- 采集的成本模型：每个检测周期只做遮挡检查 + 截图 + 亮字掩码（约 20 ms），OCR（约 0.9 s）只在 `FrameGate` 判定「停稳且换字」时跑一次。不要改回每帧 OCR 或「连续两次相同才保存」，实测召回会从 100% 掉到 24%。改 `subtitles.py` 的版面规则后，用本机评测帧回放对比（见 docs/capture-eval.zh-CN.md），帧不进仓库。
+- 推理模型的 `<think>` 只能在 `strip_reasoning`（流式）和 `clean_reply`（保存）里处理，新增生成入口也要走这两层。
 - 采集每帧先用 `covering_program` 判断字幕区域是否由 `CaptureProfile.game_process`（默认 `StarRail.exe`）显示，5 个探测点有一个不是就跳过该帧（状态 `paused`）。宁可漏帧也不把网页文字存成剧情；探测失败或非 Windows 时放行。查进程名用 Toolhelp 快照，不要改成 `OpenProcess`（反作弊进程会拒绝）。
 
 ## Streamlit 1.50 的坑（UI 改动前先读）
@@ -114,7 +117,7 @@ docs/                       使用指南、架构、评测、版本记录
 - 多人物模拟：证据可引用「可见事件 + 自己记忆的来源」；观察包泄漏阻断整轮，普通规则错误只让角色等待；LLM 策略 JSON 模式 + `DecisionDraft` 校验，12 类回退原因；`heuristic` 的种子影响对白与提问对象，`scripted` 固定不受种子影响。细节见 changelog。
 
 **已知缺口 / 下一步**
-- 真实游戏画面的 OCR 还没有系统测试（目前只验证了合成帧和单元测试）。
+- 真实游戏采集做过一次 14 分钟实机评测并据此重做（docs/capture-eval.zh-CN.md），但新采集器还没在实机上直接跑过：离线回放对白 104/104，线上短于约 1.5 秒的句子可能漏。
 - what-if 偶尔补出分支里没有的情节线；可以考虑加一个「只用已知事实」的自检步骤，或给评审加更细的扎根量表。
 - 评审本身有噪声：样本少的类别，同一提示词两次运行之间单项能差 0.2–0.3 分，比较版本时至少 `--repeat 2`，以确定性检查为主。
 - 没有游戏内悬浮窗，也没有多用户隔离（定位就是单机个人工具）。

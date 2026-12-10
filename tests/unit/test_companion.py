@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from astral_agents.companion import StoryStore, SubtitleBuffer, generate
+from astral_agents.companion import StoryStore, generate
 
 
 def test_branch_isolation_and_persistence(tmp_path):
@@ -20,26 +20,6 @@ def test_branch_isolation_and_persistence(tmp_path):
     assert len(exported["nodes"]) == 2
     assert exported["chats"] == []
     assert "我会等你" in reopened.export(one)
-
-
-def test_subtitle_stability_and_repeated_dialogue():
-    buffer = SubtitleBuffer()
-    assert buffer.push("等等") is None
-    assert buffer.push("等等，我们走吧") is None
-    assert buffer.push("等等，我们走吧") == "等等，我们走吧"
-    assert buffer.push("等等，我们走吧") is None
-    assert buffer.push("") is None
-    assert buffer.push("等等，我们走吧") is None
-    assert buffer.push("等等，我们走吧") == "等等，我们走吧"
-
-
-def test_subtitle_buffer_tolerates_ocr_jitter():
-    buffer = SubtitleBuffer()
-    assert buffer.push("三月七：你真的决定了吗？") is None
-    assert buffer.push("三月七：你真的决定了吗?") == "三月七：你真的决定了吗?"
-    assert buffer.push("三月七：你真的決定了吗？") is None  # same line, misread glyph
-    assert buffer.push("丹恒：该走了。") is None
-    assert buffer.push("丹恒：该走了。") == "丹恒：该走了。"
 
 
 def test_invalid_and_missing_credentials(tmp_path, monkeypatch):
@@ -220,3 +200,53 @@ def test_split_cast_and_branch_history_limit(tmp_path):
         store.chat(child if i % 2 else root, "丹恒", f"q{i}", f"a{i}")
     answers = [c["answer"] for c in store.branch_history([root, child], "丹恒", limit=4)]
     assert answers == ["a4", "a1", "a3", "a5"]
+
+
+@pytest.mark.parametrize("pieces", [
+    ["<think>先想想三月七会怎么说", "</think>\n\n我才不怕呢！"],
+    ["<thi", "nk>推理", "中</thi", "nk>我才不怕呢！"],
+    ["我才不", "怕呢！"],
+    ["<think>\n</think>", "我才不怕呢！"],
+])
+def test_reasoning_blocks_never_reach_the_answer(pieces):
+    from astral_agents.companion import clean_reply, strip_reasoning
+
+    streamed = "".join(strip_reasoning(iter(pieces)))
+    assert streamed.strip() == "我才不怕呢！"
+    assert clean_reply("".join(pieces)) == "我才不怕呢！"
+
+
+def test_clean_reply_handles_orphan_close_and_truncated_thinking():
+    from astral_agents.companion import clean_reply
+
+    # Templates that open the block in the prompt only emit the closing tag.
+    assert clean_reply("模型的推理……</think>\n丹恒点了点头。") == "丹恒点了点头。"
+    # Cut off by max tokens while still thinking: nothing usable, so the caller reports an error.
+    assert clean_reply("<think>还在想") == ""
+
+
+def test_live_stream_filters_reasoning_from_the_model(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from astral_agents import companion
+
+    def chunk(text):
+        return SimpleNamespace(choices=[SimpleNamespace(delta=SimpleNamespace(content=text))])
+
+    class Client:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        chat = SimpleNamespace(completions=SimpleNamespace(
+            create=lambda **kw: iter([chunk("<think>她"), chunk("会生气吗</think>"), chunk("哼，才没有！")])))
+
+    store = StoryStore(tmp_path / "think.sqlite")
+    node = store.add("开始", "三月七在列车上", "三月七")
+    monkeypatch.setattr(companion, "_client", lambda: Client())
+    monkeypatch.setattr(companion, "model_ready", lambda store: True)
+    monkeypatch.setattr(companion, "configured_model", lambda store: "local-reasoner")
+    monkeypatch.setattr(companion, "configured_protocol", lambda store: "chat")
+    assert companion.generate(store, node, "你生气了吗？", actor="三月七", live=True) == "哼，才没有！"
