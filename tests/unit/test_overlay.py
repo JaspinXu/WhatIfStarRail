@@ -219,3 +219,12 @@ def test_hotkey_listener_calls_back_on_wm_hotkey():
     finally:
         stop.set()
         thread.join(3)
+
+
+def test_snapshot_steps_through_the_captured_lines(tmp_path, offline):
+    api, store, (first, second, narration) = make_api(tmp_path)
+    fork = store.add("如果", "蒂玛没有收下书签。", "蒂玛·声波", "fork", second)
+    assert (api.snapshot()["node"]["prev"], api.snapshot()["node"]["next"]) == (second, None)
+    middle = api.snapshot(second)["node"]
+    assert (middle["prev"], middle["next"]) == (first, narration)  # the fork is not the next line
+    assert api.snapshot(fork)["node"]["next"] is None and api.snapshot(first)["node"]["prev"] is None

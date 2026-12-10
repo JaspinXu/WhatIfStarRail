@@ -99,12 +99,15 @@
         ? "还没有捕捉到台词。开始采集后，游戏里的对白会出现在这里。"
         : "先在工作室里框选字幕区域，再回来开始采集。";
       $("whatif-toggle").hidden = true;
+      $("prev").disabled = $("next").disabled = true;
       renderCast([]);
       renderTerms([]);
       renderThreadEmpty(snap);
       return;
     }
     $("whatif-toggle").hidden = false;
+    $("prev").disabled = !node.prev;
+    $("next").disabled = !node.next;
     state.nodeId = node.id;
     $("speaker").textContent = node.kind === "capture" ? node.speaker : node.title;
     $("line").textContent = node.line;
@@ -289,7 +292,11 @@
     $("input").addEventListener("keydown", (e) => {
       if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); }
     });
-    document.addEventListener("keydown", (e) => { if (e.key === "Escape") api.collapse(); });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") api.collapse();
+      const typing = e.target.closest && e.target.closest("textarea, input");
+      if (!typing && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { e.preventDefault(); step(e.key === "ArrowLeft" ? -1 : 1); }
+    });
     $("collapse").addEventListener("click", () => api.collapse());
     $("studio").addEventListener("click", () => api.open_studio());
     let armed = null;
@@ -306,6 +313,8 @@
       if (!r.ok) flash(r.error);
       refresh();
     });
+    $("prev").addEventListener("click", () => step(-1));
+    $("next").addEventListener("click", () => step(1));
     $("follow").addEventListener("click", () => {
       state.follow = !state.follow;
       if (state.follow) state.nodeId = null;
@@ -315,6 +324,16 @@
       state.whatif = !state.whatif; syncComposer(); state.threadKey = ""; refresh(); $("input").focus();
     });
     syncComposer();
+  }
+
+  // Walk the captured lines; stepping onto the newest line resumes following the game.
+  function step(direction) {
+    const node = state.snap && state.snap.node;
+    const target = node && (direction < 0 ? node.prev : node.next);
+    if (!target) return;
+    state.follow = target === state.snap.latest;
+    state.nodeId = state.follow ? null : target;
+    refresh();
   }
 
   function loop() {

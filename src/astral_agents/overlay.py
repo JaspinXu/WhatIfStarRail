@@ -105,9 +105,13 @@ class OverlayApi:
 
     def _node_view(self, node):
         speaker, line = parse_speaker(node["content"]) if node["kind"] == "capture" else ("", "")
+        lineage = self._store.lineage(node["id"])
+        # Stepping only walks the captured timeline: back to the parent, forward to the next captured line.
+        following = (c["id"] for c in self._store.children(node["id"]) if c["kind"] == node["kind"] == "capture")
         return {"id": node["id"], "title": node["title"], "kind": node["kind"],
                 "speaker": speaker, "line": line or node["content"][:600], "cast": self._scene_cast(node),
-                "terms": self._glossary(node), "recap": context_window(self._store, self._store.lineage(node["id"]))[0]}
+                "terms": self._glossary(node), "recap": context_window(self._store, lineage)[0],
+                "prev": node["parent"], "next": next(following, None)}
 
     def _glossary(self, node):
         key = (node["id"], self._store.setting("lore_progress", ""))

@@ -108,6 +108,12 @@ button { cursor: pointer; border: 0; background: none; }
 }
 .follow[aria-pressed="true"] { border-color: rgba(88, 214, 199, .5); color: var(--cyan); }
 .whatif-toggle:hover, .follow:hover, .moment-tools .action:hover { color: var(--text); border-color: var(--line-hover, #3c4866); }
+.step {
+  width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--rule); color: var(--muted);
+  font-size: 16px; line-height: 1; display: grid; place-items: center; padding: 0 0 2px;
+}
+.step:hover:not(:disabled) { color: var(--text); border-color: var(--line-hover, #3c4866); }
+.step:disabled { opacity: .3; cursor: default; }
 .whatif-toggle[aria-pressed="true"] { border-color: var(--gold); color: var(--gold-2); background: rgba(220, 194, 147, .08); }
 
 /* Who to talk to. */
