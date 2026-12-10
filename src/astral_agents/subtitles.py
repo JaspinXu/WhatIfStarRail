@@ -214,12 +214,13 @@ def read_subtitle(frame, engine, confidence=0.75):
     height, width = frame.shape[:2]
     subtitle, zoom_from = assemble(engine(frame)[0], width, height, confidence)
     if zoom_from is not None and height - int(zoom_from) >= 16:
-        import cv2
+        import numpy as np
+        from PIL import Image
 
         # Only short lines go undetected, and they are centred: zoom the middle half so
         # the 2× image stays under the detector's size limit instead of being shrunk back.
-        below = frame[int(zoom_from):, width // 4: width - width // 4]
-        big = cv2.resize(below, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)
+        below = Image.fromarray(np.ascontiguousarray(frame[int(zoom_from):, width // 4: width - width // 4]))
+        big = np.asarray(below.resize((below.width * 2, below.height * 2), Image.Resampling.BICUBIC))
         line, _ = assemble(engine(big)[0], big.shape[1], big.shape[0], RELAXED,
                            speaker_allowed=False)
         subtitle = Subtitle(subtitle.speaker, line.line)
