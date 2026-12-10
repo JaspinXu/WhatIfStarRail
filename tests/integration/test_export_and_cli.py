@@ -1,11 +1,15 @@
 import io
 import json
+import os
+import subprocess
+import sys
 import zipfile
 from pathlib import Path
 
+import pytest
 from typer.testing import CliRunner
 
-from astral_agents.cli import app
+from astral_agents.cli import _ensure_unicode_output, app
 from astral_agents.domain.models import (
     ActionIntent,
     ActionType,
@@ -127,6 +131,33 @@ def test_cli_validate_and_one_round_run(tmp_path: Path) -> None:
     assert database.exists()
     # Follow-up hints must point at the same database, or they fail.
     assert f"-d {database}" in result.output
+
+
+@pytest.mark.parametrize(
+    ("args", "expected"),
+    [(["validate"], "配置有效"), (["--help"], "星铁如果说")],
+)
+def test_cli_output_survives_a_pipe_that_cannot_encode_chinese(args, expected) -> None:
+    # English-locale Windows encodes redirected stdout as cp1252; printing Chinese crashed.
+    # --help matters on its own: Click prints it before any group callback runs.
+    env = {**os.environ, "PYTHONIOENCODING": "cp1252"}
+    result = subprocess.run(
+        [sys.executable, "-m", "astral_agents.cli", *args],
+        capture_output=True,
+        env=env,
+        timeout=120,
+    )
+
+    assert result.returncode == 0, result.stderr.decode("utf-8", "replace")
+    assert expected in result.stdout.decode("utf-8")
+
+
+def test_cli_keeps_streams_that_already_encode_chinese() -> None:
+    stream = io.TextIOWrapper(io.BytesIO(), encoding="gbk")
+
+    _ensure_unicode_output([stream])
+
+    assert stream.encoding == "gbk"
 
 
 def _single_run_id(database: Path) -> str:

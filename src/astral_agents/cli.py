@@ -34,6 +34,23 @@ app = typer.Typer(
 console = Console()
 
 
+def _ensure_unicode_output(streams=None) -> None:
+    """Switch stdout/stderr to UTF-8 when their encoding cannot represent Chinese.
+
+    Redirected output on English-locale Windows is encoded as cp1252, so every
+    Chinese line raised UnicodeEncodeError. Interactive consoles are unaffected,
+    and streams that already handle Chinese (UTF-8, GBK) are left untouched.
+    """
+    for stream in streams if streams is not None else (sys.stdout, sys.stderr):
+        encoding = getattr(stream, "encoding", None)
+        if not encoding or not hasattr(stream, "reconfigure"):
+            continue
+        try:
+            "星铁".encode(encoding)
+        except (UnicodeEncodeError, LookupError):
+            stream.reconfigure(encoding="utf-8")
+
+
 @app.callback()
 def _load_env() -> None:
     """Read the project .env before any command; shell variables take precedence.
@@ -511,5 +528,11 @@ def ui(
     )
 
 
-if __name__ == "__main__":
+def main() -> None:
+    """Console-script entry: fix the output encoding before Click prints anything, even --help."""
+    _ensure_unicode_output()
     app()
+
+
+if __name__ == "__main__":
+    main()

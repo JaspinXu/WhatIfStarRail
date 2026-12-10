@@ -9,7 +9,8 @@ Capture the moment, talk to the characters, and explore what happens when the st
 
 <p>
 <a href="https://github.com/JaspinXu/WhatIfStarRail/stargazers"><img src="https://img.shields.io/github/stars/JaspinXu/WhatIfStarRail?style=flat&logo=github&label=Stars&color=E9C46A" alt="GitHub stars"></a>
-<img src="https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white" alt="Python 3.11">
+<a href="https://github.com/JaspinXu/WhatIfStarRail/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/JaspinXu/WhatIfStarRail/ci.yml?branch=main&label=CI&logo=githubactions&logoColor=white" alt="CI status"></a>
+<img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white" alt="Python 3.11+">
 <img src="https://img.shields.io/badge/UI-Streamlit-FF4B4B?logo=streamlit&logoColor=white" alt="Streamlit">
 <img src="https://img.shields.io/badge/Storage-SQLite-003B57?logo=sqlite&logoColor=white" alt="SQLite">
 <img src="https://img.shields.io/badge/OCR-RapidOCR-58D6C7" alt="RapidOCR">
@@ -91,7 +92,7 @@ Capture the moment, talk to the characters, and explore what happens when the st
 
 ## 快速启动
 
-需要 **Python 3.11**，建议在独立虚拟环境中安装。从激活的环境执行：
+需要 **Python 3.11 或更高**（CI 在 Windows 与 Linux 上测试 3.11 和 3.15），建议在独立虚拟环境中安装。从激活的环境执行：
 
 ```bash
 git clone https://github.com/JaspinXu/WhatIfStarRail.git
@@ -189,6 +190,8 @@ python -m pytest
 python -m ruff check .
 whatifstarrail eval-companion -m 生成模型 --judge 评审模型   # 需要模型密钥
 ```
+
+前两条每次推送到 `main` 和每个 Pull Request 都由 [GitHub Actions](.github/workflows/ci.yml) 自动运行，覆盖 Windows 与 Linux、Python 3.11 与 3.15，安装依赖范围内的最新版本。`eval-companion` 要调用付费模型，不放进 CI。
 
 `eval-companion` 用 [14 个场景用例](evals/companion_cases.yaml) 测伴游生成：长度、纯文本、标题、不泄露旁支与未来剧情、不执行 OCR 注入等确定性检查，加上由另一个模型按人物、扎根、文笔三项打分。结果与方法见 [伴游生成评测](docs/eval-companion.zh-CN.md)。
 

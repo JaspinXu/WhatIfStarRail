@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# The workflow only reads the repository; no token write access is needed.
+permissions:
+  contents: read
+
+# A newer push to the same PR supersedes the running check; every main commit keeps its result.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lint:
+    name: Ruff
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - name: Install ruff (same range as the dev extra)
+        run: python -m pip install "ruff>=0.3,<1"
+      - name: Lint
+        run: ruff check --output-format=github .
+
+  test:
+    name: Tests · ${{ matrix.os }} · py${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # 3.11 is the declared floor and the dev environment; 3.15 is the newest stable release.
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.11", "3.15"]
+    # PYTHONUTF8 is deliberately left unset: the Windows runner's cp1252 locale should
+    # surface file or console I/O that silently depends on a UTF-8 default.
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      # The capture extra (onnxruntime, screen grabbing) is not installed: tests use fakes for it.
+      - name: Install
+        run: python -m pip install -e ".[dev,llm]"
+      - name: Console scripts
+        run: |
+          whatifstarrail --help
+          astral validate
+      - name: Tests
+        run: python -m pytest -ra

@@ -48,6 +48,7 @@ evals/companion_cases.yaml  伴游评测用例
 prompts/character_decision/ 模拟器角色决策提示词（按版本号存文件）
 scenarios/sealed_transport/ 内置原创场景
 tests/unit|integration|ui   pytest；ui 用 streamlit AppTest
+.github/workflows/ci.yml    CI：ruff + pytest，Windows/Linux × 3.11/3.15
 docs/                       使用指南、架构、评测、版本记录
 ```
 
@@ -89,6 +90,9 @@ docs/                       使用指南、架构、评测、版本记录
 ## 测试与验证习惯
 
 - 提交前跑 `python -m pytest -q` 与 `python -m ruff check .`，两者都要干净。
+- CI（`.github/workflows/ci.yml`）在每次推送 `main` 和每个 PR 上跑 ruff 与 pytest：Ubuntu / Windows × Python 3.11 / 3.15，装依赖范围内的**最新版本**（本机是 Streamlit 1.50、openai 1.59.6，CI 是最新版），所以 CI 才是新版依赖的检验；推送后用 `gh run watch` 看结果，红了先修再做别的。
+- CI 故意不设 `PYTHONUTF8`：Windows runner 是 cp1252，能暴露依赖 UTF-8 默认值的读写。读写文本文件一律显式写 `encoding="utf-8"`。
+- CLI 入口是 `astral_agents.cli:main`（不是 `app`）：它先把无法编码中文的 stdout/stderr 切到 UTF-8，再交给 Click，否则英文 Windows 上重定向输出或 `--help` 会崩。
 - 页面改动要在浏览器里实际打开看（`whatifstarrail ui`，访问 `http://127.0.0.1:8501/?mode=companion`），不要只信 AppTest。
 - 用临时数据库验证时，设置 `ASTRAL_COMPANION_DATABASE` / `ASTRAL_DATABASE` 指到仓库外，别污染 `runs/`。相对路径会以项目根目录为准。
 - 评测结果文件写到仓库外（`--out`），仓库只保留用例和报告。
@@ -99,7 +103,9 @@ docs/                       使用指南、架构、评测、版本记录
 - 仓库保持干净：不提交临时脚本、评测原始输出、数据库、截图等过程文件；`runs/`、`exports/` 只保留 `.gitkeep`。
 - 根目录 `CLAUDE.md` 只有一行 `@AGENTS.md`，规则都写在本文件。会话结束前更新本文件的「当前状态」，较长的历史写进 `docs/changelog.zh-CN.md`。
 
-## 当前状态（v0.3.0）
+## 当前状态（v0.3.0，之后加了 CI）
+
+- 已发 GitHub Release v0.3.0；之后的改动（CI、CLI 输出编码修复、SPDX 许可证写法）记在 changelog 的「未发布」一节，下次升版本号时一起发版（tag + 中文发版说明，格式照 v0.2.0 / v0.3.0）。
 
 - 伴游：五个工作区、受控导航、「如果，这一次不一样」改写主线、流式对话与续演、分支地图、模型标题、说话人识别、模糊稳帧、协议自动识别与测试连接、`.env` 配置、仅本机监听。
 - 评测：14 个用例，DeepSeek / Qwen 交叉评审；确定性检查全部 100%，what-if 的「扎根」分（不越出当前分支自行编造）仍是最弱项，约 3.75–4.0 / 5；DeepSeek 对话变短后文笔分比原版低约 0.3（有意取舍）。数据见 [docs/eval-companion.zh-CN.md](docs/eval-companion.zh-CN.md)。

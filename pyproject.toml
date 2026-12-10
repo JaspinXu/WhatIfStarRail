@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=69"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,7 +8,8 @@ version = "0.3.0"
 description = "WhatIfStarRail / 星铁如果说: a story companion for Honkai: Star Rail / 崩坏：星穹铁道."
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{ name = "WhatIfStarRail contributors" }]
 dependencies = [
   "pydantic>=2.8,<3",
@@ -31,8 +32,8 @@ dev = [
 ]
 
 [project.scripts]
-whatifstarrail = "astral_agents.cli:app"
-astral = "astral_agents.cli:app"
+whatifstarrail = "astral_agents.cli:main"
+astral = "astral_agents.cli:main"
 
 [project.urls]
 Repository = "https://github.com/JaspinXu/WhatIfStarRail"

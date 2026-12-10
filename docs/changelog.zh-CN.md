@@ -1,5 +1,11 @@
 # 版本记录
 
+## 未发布
+
+- **CI**：新增 GitHub Actions，每次推送 `main` 和每个 PR 自动运行 ruff 与全部测试，覆盖 Ubuntu / Windows × Python 3.11 / 3.15，安装依赖范围内的最新版本（发版前在本地模拟过：Streamlit 1.68、openai 2.54 下全部通过）。README 增加 CI 徽章，Python 要求写明为 3.11 及以上。
+- **CLI 输出编码**：英文系统的 Windows 上，把输出重定向到文件或管道时（例如 `whatifstarrail metrics > out.txt`），stdout 编码是 cp1252，一打印中文就报 `UnicodeEncodeError`；顶层 `--help` 也一样。新增入口 `cli:main`，在 Click 打印任何内容前把无法编码中文的输出流切到 UTF-8；已经能编码中文的流（UTF-8、GBK）保持不动。`whatifstarrail` 与 `astral` 两个命令都改指向它，并补了子进程回归测试。
+- **打包**：`project.license` 改为 SPDX 字符串 `"MIT"` 并声明 `license-files`，构建依赖提到 `setuptools>=77`。旧的表格写法会在 2027-02-18 之后被 setuptools 拒绝构建。
+
 ## v0.3.0 · 2026-12-07 · 评测驱动的整体打磨
 
 对代码、界面和生成内容做了一次整体审查。伴游部分用真实模型做了评测，按数据改提示词；界面在浏览器里逐项验证。
