@@ -32,7 +32,7 @@ from astral_agents.companion import (
 )
 from astral_agents.companion_models import CaptureProfile, CharacterCard, StoryArchive
 from astral_agents.lore import RELATION_NAMES, TYPE_LABELS, branch_progress, default_lore
-from astral_agents.screen_owner import covering_program
+from astral_agents.screen_owner import covering_program, friendly_name
 
 ROOT = Path(__file__).resolve().parents[1]
 MAX_ARCHIVE = 8 * 1024 * 1024
@@ -367,13 +367,17 @@ def capture_settings(store, service):
                                      "不会把网页文字当成台词。多个用逗号分隔，留空则不检查（云游戏、模拟器等）。")
             a, b = st.columns(2)
             interval = a.slider("画面检测间隔（秒）", .25, 2.0, float(min(max(saved.interval, .25), 2.0)), .25,
-                                help="每隔这么久比对一次字幕区域的像素（几毫秒）；只有字幕换了才跑 OCR。"
-                                     "0.5 秒能跟上自动播放，调大会漏掉一闪而过的短句。")
+                                help="每隔这么久比对一次字幕区域的像素（几毫秒）；只有字幕换了才跑 OCR，"
+                                     "OCR 在另一个线程排队，不耽误下一次检测。0.25 秒连快速点击也跟得上，"
+                                     "调大会漏掉一闪而过的短句。")
             confidence = b.slider("最低识别置信度", .1, 1.0, saved.confidence, .05)
+            choices = st.checkbox("采集对话选项", value=saved.choices,
+                                  help="对话里出现选项时，记下你选的那一句（开拓者说的话），没选的留作「如果」的提示。"
+                                       "按选项框的高亮判断选了哪一项，没有高亮时看鼠标位置；只读取，不操作游戏。")
             if st.form_submit_button("保存采集配置", width="stretch"):
                 try:
                     profile = CaptureProfile(**coords, interval=interval, confidence=confidence,
-                                             cast=cast, game_process=game)
+                                             cast=cast, game_process=game, choices=choices)
                 except ValueError:
                     st.error("请检查区域尺寸、坐标和在场人物。")
                 else:
@@ -405,7 +409,7 @@ def capture_settings(store, service):
                 profile = CaptureProfile.model_validate(store.setting("capture_profile", {}))
                 blocker = wait_for_game(profile)
                 if blocker:
-                    st.warning(f"字幕区域现在显示的是 `{blocker}`，不是游戏。单屏时点「预览区域」后 "
+                    st.warning(f"字幕区域现在显示的是「{friendly_name(blocker)}」，不是游戏。单屏时点「预览区域」后 "
                                f"{PREVIEW_WAIT} 秒内切回游戏，游戏画面一出现就会自动截取。")
                 else:
                     with mss.mss() as screen:
@@ -439,7 +443,7 @@ def capture_status(service, store):
     if status["error"]:
         st.error(status["error"])
     elif status["state"] == "paused":
-        st.info(f"字幕区域现在显示的是 `{status['blocker']}`，不是游戏，已暂停识别；切回游戏后自动继续。")
+        st.info(f"字幕区域现在显示的是「{friendly_name(status['blocker'])}」，不是游戏，已暂停识别；切回游戏后自动继续。")
     if not status["error"] and status["last_text"]:
         st.markdown('<div class="timeline-item"><div class="time">最近识别 · ' +
                     esc((status["last_seen"] or "")[:19].replace("T", " ")) + ' UTC</div><div class="line">' +

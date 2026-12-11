@@ -76,7 +76,7 @@ def test_public_surface_hides_internals(tmp_path, offline):
     # pywebview exposes every public attribute to the page; only the API methods may be public.
     public = {name for name in dir(api) if not name.startswith("_")}
     assert public == {"snapshot", "chats", "ask", "whatif", "toggle_capture", "toggle_panel", "collapse",
-                      "drag_start", "drag_by", "drag_end", "open_studio", "quit"}
+                      "drag_start", "drag_by", "drag_end", "open_studio", "quit", "read_screen", "undo_read"}
 
 
 def test_ask_streams_and_saves_the_reply_on_the_branch(tmp_path, offline):
@@ -120,7 +120,9 @@ def test_whatif_creates_a_fork_and_leaves_the_original(tmp_path, offline):
     assert node["kind"] == "fork" and node["parent"] == second
     assert node["content"].startswith("如果：如果苏鲁支没有离开")
     assert store.node(second)["content"] == before
-    assert api.snapshot(fork)["node"]["kind"] == "fork"
+    view = api.snapshot(fork)["node"]
+    assert view["kind"] == "fork" and view["line"] == "如果：如果苏鲁支没有离开"
+    assert view["story"] and not view["story"].startswith("如果")  # the story is read in the thread
 
 
 def test_generation_errors_are_reported_not_saved(tmp_path, offline, monkeypatch):
@@ -207,15 +209,16 @@ def test_parse_hotkey_rejects_unusable_keys(text):
 def test_hotkey_listener_calls_back_on_wm_hotkey():
     import ctypes
 
-    from astral_agents.overlay import _listen_hotkey
+    from astral_agents.overlay import _listen_hotkeys
 
-    called, stop = threading.Event(), threading.Event()
-    thread = threading.Thread(target=_listen_hotkey, args=("Ctrl+Alt+Shift+F24", called.set, stop))
+    first, second, stop = threading.Event(), threading.Event(), threading.Event()
+    bindings = {"Ctrl+Alt+Shift+F24": first.set, "Ctrl+Alt+Shift+F23": second.set}
+    thread = threading.Thread(target=_listen_hotkeys, args=(bindings, stop))
     thread.start()
     try:
         time.sleep(.3)
-        ctypes.windll.user32.PostThreadMessageW(thread.native_id, 0x0312, 1, 0)  # WM_HOTKEY
-        assert called.wait(3)
+        ctypes.windll.user32.PostThreadMessageW(thread.native_id, 0x0312, 2, 0)  # WM_HOTKEY, the second key
+        assert second.wait(3) and not first.is_set()
     finally:
         stop.set()
         thread.join(3)
@@ -276,3 +279,48 @@ def test_collapsing_returns_focus_to_the_window_before_the_orb_click(tmp_path, o
     api.toggle_panel()
     api.collapse()
     assert focused == [222]
+
+
+def test_the_orb_starts_left_and_the_panel_stays_above_the_subtitles(tmp_path, offline):
+    api, store, _ = make_api(tmp_path)
+    api._screen = (1920, 1080)
+    # Star Rail keeps the left edge clear in dialogue; choices and the party list are on the right.
+    assert api._orb_position() == (12, 540)
+    x, y, w, h = api._panel_rect()
+    assert (x, w, h) == (12, 392, 640) and y + h <= 1080 - 12
+    store.save_setting("capture_profile", CaptureProfile(left=230, top=756, width=1459, height=259).model_dump())
+    x, y, w, h = api._panel_rect()
+    assert y + h <= 756 - 12 and h == 640  # the game's own subtitle stays readable
+    store.save_setting("capture_profile", CaptureProfile(left=100, top=500, width=1000, height=200).model_dump())
+    assert api._panel_rect()[1:] == (12, 392, 476)  # shorter rather than covering the line
+    store.save_setting("overlay_orb", {"x": 1850, "y": 410})
+    x, *_ = api._panel_rect()
+    assert x == 1850 + 58 - 392  # opens towards the middle, clear of the region on the right
+
+
+def test_reading_the_screen_saves_a_note_that_can_be_taken_back(tmp_path, offline, monkeypatch):
+    import numpy as np
+
+    api, store, (_, _, narration) = make_api(tmp_path)
+    store.save_setting("capture_timeline", "t")  # set when capture starts: the read joins the live story
+    screen = {"left": 0, "top": 0, "width": 1920, "height": 1080}
+    monkeypatch.setattr(api, "_look", lambda profile, region: (screen, np.zeros((1080, 1920, 3), np.uint8), None))
+
+    def box(x, y, text, score=0.99):
+        return [[[x, y], [x + 400, y], [x + 400, y + 30], [x, y + 30]], text, score]
+
+    results = [box(888, 853, "#27鲁珀特"), box(625, 889, "天才俱乐部#27号会员，自号「帝皇」。"),
+               box(37, 1041, "UID:100000001"), box(1709, 401, "大丽花"), box(56, 13, "生研院"), box(77, 960, "Enter")]
+    api._engine = lambda frame: (results, None)
+    read = api.read_screen()
+    assert read["ok"] and read["text"] == "#27鲁珀特\n天才俱乐部#27号会员，自号「帝皇」。"  # no UID, no HUD
+    node = store.node(read["node"])
+    assert node["parent"] == narration and node["content"].startswith("【画面】")
+    view = api.snapshot()["node"]
+    assert view["speaker"] == "画面文字" and view["line"].startswith("#27鲁珀特")
+    assert api.undo_read(read["node"])["ok"] and store.latest("capture")["id"] == narration
+    assert not api.undo_read(narration)["ok"]  # only this session's reads
+
+    monkeypatch.setattr(api, "_look", lambda profile, region: (screen, None, "msedge.exe"))
+    blocked = api.read_screen()
+    assert not blocked["ok"] and "Edge 浏览器" in blocked["error"]

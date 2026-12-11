@@ -221,7 +221,8 @@ class StoryStore:
 
     def ingest(self, event):
         """Atomic idempotency and timeline append shared by OCR and HTTP adapters."""
-        payload = event.model_dump_json()
+        # Events without options keep the payload they always had: retries stay idempotent.
+        payload = event.model_dump_json(exclude=None if event.options else {"options"})
         with self.connect() as db:
             db.execute("BEGIN IMMEDIATE")
             prior = db.execute("SELECT node,payload FROM ingest_events WHERE source=? AND event_id=?",
@@ -240,6 +241,12 @@ class StoryStore:
             db.execute("INSERT INTO ingest_events VALUES (?,?,?,?,?)",
                        (event.source, event.event_id, event.timeline, payload, node_id))
         return node_id, True
+
+    def capture_options(self, node_id):
+        """The replies a captured choice did not take (empty for other nodes)."""
+        with self.connect() as db:
+            row = db.execute("SELECT payload FROM ingest_events WHERE node=?", (node_id,)).fetchone()
+        return json.loads(row["payload"]).get("options", []) if row else []
 
     def chats(self, node_id, actor):
         with self.connect() as db:

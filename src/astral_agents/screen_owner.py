@@ -38,6 +38,38 @@ def region_owners(region: Region) -> list[str] | None:
         return None
 
 
+_FRIENDLY = {
+    "explorer.exe": "桌面或文件夹窗口", "windowsterminal.exe": "终端", "cmd.exe": "命令行窗口",
+    "powershell.exe": "PowerShell", "pwsh.exe": "PowerShell", "chrome.exe": "Chrome 浏览器",
+    "msedge.exe": "Edge 浏览器", "firefox.exe": "Firefox 浏览器", "code.exe": "VS Code",
+    "weixin.exe": "微信", "wechat.exe": "微信", "qq.exe": "QQ", "discord.exe": "Discord",
+    "steamwebhelper.exe": "Steam", "obs64.exe": "OBS", "taskmgr.exe": "任务管理器",
+}
+
+
+def pointer() -> tuple[int, int] | None:
+    """Where the mouse pointer is (GetCursorPos: a read, not a hook or input), or None."""
+    if sys.platform != "win32":
+        return None
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        point = wintypes.POINT()
+        if ctypes.windll.user32.GetCursorPos(ctypes.byref(point)):
+            return point.x, point.y
+    except (AttributeError, OSError):
+        pass
+    return None
+
+
+def friendly_name(program: str) -> str:
+    """What a player calls the window covering the game: "终端", not WindowsTerminal.exe."""
+    if not program:
+        return ""
+    return _FRIENDLY.get(program.casefold(), program[:-4] if program.casefold().endswith(".exe") else program)
+
+
 def covering_program(
     region: Region,
     games: Iterable[str],

@@ -120,6 +120,10 @@ class Lore:
         ordered = sorted(patterns, key=len, reverse=True)  # longest first: 丹恒·饮月 before 丹恒
         self._regex = re.compile("|".join(map(re.escape, ordered))) if ordered else None
 
+    def people(self) -> set[str]:
+        """Every name and alias of a character."""
+        return {name for e in self._all if e.type == "character" for name in e.names}
+
     @classmethod
     def load(cls, root: Path = LORE_DIR) -> Lore:
         entities = []

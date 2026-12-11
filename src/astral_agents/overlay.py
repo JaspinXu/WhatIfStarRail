@@ -39,13 +39,23 @@ from astral_agents.companion import (
     stream_generate,
     tidy,
 )
-from astral_agents.companion_models import CaptureProfile
+from astral_agents.companion_models import CaptureProfile, IngestEvent
 from astral_agents.lore import glossary
+from astral_agents.screen_owner import covering_program, friendly_name
+from astral_agents.subtitles import grab, ocr_engine, screen_lines
 
 ORB = 58
 PANEL = (392, 640)
+MIN_PANEL_HEIGHT = 420
+STORY_LIMIT = 12000
 MARGIN = 12
+# Star Rail keeps the left edge clear in dialogue (choices sit right of centre, the party
+# list on the right edge in the open world), so the orb starts there, halfway down.
+ORB_HOME = (MARGIN, 0.5)
 HOTKEY = "Ctrl+Shift+X"
+READ_HOTKEY = "Ctrl+Shift+Z"
+SCREEN_MARK = "【画面】"  # a saved screen read: text the game showed outside the subtitles
+SCREEN_LIMIT = 2000
 STUDIO_PORT = 8501
 UI_DIR = Path(__file__).with_name("overlay_ui")
 PLAYER = {"开拓者", "星", "穹", "玩家"}
@@ -74,6 +84,9 @@ class OverlayApi:
         self._drag_origin = None
         self._screen = (1920, 1080)
         self._busy = threading.Lock()
+        self._reading = threading.Lock()
+        self._engine = None
+        self._read_nodes = set()  # screen reads of this session, which may be taken back
         self._terms = {}  # (node id, progress setting) -> glossary of the node on screen
 
     # ------------------------------------------------------------------ state
@@ -93,8 +106,9 @@ class OverlayApi:
             "capture": {
                 "running": running,
                 "state": status["state"] if running else "stopped",
-                "saved": status["saved"], "reads": status.get("reads", 0),
-                "latency": status["latency_ms"], "blocker": status["blocker"], "error": status["error"],
+                "saved": status["saved"], "reads": status.get("reads", 0), "backlog": status.get("backlog", 0),
+                "latency": status["latency_ms"], "blocker": friendly_name(status["blocker"]),
+                "error": status["error"],
                 "elsewhere": "" if running else self._service.remote_owner(),
                 "configured": self._store.setting("capture_profile") is not None,
             },
@@ -113,17 +127,27 @@ class OverlayApi:
             return None
 
     def _path(self, node_id):
-        if self._lineage[0] != node_id:
-            self._lineage = (node_id, self._store.lineage(node_id))
-        return self._lineage[1]
+        cached = self._lineage  # snapshot() and chats() run on different pywebview threads
+        if cached[0] != node_id:
+            cached = (node_id, self._store.lineage(node_id))
+            self._lineage = cached
+        return cached[1]
 
     def _node_view(self, node):
-        speaker, line = _speaker_of(node) if node["kind"] == "capture" else ("", "")
+        if node["kind"] == "capture" and node["content"].startswith(SCREEN_MARK):
+            speaker, line, story = "画面文字", node["content"][len(SCREEN_MARK):].strip()[:600], ""
+        elif node["kind"] == "capture":
+            (speaker, line), story = _speaker_of(node), ""
+            line = line or node["content"][:600]
+        else:  # a fork or continuation: the premise on top, the story readable in the thread
+            speaker, line, story = "", *_premise(node["content"])
         lineage = self._path(node["id"])
         # Stepping only walks the captured timeline: back to the parent, forward to the next captured line.
         following = (c["id"] for c in self._store.children(node["id"]) if c["kind"] == node["kind"] == "capture")
         return {"id": node["id"], "title": node["title"], "kind": node["kind"],
-                "speaker": speaker, "line": line or node["content"][:600], "cast": self._scene_cast(lineage),
+                "speaker": speaker, "line": line, "story": story[:STORY_LIMIT], "cast": self._scene_cast(lineage),
+                # A captured choice: the replies not taken are ready-made "what if"s.
+                "options": self._store.capture_options(node["id"]) if node["kind"] == "capture" else [],
                 "terms": self._glossary(node, lineage), "recap": context_window(self._store, lineage)[0],
                 "prev": node["parent"], "next": next(following, None)}
 
@@ -248,6 +272,72 @@ class OverlayApi:
             return {"ok": False, "error": str(exc) if isinstance(exc, ValueError) else describe_error(exc)}
         return {"ok": True}
 
+    # ------------------------------------------------------------ screen text
+
+    def read_screen(self):
+        """Read the text the game shows now (a letter, a loading tip, a quest, a comic) and
+        save it on the live story as one note. One full-screen OCR, about 2 s."""
+        if not self._reading.acquire(blocking=False):
+            return {"ok": False, "error": "正在读取画面，请稍候"}
+        try:
+            saved = self._store.setting("capture_profile")
+            profile = CaptureProfile.model_validate(saved) if saved else CaptureProfile(cast="开拓者")
+            region = profile.region() if saved else None
+            screen, frame, blocker = self._look(profile, region)
+            if blocker:
+                return {"ok": False, "error": f"画面上是「{friendly_name(blocker)}」，不是游戏：切回游戏再读"}
+            skip = region and {**region, "left": region["left"] - screen["left"], "top": region["top"] - screen["top"]}
+            lines = screen_lines(self._ocr()(frame)[0], screen["width"], screen["height"], skip)
+            if not lines:
+                return {"ok": False, "error": "画面上没有读到字幕以外的文字"}
+            text = "\n".join(lines)[:SCREEN_LIMIT]
+            timeline = self._store.setting("capture_timeline")
+            if not timeline:
+                timeline = uuid4().hex
+                self._store.save_setting("capture_timeline", timeline)
+            event = IngestEvent(source="desktop-ocr", event_id=uuid4().hex, timeline=timeline,
+                                title=f"画面 · {lines[0][:30]}", text=f"{SCREEN_MARK}\n{text}", cast=profile.cast)
+            node_id, _ = self._store.ingest(event)
+            self._read_nodes.add(node_id)
+            return {"ok": True, "node": node_id, "text": text}
+        except Exception as exc:
+            return {"ok": False, "error": f"读取画面失败（{type(exc).__name__}），请稍后再试"}
+        finally:
+            self._reading.release()
+
+    def undo_read(self, node_id):
+        """Take back a screen read of this session, while nothing came after it."""
+        if node_id not in self._read_nodes:
+            return {"ok": False, "error": "只能撤销这次读到的画面"}
+        try:
+            self._store.delete_leaf(node_id)
+        except (ValueError, KeyError):
+            return {"ok": False, "error": "后面已经有新的剧情，不能撤销了，可以在工作室里删除"}
+        self._read_nodes.discard(node_id)
+        return {"ok": True}
+
+    def _look(self, profile, region):
+        """(screen, frame, blocker): the game's monitor and its pixels, unless another program covers it."""
+        from astral_agents.choices import screen_of
+
+        monitor = screen_of(region or {"left": 0, "top": 0, "width": 1, "height": 1})
+        screen = {key: monitor[key] for key in ("left", "top", "width", "height")}
+        middle = {"left": screen["left"] + screen["width"] // 4, "top": screen["top"] + screen["height"] // 4,
+                  "width": screen["width"] // 2, "height": screen["height"] // 2}
+        blocker = covering_program(middle, profile.game_processes())
+        return screen, None if blocker else grab(screen), blocker
+
+    def _ocr(self):
+        if self._engine is None:
+            self._engine = ocr_engine()
+        return self._engine
+
+    def _read_from_hotkey(self):
+        result = self.read_screen()
+        if not self._expanded:
+            self._set_expanded(True, focus=False)  # show the result; the game keeps the keyboard
+        self._emit("screen", "", result)
+
     # ----------------------------------------------------------------- window
 
     def toggle_panel(self):
@@ -266,9 +356,9 @@ class OverlayApi:
             # Clicking the orb already made us the foreground window; go back to what was before.
             current = _foreground()
             self._previous_foreground = current if current and current != self._own_handle() else self._outside
-            x, y = self._panel_origin()
+            x, y, panel_w, panel_h = self._panel_rect()
             _shape(window, None)
-            window.resize(*PANEL)
+            window.resize(panel_w, panel_h)
             window.move(x, y)
             if focus:
                 _focus(window)
@@ -300,17 +390,34 @@ class OverlayApi:
     def _orb_position(self):
         saved = self._store.setting("overlay_orb") or {}
         width, height = self._screen
-        x = saved.get("x", width - ORB - MARGIN)
-        y = saved.get("y", int(height * 0.38))
+        x = saved.get("x", ORB_HOME[0])
+        y = saved.get("y", int(height * ORB_HOME[1]))
         return (min(max(0, x), width - ORB), min(max(0, y), height - ORB))
 
-    def _panel_origin(self):
+    def _panel_rect(self):
+        """Where the panel opens: towards the middle of the screen from the orb, and above
+        the subtitle region so the game's own lines stay readable (shorter if it must)."""
         width, height = self._screen
         x, y = self._orb_position()
-        # Open towards the middle of the screen, keeping the orb's edge where it was.
-        px = x + ORB - PANEL[0] if x + ORB / 2 > width / 2 else x
-        py = y - 48
-        return (min(max(MARGIN, px), width - PANEL[0] - MARGIN), min(max(MARGIN, py), height - PANEL[1] - MARGIN))
+        panel_w, panel_h = PANEL
+        px = x + ORB - panel_w if x + ORB / 2 > width / 2 else x
+        px = min(max(MARGIN, px), width - panel_w - MARGIN)
+        floor = height - MARGIN
+        region = self._subtitle_region()
+        if region and px < region["left"] + region["width"] and region["left"] < px + panel_w:
+            floor = min(floor, region["top"] - MARGIN)
+        panel_h = max(MIN_PANEL_HEIGHT, min(panel_h, floor - MARGIN))
+        py = min(max(MARGIN, y - 48), max(MARGIN, floor - panel_h))
+        return px, py, panel_w, panel_h
+
+    def _subtitle_region(self):
+        saved = self._store.setting("capture_profile")
+        if not saved:
+            return None
+        try:
+            return CaptureProfile.model_validate(saved).region()
+        except ValueError:
+            return None
 
     def drag_start(self):
         if self._window:
@@ -339,6 +446,14 @@ class OverlayApi:
             self._window.destroy()
 
 
+def _premise(content):
+    """A fork is saved as "如果：…" then the story; a continuation is all story."""
+    head, _, rest = content.strip().partition("\n")
+    if head.startswith("如果") and rest.strip():
+        return head.strip(), rest.strip()
+    return "", content.strip()
+
+
 def _speaker_of(node):
     """Captured lines are saved as "speaker\nline" with the speaker added to the cast. Trust that
     layout first: names such as ？？？ or @欢笑！怜悯！ carry punctuation parse_speaker rejects."""
@@ -350,7 +465,7 @@ def _speaker_of(node):
 
 # ------------------------------------------------------------------ launching
 
-def launch(database, *, hotkey=HOTKEY, capturable=False, debug=False):
+def launch(database, *, hotkey=HOTKEY, read_hotkey=READ_HOTKEY, capturable=False, debug=False):
     """Show the orb and block until the assistant is closed."""
     import webview
 
@@ -369,7 +484,7 @@ def launch(database, *, hotkey=HOTKEY, capturable=False, debug=False):
     stop_hotkey = threading.Event()
 
     def started():
-        _listen_hotkey(hotkey, api.toggle_panel, stop_hotkey)
+        _listen_hotkeys({hotkey: api.toggle_panel, read_hotkey: api._read_from_hotkey}, stop_hotkey)
 
     try:
         webview.start(started, debug=debug, private_mode=True)
@@ -464,25 +579,32 @@ def parse_hotkey(text):
     return modifiers, vk
 
 
-def _listen_hotkey(hotkey, callback, stop):
-    """A global hotkey via RegisterHotKey: no keyboard hook, nothing injected into the game."""
-    if sys.platform != "win32" or not hotkey:
+def _listen_hotkeys(bindings, stop):
+    """Global hotkeys via RegisterHotKey: no keyboard hook, nothing injected into the game.
+    ``bindings`` maps "Ctrl+Shift+X" to a callback; a key taken by another program is skipped."""
+    if sys.platform != "win32":
         return
     import ctypes
     from ctypes import wintypes
 
-    modifiers, vk = parse_hotkey(hotkey)
     user32 = ctypes.windll.user32
-    if not user32.RegisterHotKey(None, 1, modifiers, vk):
-        return  # taken by another program; the orb still works with the mouse
+    registered = {}
+    for number, (hotkey, callback) in enumerate(bindings.items(), start=1):
+        if hotkey and user32.RegisterHotKey(None, number, *parse_hotkey(hotkey)):
+            registered[number] = callback
+    if not registered:
+        return  # the orb and its buttons still work with the mouse
     try:
         msg = wintypes.MSG()
         while not stop.is_set():
             if user32.PeekMessageW(ctypes.byref(msg), None, 0x0312, 0x0312, 1):  # WM_HOTKEY, PM_REMOVE
-                threading.Thread(target=callback, daemon=True).start()
+                callback = registered.get(msg.wParam)
+                if callback:
+                    threading.Thread(target=callback, daemon=True).start()
             stop.wait(0.03)
     finally:
-        user32.UnregisterHotKey(None, 1)
+        for number in registered:
+            user32.UnregisterHotKey(None, number)
 
 
 def _studio_up(port=STUDIO_PORT):

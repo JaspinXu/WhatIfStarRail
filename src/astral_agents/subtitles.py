@@ -25,6 +25,7 @@ CENTRE_TOLERANCE = 0.12   # of the region width
 NAME_HEIGHT_RATIO = 1.1   # the name is set in a larger font than the line below it
 NAME_ZONE = 0.36          # names sit in the upper third; lines start near the middle
 RELAXED = 0.5             # confidence floor for the line under a confidently read name
+FAINT_NAME = 0.6          # names are set in a stylised gold face that OCR scores ~0.7
 STILL, NEW, INK = 0.004, 0.01, 0.002
 
 _CJK = "\\u3400-\\u9fff"  # CJK unified ideographs incl. extension A, as a regex range
@@ -33,6 +34,8 @@ _WORD = re.compile(rf"[{_CJK}A-Za-z0-9]")
 # Tutorial hints share the dialogue's centre line ("鼠标右键和键盘Q键可以快速旋转芯片");
 # such a frame is a minigame or menu, not dialogue.
 _UI_HINT = re.compile(r"鼠标|键盘|[左右]键|快捷键|点击屏幕|按住")
+# Minigames label their keys anywhere on screen ("空格", "Tab"): the text there is a tutorial.
+_KEY_LABEL = re.compile(r"(?:空格|空格键|Tab|TAB|Esc|ESC|Shift|Ctrl|Alt)")
 
 
 def ocr_engine():
@@ -106,15 +109,17 @@ def normalize_name(name):
     return _DOTS.sub("·", name.strip())
 
 
-_ELLIPSIS = re.compile(r"(?:\.{2,}|。{2,}|…+|·{3,})")
+_ELLIPSIS = re.compile(r"(?:…+[.．]+|\.{2,}|。{2,}|…+|·{3,})")
+_LONE_DOT = re.compile(rf"(?<=[{_CJK}])[.．](?=[{_CJK}]|$)")
 _PUNCT = "，。！？、；：「」『』“”‘’（）…—,.!?;:"
 _DASH = re.compile(rf"(?:^|(?<=[{_PUNCT}]))一一|一一(?=$|[{_PUNCT}])")
 
 
 def normalize_line(line):
-    """OCR reads "……" as ".." / "..." and "——" as "一一". Only rewrite 一一 at a line edge
-    or next to punctuation: inside a sentence it can be the word "one by one"."""
-    return _DASH.sub("——", _ELLIPSIS.sub("……", line))
+    """OCR reads "……" as ".." / "..." / a lone "." after a Chinese character, and "——"
+    as "一一". Only rewrite 一一 at a line edge or next to punctuation: inside a sentence
+    it can be the word "one by one"."""
+    return _DASH.sub("——", _LONE_DOT.sub("……", _ELLIPSIS.sub("……", line)))
 
 
 def _join(parts):
@@ -168,13 +173,26 @@ def _rows(results, floor):
 def assemble(results, width, height, confidence=0.75, *, speaker_allowed=True):
     """Return (Subtitle, zoom_from_y). zoom_from_y is set when only a name was found."""
     floor = min(confidence, RELAXED)
-    rows = [r for r in _rows(results, floor)
+    every = _rows(results, floor)
+    if any(_KEY_LABEL.fullmatch(r["text"]) for r in every):
+        return Subtitle(), None
+    rows = [r for r in every
             if abs((r["x0"] + r["x1"]) / 2 - width / 2) <= CENTRE_TOLERANCE * width
             and (len(r["text"]) > 1 or re.match(rf"[{_CJK}]", r["text"]))]  # stray "O", "+"
     sure = [r for r in rows if r["score"] >= confidence]
     if not sure or any(_UI_HINT.search(r["text"]) for r in rows):
         return Subtitle(), None
     first = sure[0]
+    # The name face reads faintly: a short row above the first sure line, in the name zone
+    # and set larger than the lines below it, is still the speaker.
+    above = [r for r in rows if r["middle"] < first["middle"]]
+    if speaker_allowed and above and first["middle"] >= NAME_ZONE * height:
+        name = above[-1]
+        lines = [r for r in rows if r["middle"] > name["middle"]]
+        heights = sorted(b["y1"] - b["y0"] for r in lines for b in r["boxes"])
+        if (name["score"] >= FAINT_NAME and len(name["text"]) <= 12 and name["middle"] < NAME_ZONE * height
+                and name["height"] >= NAME_HEIGHT_RATIO * heights[len(heights) // 2]):
+            return Subtitle(normalize_name(name["text"]), _join([r["text"] for r in lines])), None
     # Under a confidently read name, a short faint line ("呵……") still counts.
     below = [r for r in rows if r["middle"] > first["middle"]]
     if speaker_allowed and len(first["text"]) <= 16:
@@ -201,12 +219,27 @@ def canonical_speaker(name, known, threshold=0.8):
     return name
 
 
+def mend_speaker(name, known, people):
+    """OCR reads the gold name face 绯英 as 排英 / 维英 / 继英. A name that is no character
+    in the lore, one character away from exactly one that is and that already spoke in
+    this scene, is that character. Real names are never touched, and 青镞 does not become
+    青雀 unless 青雀 is the one talking."""
+    if not name or name in people:
+        return name
+    near = [p for p in people if len(p) == len(name) and sum(a != b for a, b in zip(p, name, strict=True)) == 1]
+    return near[0] if len(near) == 1 and near[0] in known else name
+
+
 def meaningful(subtitle):
     """A speaker needs any line ("呵……" counts); narration needs two Chinese characters,
-    which rules out stray letters ("D") and reward numbers ("5000")."""
+    which rules out stray letters ("D") and reward numbers ("5000"). Narration of four
+    characters or fewer with no punctuation is a UI label ("开始营业"), not a sentence."""
     if subtitle.speaker:
         return bool(_WORD.search(subtitle.line))
-    return len(re.findall(rf"[{_CJK}]", subtitle.line)) >= 2
+    line = subtitle.line.strip()
+    if len(line) <= 4 and not re.search(rf"[{_PUNCT}]", line):
+        return False
+    return len(re.findall(rf"[{_CJK}]", line)) >= 2
 
 
 def read_subtitle(frame, engine, confidence=0.75):
@@ -228,7 +261,58 @@ def read_subtitle(frame, engine, confidence=0.75):
     return subtitle if meaningful(subtitle) else Subtitle()
 
 
+_UID = re.compile(r"UID", re.IGNORECASE)
+
+
+def screen_lines(results, width, height, skip=None, confidence=0.75):
+    """Text a player reads on screen (a letter, a loading tip, a quest), top to bottom.
+
+    Drops what is never story: the HUD bands at the top and bottom (the player's UID sits
+    there), the party list on the right edge, labels without two Chinese characters, and
+    anything inside ``skip`` (the subtitle region, captured on its own).
+    """
+    boxes = []
+    for box, text, score in results or []:
+        xs, ys = [p[0] for p in box], [p[1] for p in box]
+        x0, x1, y0, y1, text = min(xs), max(xs), min(ys), max(ys), text.strip()
+        middle = (y0 + y1) / 2
+        if (float(score) < confidence or _UID.search(text) or _KEY_LABEL.fullmatch(text)
+                or len(re.findall(rf"[{_CJK}]", text)) < 2
+                or not 0.05 * height <= middle <= 0.95 * height
+                or (x0 > 0.85 * width and len(text) <= 4)):
+            continue
+        if skip and skip["left"] <= (x0 + x1) / 2 <= skip["left"] + skip["width"] \
+                and skip["top"] <= middle <= skip["top"] + skip["height"]:
+            continue
+        boxes.append((y0, y1, x0, text))
+    lines = []
+    for y0, y1, x0, text in sorted(boxes):
+        if lines and y0 < lines[-1][1] - 0.4 * (y1 - y0):  # overlaps the line above: same row
+            top, bottom, parts = lines[-1]
+            lines[-1] = (top, max(bottom, y1), [*parts, (x0, text)])
+        else:
+            lines.append((y0, y1, [(x0, text)]))
+    seen, out = set(), []
+    for _, _, parts in lines:
+        line = normalize_line("　".join(text for _, text in sorted(parts)))
+        if line not in seen:
+            seen.add(line)
+            out.append(line)
+    return out
+
+
 HOLD = 1.5  # seconds a line must stay unextended before it is saved
+CONTINUE_HOLD = 6.0  # a page that stops mid-sentence waits this long for its second page
+_FINAL = "。！？!?.…~～♪」』”\"）)】"
+_PARTICLES = "吧呢吗啊呀哦嘛啦哈哇呗噢喔咯哟啵了"
+
+
+def _unfinished(line):
+    """The game splits long lines over two pages; the first stops mid-sentence
+    ("咱们至少" / "迎接一"). Lines often end without punctuation on a particle ("…吧"):
+    those are complete."""
+    line = line.rstrip()
+    return bool(line) and line[-1] not in _FINAL + _PARTICLES and not line.endswith("——")
 
 
 def _extends(new, old):
@@ -245,21 +329,26 @@ class LineCommitter:
 
     A read becomes pending; a longer read that extends it (a paused typewriter
     reveal) replaces it. The pending line is saved when the next line arrives, the
-    text box clears (``clear``), or it has held for ``HOLD`` seconds. Re-reads of the line just
-    saved are dropped until the box clears, so a lingering subtitle is saved once.
+    text box clears (``clear``), or it has held for ``HOLD`` seconds. A page that
+    stops mid-sentence waits up to ``CONTINUE_HOLD`` for the same speaker's next page
+    and is saved together with it, as one line. Re-reads of the line just saved are
+    dropped until the box clears, so a lingering subtitle is saved once.
     """
 
-    def __init__(self, last_text="", speakers=()):
+    def __init__(self, last_text="", speakers=(), people=()):
+        self.people = frozenset(people)  # character names from the lore, to mend misread names
         self.pending = None
+        self.page = None       # the page last read into ``pending`` (a line can span two)
         self.since = 0.0
         self.last = last_text
+        self.last_page = ""
         self.speakers = list(speakers)
 
     def clear(self):
         """The gate saw no text pixels: the box is gone. Save what is pending and forget
         the last line so the same words may be saved again later."""
         done = self.flush()
-        self.last = ""
+        self.last = self.last_page = ""
         return done
 
     def offer(self, subtitle, now):
@@ -268,28 +357,37 @@ class LineCommitter:
         resets it."""
         if not subtitle.line:
             return self.due(now)
-        name = canonical_speaker(subtitle.speaker, self.speakers)
+        name = mend_speaker(canonical_speaker(subtitle.speaker, self.speakers), self.speakers, self.people)
         if name and name not in self.speakers:
             self.speakers.append(name)
         subtitle = Subtitle(name, subtitle.line)
-        if self.pending and _extends(subtitle, self.pending):
-            self.pending, self.since = subtitle, now
-            return None
-        if self.pending and _similar(subtitle.text, self.pending.text):
-            return None
+        if self.pending:
+            if _extends(subtitle, self.page):
+                head = self.pending.line[:len(self.pending.line) - len(self.page.line)]
+                self.pending, self.page, self.since = Subtitle(name, head + subtitle.line), subtitle, now
+                return None
+            if _similar(subtitle.text, self.page.text) or _similar(subtitle.text, self.pending.text):
+                return None
+            if name == self.pending.speaker and _unfinished(self.pending.line):
+                self.pending = Subtitle(name, self.pending.line + subtitle.line)
+                self.page, self.since = subtitle, now
+                return None
         done = self.flush()
-        if not _similar(subtitle.text, self.last):
-            self.pending, self.since = subtitle, now
+        if not (_similar(subtitle.text, self.last) or _similar(subtitle.text, self.last_page)):
+            self.pending, self.page, self.since = subtitle, subtitle, now
         return done
 
     def due(self, now):
         """Save the pending line once it has held still long enough."""
-        return self.flush() if self.pending and now - self.since >= HOLD else None
+        if not self.pending:
+            return None
+        hold = CONTINUE_HOLD if _unfinished(self.pending.line) else HOLD
+        return self.flush() if now - self.since >= hold else None
 
     def flush(self):
         done, self.pending = self.pending, None
         if done:
-            self.last = done.text
+            self.last, self.last_page = done.text, self.page.text
         return done
 
 

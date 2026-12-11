@@ -83,8 +83,8 @@
     let text;
     if (c.elsewhere) text = `${c.elsewhere}正在采集`;
     else if (!c.running) text = c.error ? "采集出错，点此重试" : (c.configured ? "未采集，点此开始" : "先设置字幕区域");
-    else if (c.state === "paused") text = `已暂停：画面被 ${c.blocker} 挡住`;
-    else text = `采集中，已存 ${c.saved} 句`;
+    else if (c.state === "paused") text = `已暂停：画面被「${c.blocker}」挡住`;
+    else text = `采集中，已存 ${c.saved} 句` + (c.backlog > 1 ? `，还有 ${c.backlog} 帧在识别` : "");
     button.querySelector("span").textContent = text;
     button.title = c.error || (c.running ? "点击停止采集" : "点击开始采集游戏字幕");
   }
@@ -117,6 +117,8 @@
     if (!state.actor || !node.cast.includes(state.actor)) state.actor = node.cast[0] || null;
     renderCast(node.cast, node.speaker);
     renderTerms(node.terms || []);
+    const options = (node.options || []).join("|");
+    if (options !== state.optionsKey) { state.optionsKey = options; syncComposer(); }
     const key = `${node.id}|${state.actor}|${state.whatif}`;
     if (key !== state.threadKey && !state.request) { state.threadKey = key; loadThread(); }
     $("input").placeholder = state.whatif ? "如果……写下这一刻不一样的地方" :
@@ -163,11 +165,23 @@
   }
 
   // ------------------------------------------------------------ thread
+  // A fork or continuation is a story to read, not a subtitle: show it in full here.
+  function storyCard() {
+    const story = state.snap && state.snap.node && state.snap.node.story;
+    if (!story) return null;
+    const card = el("article", "story");
+    for (const para of story.split(/\n+/)) if (para.trim()) card.append(el("p", "", para.trim()));
+    return card;
+  }
+
   async function loadThread() {
     const thread = $("thread");
     if (state.whatif) {
-      thread.replaceChildren(el("p", "hint",
-        "写下一件和原剧情不一样的事，模型会把它当作已经发生，写出接下来的情节，并保存为新的分支。原来的剧情不会被改动。"));
+      const card = storyCard();
+      thread.replaceChildren(...[card, el("p", "hint", card
+        ? "接着这条分支再写一个「如果」，会从这里继续分出新的分支。"
+        : "写下一件和原剧情不一样的事，模型会把它当作已经发生，写出接下来的情节，并保存为新的分支。原来的剧情不会被改动。")].filter(Boolean));
+      thread.scrollTop = 0;
       return;
     }
     if (!state.actor) { renderThreadEmpty(state.snap); return; }
@@ -179,8 +193,10 @@
     if (state.snap && !state.snap.live) {
       items.push(el("p", "msg system", "没有连接模型，回复只是离线示意。可以在工作室的「连接与设置」里配置。"));
     }
+    const card = storyCard();
+    if (card) items.push(card);
     const recap = state.snap && state.snap.node && state.snap.node.recap;
-    if (!chats.length && recap) {
+    if (!chats.length && recap && !card) {
       const card = el("section", "recap");
       card.append(el("b", "", "前情提要"), el("p", "", recap));
       items.push(card);
@@ -191,7 +207,8 @@
       items.push(bubble("them", c.a, !c.here));
     }
     thread.replaceChildren(...items);
-    scrollThread();
+    if (card && !chats.length) thread.scrollTop = 0;  // a fresh story is read from its start
+    else scrollThread();
   }
 
   function renderThreadEmpty(snap) {
@@ -284,9 +301,46 @@
     return body;
   }
 
+  // ------------------------------------------------------------ screen reads
+  function toast(text, undoNode) {
+    clearTimeout(state.toastTimer);
+    $("toast-text").textContent = text;
+    $("toast-undo").hidden = !undoNode;
+    state.toastNode = undoNode || null;
+    $("toast").hidden = false;
+    state.toastTimer = setTimeout(() => { $("toast").hidden = true; }, undoNode ? 12000 : 6000);
+  }
+
+  function showRead(result) {
+    $("read").disabled = false;
+    $("read").classList.remove("is-busy");
+    if (!result.ok) { toast(result.error); return; }
+    const lines = result.text.split("\n").length;
+    toast(`读到 ${lines} 行画面文字，已存入剧情`, result.node);
+    state.follow = true; state.threadKey = "";
+    refresh();
+  }
+
+  async function readScreen() {
+    if ($("read").disabled) return;
+    $("read").disabled = true;
+    $("read").classList.add("is-busy");
+    toast("正在读取画面…");
+    showRead(await api.read_screen());
+  }
+
+  async function undoRead() {
+    const node = state.toastNode;
+    if (!node) return;
+    const result = await api.undo_read(node);
+    toast(result.ok ? "已撤销这次读到的画面" : result.error);
+    if (result.ok) { state.threadKey = ""; refresh(); }
+  }
+
   window.overlay = {
     receive(kind, request, payload) {
       if (kind === "mode") { setMode(payload.expanded); return; }
+      if (kind === "screen") { showRead(payload); return; }  // read with the hotkey in game
       if (request !== state.request) return;
       if (kind === "chunk" && state.streamBody) {
         stopWaiting();
@@ -313,7 +367,10 @@
     $("composer").classList.toggle("is-whatif", state.whatif);
     $("send").textContent = state.whatif ? "写下这个如果" : "发送";
     const quick = $("quick");
-    quick.replaceChildren(...(state.whatif ? WHATIF_QUICK : QUICK).map((q) => {
+    // At a choice the game offered, the replies not taken come first.
+    const taken = (state.snap && state.snap.node && state.snap.node.options) || [];
+    const whatifs = [...taken.map((o) => `如果我当时回答「${o}」`), ...WHATIF_QUICK].slice(0, 3);
+    quick.replaceChildren(...(state.whatif ? whatifs : QUICK).map((q) => {
       const b = el("button", "", q);
       b.type = "button";
       b.addEventListener("click", () => {
@@ -337,6 +394,8 @@
     });
     $("collapse").addEventListener("click", () => api.collapse());
     $("studio").addEventListener("click", () => api.open_studio());
+    $("read").addEventListener("click", readScreen);
+    $("toast-undo").addEventListener("click", undoRead);
     let armed = null;
     $("quit").addEventListener("click", () => {
       const quit = $("quit");

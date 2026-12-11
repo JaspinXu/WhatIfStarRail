@@ -72,20 +72,26 @@ class CaptureProfile(BaseModel):
     width: int = Field(default=1500, ge=100, le=7680)
     height: int = Field(default=250, ge=50, le=2160)
     # Seconds between cheap change checks; OCR itself runs only when the subtitle changed.
-    interval: float = Field(default=0.5, ge=0.25, le=30)
+    interval: float = Field(default=0.25, ge=0.25, le=30)
     confidence: float = Field(default=0.75, ge=0.1, le=1)
     cast: str = "三月七，丹恒"
     # OCR runs only while this program is what the region shows; empty disables the check.
     game_process: str = Field(default="StarRail.exe", max_length=300)
-    # 2 = saved with the change-gated sampler (0.5 s default). A stored profile without it is
-    # legacy: its 2.0-10 s interval belonged to the old per-frame OCR and is reset on load.
-    gate: int = Field(default=2, ge=1, le=2)
+    # 3 = OCR runs beside the sampler, which looks every 0.25 s by default so quickly
+    # clicked lines are seen. A profile from gate 2 still on that version's 0.5 s default
+    # moves to the new one. A stored profile without it is legacy: its 2.0-10 s interval
+    # belonged to the old per-frame OCR and is reset on load.
+    gate: int = Field(default=3, ge=1, le=3)
+    # Also save the reply the player picks from the game's dialogue options.
+    choices: bool = True
 
     @classmethod
     def model_validate(cls, obj, *args, **kwargs):
         """Load a stored profile, migrating legacy ones; plain construction is untouched."""
         if isinstance(obj, dict) and "gate" not in obj:
             obj = {k: v for k, v in obj.items() if k != "interval"}
+        elif isinstance(obj, dict) and obj.get("gate") == 2 and obj.get("interval") == 0.5:
+            obj = {**obj, "interval": 0.25, "gate": 3}
         elif isinstance(obj, dict) and isinstance(obj.get("interval"), int | float):
             obj = {**obj, "interval": min(obj["interval"], MAX_SLIDER_INTERVAL)}
         return super().model_validate(obj, *args, **kwargs)
@@ -119,8 +125,15 @@ class IngestEvent(BaseModel):
     title: str = Field(default="外部剧情", min_length=1, max_length=120)
     text: str = Field(min_length=1, max_length=24000)
     cast: str = Field(min_length=1, max_length=1000)
+    # The replies the game offered and the player did not pick (a captured choice).
+    options: list[str] = Field(default_factory=list, max_length=8)
 
     @field_validator("cast")
     @classmethod
     def validate_cast(cls, value):
         return NodeDraft.validate_cast(value)
+
+    @field_validator("options")
+    @classmethod
+    def validate_options(cls, value):
+        return [option.strip()[:200] for option in value if option.strip()]

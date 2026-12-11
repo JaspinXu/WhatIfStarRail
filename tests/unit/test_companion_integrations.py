@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 import pytest
 
-from astral_agents.capture_service import CaptureService
+from astral_agents.capture_service import CaptureService, _revealing
 from astral_agents.companion import StoryStore
 from astral_agents.companion_models import CaptureProfile, CharacterCard, IngestEvent
 from astral_agents.screen_owner import covering_program, probe_points, region_owners
@@ -184,6 +184,54 @@ def test_worker_reads_each_line_once_and_saves_it(tmp_path, monkeypatch):
         service.close()
 
 
+class Clock:
+    """Shows each line for ``step`` seconds of wall time, however often it is sampled."""
+
+    def __init__(self, step, *script):
+        self.step, self.script, self.started = step, script, None
+
+    def __call__(self):
+        import time
+
+        now = time.monotonic()
+        self.started = self.started or now
+        line = self.script[min(int((now - self.started) / self.step), len(self.script) - 1)]
+        image = np.zeros((40, 100, 3), np.uint8)
+        if line:
+            image[10:30, 24 * line: 24 * line + 20] = 255  # each line in its own place
+        image[0, 0] = line
+        return image
+
+
+def test_lines_clicked_through_faster_than_ocr_are_all_saved(tmp_path, monkeypatch):
+    import time
+
+    monkeypatch.setattr("astral_agents.subtitles.HOLD", .3)
+
+    def read(image):
+        time.sleep(.9)  # OCR while the game runs: slower than the player clicks
+        return LINES[int(image[0, 0, 0])]
+
+    service = CaptureService(tmp_path / "fast.sqlite", Clock(.75, 1, 2, 3, 0), read)
+    try:
+        service.start(fast_profile())
+        assert wait_until(lambda: service.status()["saved"] == 3, timeout=12)
+        assert [n["content"] for n in service.store.nodes()] == [LINES[n].text for n in (1, 2, 3)]
+    finally:
+        service.close()
+
+
+def test_a_frame_the_typewriter_is_still_printing_is_skipped_when_a_fuller_one_waits():
+    line = np.zeros((10, 40), bool)
+    line[2:8, :10] = True
+    more = line.copy()
+    more[2:8, 10:20] = True
+    other = np.zeros((10, 40), bool)
+    other[2:8, 22:30] = True
+    assert _revealing(line, more)
+    assert not _revealing(more, line) and not _revealing(line, other) and not _revealing(line, line)
+
+
 def test_worker_never_saves_a_frame_read_after_stop(tmp_path):
     entered, release = threading.Event(), threading.Event()
 
@@ -295,7 +343,10 @@ def test_start_retries_while_another_process_probes_the_lock(tmp_path, monkeypat
 
 def test_legacy_capture_profile_interval_is_migrated_once():
     legacy = CaptureProfile.model_validate({"left": 0, "top": 0, "width": 800, "height": 200, "interval": 2.0})
-    assert legacy.interval == 0.5
+    assert legacy.interval == 0.25
+    # Gate 2 profiles left on that version's 0.5 s default look twice as often now.
+    assert CaptureProfile.model_validate({"interval": 0.5, "gate": 2}).interval == 0.25
+    assert CaptureProfile.model_validate({"interval": 1.0, "gate": 2}).interval == 1.0
     saved = CaptureProfile(interval=1.5).model_dump()
     assert CaptureProfile.model_validate(saved).interval == 1.5  # new profiles are not re-migrated
     assert CaptureProfile.model_validate({**saved, "interval": 10}).interval == 2.0  # clamped to the slider
@@ -306,3 +357,12 @@ def test_click_through_overlays_are_skipped_in_the_window_walk():
 
     assert click_through(0x80000 | 0x20 | 0x8)
     assert not click_through(0x80000) and not click_through(0x20) and not click_through(0)
+
+
+def test_covering_windows_get_names_players_know():
+    from astral_agents.screen_owner import friendly_name
+
+    assert friendly_name("WindowsTerminal.exe") == "终端"
+    assert friendly_name("explorer.exe") == "桌面或文件夹窗口"
+    assert friendly_name("SomeTool.exe") == "SomeTool"
+    assert friendly_name("") == ""

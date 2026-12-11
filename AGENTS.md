@@ -38,10 +38,11 @@ app/companion_ui.py         工作室五个工作区（控制台/故事档案/�
 app/companion.css           伴游样式
 src/astral_agents/
   companion.py              StoryStore（SQLite WAL 故事图）、提示词、流式生成（过滤 <think>）
-  subtitles.py              画面变化门控（FrameGate）、OCR 参数、版面拼句、LineCommitter 挂起去重
+  subtitles.py              画面变化门控（FrameGate）、OCR 参数、版面拼句、LineCommitter 挂起去重与分页合并、读画面过滤
+  choices.py                对话选项：图标列检测（ChoiceWatch）、选项解析、高亮框 / 鼠标判断选中项
   companion_eval.py         伴游评测：确定性检查 + 跨模型评审
   companion_models.py       节点、归档、角色卡、接入契约（Pydantic）
-  capture_service.py        后台采集线程：遮挡检查 → 截图 → 掩码门控 → OCR → 提交；ProcessLock 保证每个故事库只有一个采集器
+  capture_service.py        采样线程（遮挡检查 → 截图 → 掩码门控 → 选项检测）+ 识别线程（队列 → OCR → 提交）；ProcessLock 保证每个故事库只有一个采集器
   overlay.py                悬浮助手：OverlayApi（页面可调用的方法）、pywebview 窗口、截屏排除、RegisterHotKey
   overlay_ui/               悬浮助手页面（index.html / style.css / app.js），作为 package-data 打包
   lore.py                   设定库：载入与校验、实体链接、按版本防剧透、world_notes 与智库条
@@ -85,13 +86,17 @@ docs/                       使用指南、架构、评测、版本记录
 **安全**
 - Streamlit 只绑定 `127.0.0.1`（`.streamlit/config.toml` 与 `ui` 命令都要保持）：页面能启动屏幕捕捉。
 - Bridge API 固定 localhost、令牌至少 24 字符；截图只在进程内处理，不落盘、不发模型。
-- 采集的成本模型：每个检测周期只做遮挡检查 + 截图 + 亮字掩码（约 20 ms），OCR（约 0.9 s）只在 `FrameGate` 判定「停稳且换字」时跑一次。不要改回每帧 OCR 或「连续两次相同才保存」，实测召回会从 100% 掉到 24%。改 `subtitles.py` 的版面规则后，用 `whatifstarrail capture-replay runs/capture-eval/<场次> --baseline runs/capture-eval/<场次>.json` 逐帧对比，确认差异都是想要的再更新基线（`--out`）。帧和基线只在本机的 `runs/`（Git 忽略），不进仓库。只有 `FrameGate` 判定 clear（没有亮字）才调用 `LineCommitter.clear()`；OCR 读空只是「没读到」，不能当清屏，否则还在屏幕上的句子会被存两次。`CaptureProfile` 带 `gate=2`，没有这个字段的旧配置读入时把检测间隔重置为 0.5 秒。
+- 采集的成本模型：采样线程每个周期（默认 0.25 s）只做遮挡检查 + 截图 + 亮字掩码 + 选项图标列（约 20 ms），`FrameGate` 判定「停稳且换字」的帧进队列，由识别线程 OCR（游戏运行时 1–2 s）。OCR 不能回到采样循环里：识别期间不截图，快速点击的句子会整句漏掉（`test_lines_clicked_through_faster_than_ocr_are_all_saved`）。不要改回每帧 OCR 或「连续两次相同才保存」，实测召回会从 100% 掉到 24%。改 `subtitles.py` 的版面规则后，用 `whatifstarrail capture-replay runs/capture-eval/<场次> --baseline runs/capture-eval/<场次>.json` 逐帧对比，确认差异都是想要的再更新基线（`--out`）。帧和基线只在本机的 `runs/`（Git 忽略），不进仓库。只有 `FrameGate` 判定 clear（没有亮字）才调用 `LineCommitter.clear()`；OCR 读空只是「没读到」，不能当清屏，否则还在屏幕上的句子会被存两次。`CaptureProfile` 带 `gate=3`：没有这个字段的旧配置读入时把检测间隔重置为默认值，`gate=2` 且仍是当时默认 0.5 秒的配置迁到 0.25 秒。
+- 对话选项（`choices.py`）：开拓者的回答不会出现在字幕里，只能从选项拿。选中项先看高亮边框，再看 `GetCursorPos`（只读查询，不是钩子）；判断不了就不存，宁缺勿错。没选的项存在 `ingest_events` 的 payload（`IngestEvent.options`，为空时不写入，保证旧事件重试的幂等比对不变），`StoryStore.capture_options` 读取。选择节点在对方那句之后、回应之前（识别线程先 `committer.flush()` 再存）。
+- 说话人纠错只用 `mend_speaker`：不在设定库、和设定库里恰好一个人物差一个字、且那个人物本场已开口，才改名。不要放宽成只看设定库（「青镞」会变「青雀」）。
+- 读画面（`OverlayApi.read_screen`）由玩家触发，不做持续全屏 OCR；`screen_lines` 必须去掉上下 5% 条带（玩家 UID 在左下角）。
 - 推理模型的 `<think>` 只能在 `strip_reasoning`（流式）和 `clean_reply`（保存）里处理，新增生成入口也要走这两层。只有结束标签的模型（模板在提示里开了 `<think>`）出现一次后记在 `reasoning_in_answer:<模型>`，之后先扣住输出到第一个 `</think>`；正文为空自动重试一次（`EMPTY_RETRIES`），这时还没有文字推给玩家。
 - 采集每帧先用 `covering_program` 判断字幕区域是否由 `CaptureProfile.game_process`（默认 `StarRail.exe`）显示，5 个探测点有一个不是就跳过该帧（状态 `paused`）。宁可漏帧也不把网页文字存成剧情；探测失败或非 Windows 时放行。查进程名用 Toolhelp 快照，不要改成 `OpenProcess`（反作弊进程会拒绝）。
 
 **悬浮助手**
 - 窗口默认 `WDA_EXCLUDEFROMCAPTURE`（对截屏不可见），所以盖在字幕上也不影响 OCR；`--capturable` 只给录屏用。改窗口代码时保住这一条，`screen_owner` 也依赖它来穿透自己的窗口。
-- 只用 `RegisterHotKey`，不装键盘/鼠标钩子，不向任何窗口发送输入（反作弊与用户协议）。
+- 只用 `RegisterHotKey`（`Ctrl+Shift+X` 面板、`Ctrl+Shift+Z` 读画面），不装键盘/鼠标钩子，不向任何窗口发送输入（反作弊与用户协议）。测试时也不要用自动化去点游戏：让玩家玩，用录屏 + 回放核对。
+- 面板默认从左边缘打开，并停在字幕区上方（`_panel_rect`，空间不够就变矮，最低 420）：星铁的对话选项在右侧、队伍列表在右边缘。
 - `OverlayApi` 的公开属性都会被 pywebview 暴露给页面：内部状态一律下划线开头，`test_public_surface_hides_internals` 锁定公开方法清单，新增方法要同步改测试。
 - 页面只通过 `pywebview.api` 取数据，流式回复走 `window.overlay.receive(kind, request, payload)`；Python 侧每 50 ms 批量推送一次。请求编号由页面生成并传给 `ask` / `whatif`：离线回复几毫秒就结束，事件会先于调用返回到达。面板收起时轮询 `snapshot(brief=True)`，不构建场景。
 - 改界面后跑一遍真实窗口截图（`--capturable` + 页面 JS 驱动，脚本放仓库外），不要只看浏览器预览：WebView2 的字体和 DPI 与 Chrome 不完全一样。
@@ -128,11 +133,12 @@ docs/                       使用指南、架构、评测、版本记录
 - 仓库保持干净：不提交临时脚本、评测原始输出、数据库、截图等过程文件；`runs/`、`exports/` 只保留 `.gitkeep`。
 - 根目录 `CLAUDE.md` 只有一行 `@AGENTS.md`，规则都写在本文件。会话结束前更新本文件的「当前状态」，较长的历史写进 `docs/changelog.zh-CN.md`。
 
-## 当前状态（v0.4.0）
+## 当前状态（v0.4.0 + 未发布）
 
 - 已发 GitHub Release v0.4.0（悬浮助手成为主入口）。版本号只有 `pyproject.toml` 和 `astral_agents.__version__` 两处，`test_version_matches_pyproject` 保证一致，工作室侧栏从 `__version__` 读取。之后的改动记在 changelog 的「未发布」一节，升版本号时一起发版（tag + 中文发版说明，格式照 v0.3.0 / v0.4.0）。
 
-- 悬浮助手：悬浮球 + 侧边面板、跟随字幕、‹ › / ← → 翻看前几句、场景人物、流式对话、一键「如果」、智库条（台词里的设定可点开，按进度过滤）、空对话时显示前情提要、截屏排除、热键、进程锁。
+- 悬浮助手：悬浮球 + 侧边面板（左侧、字幕上方）、跟随字幕、‹ › / ← → 翻看前几句、场景人物、流式对话、一键「如果」（分支故事在对话区完整显示，没选的选项是快捷按钮）、读一下画面（可撤销）、智库条、前情提要、截屏排除、两个热键、进程锁。
+- 采集：两次实机试玩（docs/capture-eval.zh-CN.md）。采样与识别分线程、选项采集（录像回放 8/8）、名字纠错（说话人 93/178 → 170/170）、分页合并、界面标签过滤。
 - 设定库：249 条，人物命途按 BWIKI 角色表核对，主线按「开拓任务」章节版本记录到 4.7，摘要经过与出处的 12 字重合检测与改写。工作室「角色档案」下有按进度过滤的设定图谱（`Lore.neighbors`）。
 
 - 伴游：五个工作区、受控导航、「如果，这一次不一样」改写主线、流式对话与续演、分支地图、模型标题、说话人识别、模糊稳帧、协议自动识别与测试连接、`.env` 配置、仅本机监听。
@@ -140,7 +146,7 @@ docs/                       使用指南、架构、评测、版本记录
 - 多人物模拟：证据可引用「可见事件 + 自己记忆的来源」；观察包泄漏阻断整轮，普通规则错误只让角色等待；LLM 策略 JSON 模式 + `DecisionDraft` 校验，12 类回退原因；`heuristic` 的种子影响对白与提问对象，`scripted` 固定不受种子影响。细节见 changelog。
 
 **已知缺口 / 下一步**
-- 真实游戏采集做过一次 14 分钟实机评测并据此重做（docs/capture-eval.zh-CN.md），但新采集器还没在实机上直接跑过：离线回放对白 104/104，线上短于约 1.5 秒的句子可能漏。
+- 选项采集、读画面、快速点击排队都在录像上回放验证过，新采集器的实机复测待做；选项区按 16:9 全屏换算，窗口化与其他比例未验证；键盘选选项而鼠标停在别处时可能判错。
 - what-if 偶尔补出分支里没有的情节线；请求本身要求具体内容时（「坦白危险是什么」）仍会自编。
 - 改写/续演里没有内置角色卡的人物（帕姆等）声音偏弱；往资料里加 voice 无效（见评测文档），可以考虑补内置角色卡。
 - 评审本身有噪声：样本少的类别，同一提示词两次运行之间单项能差 0.2–0.3 分，比较版本时至少 `--repeat 2`，以确定性检查为主。

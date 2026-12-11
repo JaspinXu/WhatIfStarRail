@@ -585,6 +585,7 @@ def bridge(
 def overlay(
     database: CompanionDatabaseOption = COMPANION_DB_DEFAULT,
     hotkey: Annotated[str, typer.Option(help="展开 / 收起面板的全局快捷键。")] = "Ctrl+Shift+X",
+    read_hotkey: Annotated[str, typer.Option(help="读一下画面（字幕以外的文字）并存入剧情的全局快捷键。")] = "Ctrl+Shift+Z",
     capturable: Annotated[bool, typer.Option(
         help="让录屏软件也能录到悬浮助手。默认对截屏隐藏，这样它盖住字幕也不影响识别。")] = False,
     debug: Annotated[bool, typer.Option(help="打开 WebView 开发者工具。")] = False,
@@ -596,11 +597,12 @@ def overlay(
         raise typer.BadParameter('缺少悬浮窗依赖，请先安装：pip install -e ".[overlay,capture,llm]"')
     from astral_agents.overlay import launch, parse_hotkey
 
-    try:
-        parse_hotkey(hotkey)
-    except ValueError as exc:
-        raise typer.BadParameter(str(exc), param_hint="--hotkey") from exc
-    launch(database, hotkey=hotkey, capturable=capturable, debug=debug)
+    for value, hint in ((hotkey, "--hotkey"), (read_hotkey, "--read-hotkey")):
+        try:
+            parse_hotkey(value)
+        except ValueError as exc:
+            raise typer.BadParameter(str(exc), param_hint=hint) from exc
+    launch(database, hotkey=hotkey, read_hotkey=read_hotkey, capturable=capturable, debug=debug)
 
 
 @app.command()

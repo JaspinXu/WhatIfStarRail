@@ -49,7 +49,7 @@ button { cursor: pointer; border: 0; background: none; }
 
 /* ---------------------------------------------------------------- panel */
 .panel {
-  display: grid; grid-template-rows: auto auto auto 1fr auto; height: 100%;
+  position: relative; display: grid; grid-template-rows: auto auto auto 1fr auto; height: 100%;
   border: 1px solid var(--rule); border-radius: 12px; overflow: hidden;
   background: linear-gradient(180deg, var(--deck) 0, var(--night) 220px);
 }
@@ -59,6 +59,15 @@ button { cursor: pointer; border: 0; background: none; }
 .icon { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; color: var(--muted); }
 .icon:hover { background: var(--deck-2); color: var(--text); }
 .icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.icon.is-busy { color: var(--gold); animation: pulse 1s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .45; } }
+.toast { position: absolute; top: 46px; left: 12px; right: 12px; z-index: 5; margin: 0; padding: 7px 10px;
+  box-shadow: 0 6px 18px rgba(4, 7, 16, .55); display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  font-size: 12px; color: #d8deec; background: var(--deck-2); border: 1px solid var(--rule); border-radius: 8px; }
+.toast[hidden] { display: none; }
+.toast button { flex: none; font-size: 12px; color: var(--gold); padding: 1px 6px; border-radius: 6px; }
+.toast button:hover { background: var(--deck); }
+@media (prefers-reduced-motion: reduce) { .icon.is-busy { animation: none; } }
 #quit.is-armed { color: var(--red); background: rgba(255, 122, 144, .12); }
 
 .capture {
@@ -143,6 +152,9 @@ button { cursor: pointer; border: 0; background: none; }
 .msg.is-error .body { background: rgba(255, 122, 144, .1); color: #ffc1cb; }
 .msg.system { align-self: center; color: var(--muted); font-size: 12px; text-align: center; max-width: 100%; }
 @keyframes blink { 50% { opacity: 0; } }
+.story { margin: 2px 2px 6px; padding: 12px 14px; background: var(--deck); border-radius: 10px; border: 1px solid var(--rule); }
+.story p { margin: 0 0 .7em; color: #d8deec; font-size: 13.5px; line-height: 1.85; }
+.story p:last-child { margin-bottom: 0; }
 .recap { margin: 2px 2px 10px; padding: 10px 12px; border-left: 2px solid rgba(220, 194, 147, .55); background: var(--deck); border-radius: 0 8px 8px 0; }
 .recap b { display: block; color: var(--gold); font-size: 12px; font-weight: 600; margin-bottom: 4px; }
 .recap p { margin: 0; color: #c9d0e0; font-size: 12.5px; line-height: 1.7; max-height: 12em; overflow-y: auto; }
@@ -151,7 +163,7 @@ button { cursor: pointer; border: 0; background: none; }
 
 /* Composer. */
 .composer { padding: 8px 12px 10px; border-top: 1px solid var(--rule); background: var(--night); }
-.quick { display: flex; gap: 6px; margin-bottom: 8px; overflow-x: auto; scrollbar-width: none; }
+.quick { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 .quick:empty { display: none; }
 .quick button { flex: none; font-size: 12px; color: var(--muted); padding: 3px 9px; border-radius: 999px; border: 1px dashed var(--rule); }
 .quick button:hover { color: var(--text); border-style: solid; }

@@ -167,3 +167,47 @@ def test_replay_snaps_speakers_and_reports_changed_frames():
     assert [r["speaker"] for r in results] == ["蒂玛·声波", "蒂玛·声波"] and len(seconds) == 2
     edited = [results[0], {"speaker": "蒂玛·声波", "line": "上面写着别的诗句。"}]
     assert [i for i, *_ in replay_changes(results, edited)] == [1]
+
+
+def test_a_line_split_over_two_pages_is_saved_once():
+    committer = LineCommitter()
+    first = Subtitle("绯英", "重要的是，要经营好这家「神的甜品店」，咱们至少")
+    assert committer.offer(first, 0) is None
+    assert committer.due(2.0) is None  # stops mid-sentence: wait for the second page
+    assert committer.offer(Subtitle("绯英", "得先让这个没有人烟的小店重新开张。"), 3.5) is None
+    assert committer.offer(Subtitle("绯英", "得先让这个没有人烟的小店重新开张"), 4.0) is None  # re-read
+    assert committer.due(5.5) == Subtitle("绯英", "重要的是，要经营好这家「神的甜品店」，咱们至少得先让这个没有人烟的小店重新开张。")
+    assert committer.offer(Subtitle("绯英", "得先让这个没有人烟的小店重新开张。"), 6) is None  # lingering page
+    assert committer.due(9) is None
+    # A line ending on a particle is complete; a different speaker never continues it.
+    assert committer.offer(Subtitle("", "也接收到了二维马老师的「邀请函」吧"), 10) is None
+    assert committer.due(11.6) == Subtitle("", "也接收到了二维马老师的「邀请函」吧")
+    assert committer.offer(Subtitle("幻太子", "咱们速速签字拿走"), 12) is None
+    assert committer.offer(Subtitle("绯英", "不行。"), 13) == Subtitle("幻太子", "咱们速速签字拿走")
+    assert committer.due(20) == Subtitle("绯英", "不行。")
+
+
+def test_ocr_dots_and_ui_labels():
+    assert normalize_line("这就是.超美味「马茶芭菲」！") == "这就是……超美味「马茶芭菲」！"
+    assert normalize_line("！遗嘱…….难道") == "！遗嘱……难道"
+    assert normalize_line("九尾妖狐.") == "九尾妖狐……"
+    assert normalize_line("版本2.0上线了。") == "版本2.0上线了。"
+    assert not meaningful(Subtitle("", "开始营业"))
+    assert meaningful(Subtitle("", "开门。"))
+    assert meaningful(Subtitle("绯英", "开业"))
+
+
+def test_misread_names_are_mended_only_to_a_character_already_talking():
+    from astral_agents.subtitles import mend_speaker
+
+    people = {"绯英", "青雀", "丹恒", "丹枫"}
+    assert mend_speaker("排英", ["绯英"], people) == "绯英"
+    assert mend_speaker("排英", [], people) == "排英"            # 绯英 has not spoken yet
+    assert mend_speaker("青镞", ["绯英"], people) == "青镞"      # 青雀 is not in this scene
+    assert mend_speaker("丹枢", ["丹恒", "丹枫"], people) == "丹枢"  # two candidates: unsure
+    assert mend_speaker("丹恒", ["丹枫"], people) == "丹恒"      # a real name is never changed
+    committer = LineCommitter(speakers=["开拓者"], people=people)
+    committer.offer(Subtitle("绯英", "火锅村实在是个很残酷的地方！"), 0)
+    assert committer.offer(Subtitle("排英", "火锅村实在是个很残酷的地方！"), 1) is None  # the same line
+    assert committer.offer(Subtitle("维英", "不要在意这些细节嘛～"), 2) == Subtitle("绯英", "火锅村实在是个很残酷的地方！")
+    assert committer.flush() == Subtitle("绯英", "不要在意这些细节嘛～")

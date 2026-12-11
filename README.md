@@ -39,7 +39,7 @@ Capture the moment, talk to the characters, and explore what happens when the st
 
 ```bash
 pip install -e ".[overlay,capture,llm]"
-whatifstarrail overlay          # Ctrl+Shift+X 展开 / 收起，Esc 回到游戏
+whatifstarrail overlay          # Ctrl+Shift+X 展开 / 收起，Ctrl+Shift+Z 读一下画面，Esc 回到游戏
 ```
 
 - **跟着游戏走**：刚识别到的台词会出现在面板顶部，版式和游戏里的对话框一样；最近开过口的人物排在前面，点谁就和谁说话。对白翻得快也没关系，‹ › 可以翻回前几句接着聊。
@@ -58,7 +58,7 @@ whatifstarrail overlay          # Ctrl+Shift+X 展开 / 收起，Esc 回到游�
 <tr>
 <td width="50%" valign="top">
 
-**捕捉此刻** · 主屏字幕区域预设与自定义坐标；每 0.5 秒比对一次画面，字幕换了才跑本地 OCR，真实游戏回放中对白全部保存（旧版约四分之一）；按版面识别说话人，菜单、任务栏和选项不会存成台词；游戏被遮挡时自动暂停，单屏也能边玩边切。
+**捕捉此刻** · 主屏字幕区域预设与自定义坐标；每 0.25 秒比对一次画面，字幕换了才在另一个线程跑本地 OCR，快速点击也不漏句；按版面识别说话人，菜单、任务栏和教程不会存成台词；对话选项会记下你选的那句；字幕以外的文字（加载页、信件、任务）可以按一下快捷键读进剧情；游戏被遮挡时自动暂停，单屏也能边玩边切。
 
 **跨越第四面墙** · 与选中节点中的人物对话，询问此刻的心境、处境，或说出你的想法；回答逐字流式出现。
 
