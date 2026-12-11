@@ -30,7 +30,7 @@ whatifstarrail bridge                  # 可选本地接入 API，需要 WHATIF_
 ```
 
 - 模型配置读项目根目录的 `.env`（见 `.env.example`，已被 Git 忽略），shell 里已有的同名变量优先。**不要把任何密钥写进仓库、日志或提交信息。**
-- 玩家安装走 `install.ps1`（`irm … | iex`）或 `install.cmd`（解压的源码 zip）：uv 和 uv 管理的 Python 3.13 都装进 `%LOCALAPPDATA%\WhatIfStarRail`（`app` 源码、`.venv`、`python`、`tools\uv.exe`），装最新 Release 的 tag，更新时保留 `app\runs` 和 `app\.env`，连不上 PyPI / GitHub 就用清华 PyPI + npmmirror。这个文件必须是**无 BOM 的 UTF-8**，而且只通过 `iex` 执行（BOM 会让 iex 报错；Windows PowerShell 5.1 用 `-File` 读无 BOM 文件会按系统代码页解码），所以里面不能用 `exit`（会关掉玩家的窗口，出错一律 throw），也不用 `Get-FileHash` / `Expand-Archive`（从 PowerShell 7 里启动 5.1 时这些模块加载不了）。改了安装器就在仓库外实跑安装、更新、卸载三遍：`WHATIF_DIR` 指到草稿目录，加 `WHATIF_SOURCE=本仓库`、`WHATIF_NO_SHORTCUT=1`、`WHATIF_NO_LAUNCH=1`，卸载加 `WHATIF_UNINSTALL=1`；`WHATIF_MIRROR=1` 强制走镜像。
+- 玩家安装走 `install.ps1`（`irm … | iex`）或 `install.cmd`（解压的源码 zip）：uv 和 uv 管理的 Python 3.13 都装进 `%LOCALAPPDATA%\WhatIfStarRail`（`app` 源码、`.venv`、`python`、`tools\uv.exe`），装最新 Release 的 tag，更新时保留 `app\runs` 和 `app\.env`，连不上 PyPI / GitHub 就用清华 PyPI + npmmirror；GitHub 连不上时源码从 jsDelivr 逐个文件下载并按它的 SHA-256 校验。jsDelivr 把 `.ps1` 按 `application/octet-stream` 下发，5.1 的 `irm` 会按错误的编码解码，所以 README 里 jsDelivr 那条命令自己按 UTF-8 解码。这个文件必须是**无 BOM 的 UTF-8**，而且只通过 `iex` 执行（BOM 会让 iex 报错；Windows PowerShell 5.1 用 `-File` 读无 BOM 文件会按系统代码页解码），所以里面不能用 `exit`（会关掉玩家的窗口，出错一律 throw），也不用 `Get-FileHash` / `Expand-Archive`（从 PowerShell 7 里启动 5.1 时这些模块加载不了）。改了安装器就在仓库外实跑安装、更新、卸载三遍：`WHATIF_DIR` 指到草稿目录，加 `WHATIF_SOURCE=本仓库`、`WHATIF_NO_SHORTCUT=1`、`WHATIF_NO_LAUNCH=1`，卸载加 `WHATIF_UNINSTALL=1`；`WHATIF_MIRROR=1` 强制走镜像，`WHATIF_JSDELIVR=1` + `WHATIF_REF=已有的 tag` 测 jsDelivr。
 
 ## 代码地图
 

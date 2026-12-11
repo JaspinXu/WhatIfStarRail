@@ -4,7 +4,7 @@
 
 原来要装 Python、clone 仓库、在工作室里框选字幕、手写 `.env` 才能用上，这一版把这些都去掉：一行命令装好，打开游戏就开始记，模型在面板里接。另外发布视觉重做。
 
-- **一行命令安装**（`install.ps1`）：`irm https://raw.githubusercontent.com/JaspinXu/WhatIfStarRail/main/install.ps1 | iex`。不用先装 Python，不需要管理员：用 uv 把它自己管理的 Python 3.13、依赖和文字识别模型都装进 `%LOCALAPPDATA%\WhatIfStarRail`，不改系统里的 Python、PATH 和注册表。连不上 PyPI 或 GitHub 时自动改用清华 PyPI 和 npmmirror 的 Python 镜像；uv 本身从同一个包索引下载并校验 SHA-256。装好后桌面和开始菜单有「星铁如果说」（悬浮助手）、「星铁如果说 · 工作室」和卸载入口。再运行一次就是更新，故事库和模型设置保留；卸载时故事库移到回收站。下载了源码 zip 的人可以双击 `install.cmd`。装好约占 700 MB（下载约 200 MB），装完清掉 uv 的下载缓存。
+- **一行命令安装**（`install.ps1`）：`irm https://raw.githubusercontent.com/JaspinXu/WhatIfStarRail/main/install.ps1 | iex`。不用先装 Python，不需要管理员：用 uv 把它自己管理的 Python 3.13、依赖和文字识别模型都装进 `%LOCALAPPDATA%\WhatIfStarRail`，不改系统里的 Python、PATH 和注册表。连不上 PyPI 或 GitHub 时自动改用清华 PyPI 和 npmmirror 的 Python 镜像，源码改从 jsDelivr 逐个文件下载（按它给的 SHA-256 校验）；uv 本身从同一个包索引下载并校验 SHA-256。装好后桌面和开始菜单有「星铁如果说」（悬浮助手）、「星铁如果说 · 工作室」和卸载入口。再运行一次就是更新，故事库和模型设置保留；卸载时故事库移到回收站。下载了源码 zip 的人可以双击 `install.cmd`。装好约占 700 MB（下载约 200 MB），装完清掉 uv 的下载缓存。
 - **不用框选字幕**：悬浮助手按进程名找到游戏窗口，取窗口里 16:9 画面的字幕框（在 1920×1080 上和手动框选的那块一样），每秒看一次，窗口挪动、改大小、换显示器都跟着走；游戏还没开或者最小化时显示「等待游戏窗口…」，采集灯是虚线圈。对话选项的版面也按游戏窗口算，不再按整块显示器。以前手动框选过的配置照旧有效；工作室里可以关掉自动、自己框选。
 - **打开就开始记**：悬浮助手启动时自动开始采集；上次手动停过的话，下次就不自动开始。
 - **面板里接模型**：没接模型时，第一次展开面板会弹出「接上叙事模型」：选 DeepSeek、通义千问、本机 Ollama 或其他 OpenAI 兼容服务，粘贴密钥。程序用服务的 `/models` 列出这个密钥能用的模型、按偏好挑一个（模型名常变：DeepSeek 在 2026-07 下线了 `deepseek-chat`），让它回一句「连接成功」，通了才写进 `.env`。工作室的「连接与设置」是同一套流程。错误提示不再出现 `OPENAI_BASE_URL` 这类变量名。

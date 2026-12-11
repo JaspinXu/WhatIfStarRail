@@ -8,8 +8,13 @@
 # 全部装进 %LOCALAPPDATA%\WhatIfStarRail：自带 uv 和 Python，不改系统里的 Python、PATH 和注册表，
 # 不需要管理员权限。连不上 PyPI 或 GitHub 时自动改用国内镜像（清华 PyPI、npmmirror）。
 #
+# 打不开 raw.githubusercontent.com 时从 jsDelivr 取这个脚本（它按二进制下发，要自己按 UTF-8 解码）：
+#     iex ([Text.Encoding]::UTF8.GetString((iwr https://cdn.jsdelivr.net/gh/JaspinXu/WhatIfStarRail@main/install.ps1 -UseBasicParsing).RawContentStream.ToArray()))
+# GitHub 连不上时源码也从 jsDelivr 逐个文件下载，并按它给出的 SHA-256 校验。
+#
 # 可选环境变量：WHATIF_DIR（安装位置）、WHATIF_SOURCE（从本地源码目录安装）、WHATIF_REF（版本标签或分支）、
-# WHATIF_MIRROR（1 = 一定用镜像，0 = 不用）、WHATIF_NO_SHORTCUT、WHATIF_NO_LAUNCH、WHATIF_UNINSTALL。
+# WHATIF_MIRROR（1 = 一定用镜像，0 = 不用）、WHATIF_JSDELIVR（1 = 源码只从 jsDelivr 下载）、
+# WHATIF_NO_SHORTCUT、WHATIF_NO_LAUNCH、WHATIF_UNINSTALL。
 #
 # This file is UTF-8 without a BOM and is always run through `iex` on UTF-8 text: a BOM breaks
 # iex, and Windows PowerShell 5.1 reads a BOM-less file given to -File in the system code page.
@@ -58,6 +63,32 @@ function Get-File([string]$Url, [string]$Out) {
         try { Invoke-WebRequest -Uri $Url -OutFile $Out -UseBasicParsing -TimeoutSec 300; return }
         catch { if ($try -eq 3) { throw "下载失败：$Url（$($_.Exception.Message)）" } Start-Sleep -Seconds 2 }
     }
+}
+
+# jsDelivr serves every file of a tag from its CDN, and its listing carries each file's SHA-256.
+# Docs, tests and CI files are not needed to run, so they are skipped.
+function Get-FromJsDelivr([string]$Ref, [string]$To) {
+    $at = $Ref -replace '^v(?=\d)', ''
+    $list = Invoke-RestMethod "https://data.jsdelivr.com/v1/packages/gh/$Repo@$at`?structure=flat" -TimeoutSec 30
+    $files = @($list.files | Where-Object { $_.name -notmatch '^/(docs|tests|\.github)/' })
+    if (-not $files.Count) { throw "jsDelivr 上没有 $Ref" }
+    $sha = [Security.Cryptography.SHA256]::Create()
+    $n = 0
+    foreach ($file in $files) {
+        $n++
+        if ($n % 40 -eq 0) { Say "  $n / $($files.Count)" }
+        $out = Join-Path $To ($file.name.TrimStart('/') -replace '/', '\')
+        New-Item -ItemType Directory -Force -Path (Split-Path $out) | Out-Null
+        $ok = $false
+        foreach ($cdn in 'cdn.jsdelivr.net', 'fastly.jsdelivr.net', 'gcore.jsdelivr.net') {
+            try {
+                Invoke-WebRequest "https://$cdn/gh/$Repo@$at$($file.name)" -OutFile $out -UseBasicParsing -TimeoutSec 60
+                if ([Convert]::ToBase64String($sha.ComputeHash([IO.File]::ReadAllBytes($out))) -eq $file.hash) { $ok = $true; break }
+            } catch {}
+        }
+        if (-not $ok) { throw "$($file.name) 下载失败" }
+    }
+    $sha.Dispose()
 }
 
 # Our own processes: the assistant and the studio run from this folder's Python.
@@ -110,9 +141,10 @@ if (Get-Running) { throw "$Name 正在运行：先关闭悬浮助手（面板右
 New-Item -ItemType Directory -Force -Path (Join-Path $Dir 'tools') | Out-Null
 
 # ------------------------------------------------------------------ mirrors
+$github = -not $env:WHATIF_JSDELIVR -and (Test-Reachable 'https://github.com')
 $mirror = $env:WHATIF_MIRROR
 if (-not $mirror) {
-    $mirror = if ((Test-Reachable 'https://pypi.org/simple/uv/') -and (Test-Reachable 'https://github.com')) { '0' } else { '1' }
+    $mirror = if ($github -and (Test-Reachable 'https://pypi.org/simple/uv/')) { '0' } else { '1' }
 }
 $Index = 'https://pypi.org/simple'
 if ($mirror -eq '1') {
@@ -161,18 +193,32 @@ if ($env:WHATIF_SOURCE) {
     if ($LASTEXITCODE -ge 8) { throw "复制源码失败（robocopy $LASTEXITCODE）。" }
 } else {
     $ref = $env:WHATIF_REF
+    if (-not $ref -and $github) {
+        try { $ref = (Invoke-RestMethod "https://api.github.com/repos/$Repo/releases/latest" -TimeoutSec 20).tag_name } catch {}
+    }
     if (-not $ref) {
-        try { $ref = (Invoke-RestMethod "https://api.github.com/repos/$Repo/releases/latest" -TimeoutSec 20).tag_name }
+        # jsDelivr knows the tags too; it reports v0.10.0 as 0.10.0.
+        try { $ref = 'v' + (Invoke-RestMethod "https://data.jsdelivr.com/v1/packages/gh/$Repo/resolved?specifier=latest" -TimeoutSec 20).version }
         catch { $ref = 'main' }
     }
-    $kind = if ($ref -match '^v\d') { 'tags' } else { 'heads' }
-    $zip = Join-Path $env:TEMP "whatif-src-$PID.zip"
-    try { Get-File "https://github.com/$Repo/archive/refs/$kind/$ref.zip" $zip }
-    catch { throw "连不上 GitHub，源码没有下载下来。可以换个网络再试，或者下载源码 zip 后双击里面的 install.cmd。" }
-    $unpacked = Join-Path $env:TEMP "whatif-src-$PID"
-    Expand-Zip $zip $unpacked
-    Move-Item (Get-ChildItem $unpacked -Directory | Select-Object -First 1).FullName $new
-    Remove-Item $zip, $unpacked -Recurse -Force
+    $got = $false
+    if ($github) {
+        $kind = if ($ref -match '^v\d') { 'tags' } else { 'heads' }
+        $zip = Join-Path $env:TEMP "whatif-src-$PID.zip"
+        try {
+            Get-File "https://github.com/$Repo/archive/refs/$kind/$ref.zip" $zip
+            $unpacked = Join-Path $env:TEMP "whatif-src-$PID"
+            Expand-Zip $zip $unpacked
+            Move-Item (Get-ChildItem $unpacked -Directory | Select-Object -First 1).FullName $new
+            Remove-Item $zip, $unpacked -Recurse -Force
+            $got = $true
+        } catch { Remove-Item -LiteralPath $new -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+    if (-not $got) {
+        Say "从 jsDelivr 逐个文件下载……"
+        try { Get-FromJsDelivr $ref $new }
+        catch { throw "源码没有下载下来（GitHub 和 jsDelivr 都连不上：$($_.Exception.Message)）。可以换个网络再试，或者下载源码 zip 后双击里面的 install.cmd。" }
+    }
     Say "版本 $ref"
 }
 # Updating keeps the stories (runs\) and the model settings (.env) of the copy it replaces.

@@ -63,9 +63,15 @@
 irm https://raw.githubusercontent.com/JaspinXu/WhatIfStarRail/main/install.ps1 | iex
 ```
 
-打不开 GitHub 的原始文件时，换成 `irm https://cdn.jsdelivr.net/gh/JaspinXu/WhatIfStarRail@main/install.ps1 | iex`；也可以在 [Releases](https://github.com/JaspinXu/WhatIfStarRail/releases) 下载源码 zip，解压后双击 `install.cmd`。
+打不开 GitHub 时用 jsDelivr 上的同一个脚本（这时源码也会从 jsDelivr 下载）：
 
-安装器把自带的 Python、依赖和文字识别模型都放进 `%LOCALAPPDATA%\WhatIfStarRail`，不改系统里的 Python、PATH 和注册表；连不上 PyPI 时自动换国内镜像。第一次下载约 200 MB、装好约占 700 MB，完成后桌面上会有「星铁如果说」。
+```powershell
+iex ([Text.Encoding]::UTF8.GetString((iwr https://cdn.jsdelivr.net/gh/JaspinXu/WhatIfStarRail@main/install.ps1 -UseBasicParsing).RawContentStream.ToArray()))
+```
+
+也可以在 [Releases](https://github.com/JaspinXu/WhatIfStarRail/releases) 下载源码 zip，解压后双击 `install.cmd`。
+
+安装器把自带的 Python、依赖和文字识别模型都放进 `%LOCALAPPDATA%\WhatIfStarRail`，不改系统里的 Python、PATH 和注册表；连不上 PyPI 或 GitHub 时自动换国内镜像。第一次下载约 200 MB、装好约占 700 MB，完成后桌面上会有「星铁如果说」。
 
 1. 先开游戏（全屏、无边框或窗口化都行，独占全屏可能截到黑屏），再打开「星铁如果说」。悬浮助手会自己找到游戏窗口和字幕位置，开始记录剧情；窗口挪动、改大小也会跟上。
 2. 第一次展开面板（点屏幕左边的小圆球，或按 `Ctrl+Shift+X`）时，选一个模型服务、粘贴密钥。程序列出这个密钥能用的模型，自动挑一个，试一句通了再保存。没有密钥可以先离线体验。
