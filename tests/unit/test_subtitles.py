@@ -75,6 +75,72 @@ def test_read_subtitle_zooms_once_and_rejects_name_only_frames():
     assert len(calls) == 2 and calls[1][1] == 2 * (W - 2 * (W // 4))
 
 
+def dotted(*marks):
+    """A strip with white marks drawn in: (x, y, w, h) in pixels."""
+    frame = np.zeros((H, W, 3), np.uint8)
+    for x, y, w, h in marks:
+        frame[y:y + h, x:x + w] = 255
+    return frame
+
+
+def name_then_nothing(image):
+    """The detector finds the gold name and nothing under it, even zoomed."""
+    return ([box("知更鸟", .50, 64 / H, .06, 46)] if image.shape[1] == W else []), None
+
+
+def test_a_line_of_only_dots_is_saved_as_an_ellipsis():
+    # Live playtest: 知更鸟 and 沧海 fell silent ("……") and both lines were lost: OCR
+    # sees no text in six 3-px dots. Measured there: dots 33 px under an 87-px name bottom.
+    six = [(712 + round(6.5 * k), 87 + 33, 3, 3) for k in range(6)]
+    assert read_subtitle(dotted(*six), name_then_nothing) == Subtitle("知更鸟", "……")
+    assert read_subtitle(dotted(*six[:3]), name_then_nothing) == Subtitle("知更鸟", "……")  # "…"
+
+
+@pytest.mark.parametrize("marks", [
+    [(722 + 7 * k, 87 + 160, 6, 6) for k in range(3)],  # the page dots at the bottom of the box
+    [(724, 87 + 6, 4, 5), (733, 87 + 11, 3, 2)],  # the ornament right under the name
+    [(712 + round(6.5 * k), 87 + 33, 3, 3) for k in range(6)] + [(500, 87 + 30, 40, 22)],  # dots and a glyph
+    [(312 + round(6.5 * k), 87 + 33, 3, 3) for k in range(6)],  # dots far off centre
+    [(712, 87 + 33, 3, 3), (760, 87 + 33, 3, 3), (808, 87 + 33, 3, 3)],  # too far apart
+])
+def test_other_marks_under_a_name_are_not_an_ellipsis(marks):
+    assert read_subtitle(dotted(*marks), name_then_nothing) == Subtitle()
+
+
+def test_a_bare_pause_needs_a_speaker():
+    assert meaningful(Subtitle("知更鸟", "……")) and meaningful(Subtitle("沧海", "？！"))
+    assert not meaningful(Subtitle("", "……")) and not meaningful(Subtitle("知更鸟", ""))
+
+
+def screen_box(x, y, w, text, h=30):
+    return [[x, y], [x + w, y], [x + w, y + h], [x, y + h]], text, .99
+
+
+def test_a_two_column_page_is_read_column_by_column():
+    from astral_agents.subtitles import screen_lines
+
+    # A menu card in the live playtest: two columns whose rows line up. Read straight
+    # across it came out as half a line from each column.
+    left = [screen_box(300, 300 + 44 * k, 420, f"左栏第{k}行的菜名与介绍") for k in range(4)]
+    right = [screen_box(980, 300 + 44 * k, 420, f"右栏第{k}行的菜名与介绍") for k in range(4)]
+    title = [screen_box(560, 220, 600, "倒悬餐厅·夏日珍味餐品单")]
+    lines = screen_lines(title + right + left, 1920, 1080)
+    assert lines == ["倒悬餐厅·夏日珍味餐品单"] + [f"左栏第{k}行的菜名与介绍" for k in range(4)] \
+        + [f"右栏第{k}行的菜名与介绍" for k in range(4)]
+
+
+def test_phone_messages_are_read_bubble_by_bubble():
+    from astral_agents.subtitles import screen_lines
+
+    # Messages alternate sides and overlap across the middle: no column gutter, so
+    # each bubble (with its sender above it) is read in turn, top to bottom.
+    shown = [screen_box(1150, 200, 120, "舒翁"), screen_box(1150, 236, 500, "沧海，我看到你了"),
+             screen_box(1450, 320, 330, "你怎么知道我在找她？"),
+             screen_box(1150, 404, 120, "舒翁"), screen_box(1150, 440, 520, "没想到吧？我现在是她的临时助理")]
+    assert screen_lines(shown, 1920, 1080) == ["舒翁", "沧海，我看到你了", "你怎么知道我在找她？",
+                                                "舒翁", "没想到吧？我现在是她的临时助理"]
+
+
 @pytest.mark.parametrize(("raw", "clean"), [("蒂玛··声波", "蒂玛·声波"), ("蒂玛· 声波", "蒂玛·声波"),
                                             ("蒂玛.声波", "蒂玛·声波"), ("三月七", "三月七"), ("Dr. Ratio", "Dr. Ratio")])
 def test_normalize_name(raw, clean):

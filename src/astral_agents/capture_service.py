@@ -36,6 +36,7 @@ BACKLOG = 48
 # of single-thread OCR each. Stop does not block the page (it shows the frames left);
 # close() (quitting) waits 5 s and drops what is left.
 DRAIN = 30.0
+GRAB_GIVE_UP = 60.0  # seconds of screen grabs failing in a row before capture stops with an error
 
 
 def _people():
@@ -235,6 +236,7 @@ class CaptureService:
                                       name="whatif-ocr", daemon=True)
             reader.start()
             last = None  # the previous sample: a line seen only there is read from it
+            failing = choices_failing = None  # since when grabs have kept failing
             while not self._stop.is_set():
                 started = time.monotonic()
                 # Single-screen play: when the browser covers the subtitles, OCR would
@@ -251,7 +253,20 @@ class CaptureService:
                         watch.reset()
                     self._stop.wait(profile.interval)
                     continue
-                frame = grab_frame()
+                try:
+                    frame = grab_frame()
+                except Exception:
+                    # BitBlt fails for a moment while Windows shows the UAC desktop or the game
+                    # switches display mode (four times in ten minutes of real play): skip the
+                    # sample. Only a screen that stays unreadable ends capture with an error.
+                    # A failed grab says nothing about the screen: keep the gate and the last
+                    # sample, or a line seen once just before it would be lost.
+                    failing = failing or time.monotonic()
+                    if time.monotonic() - failing > GRAB_GIVE_UP:
+                        raise
+                    self._stop.wait(profile.interval)
+                    continue
+                failing = None
                 mask = text_mask(frame)
                 decision = gate.check(mask)
                 seen = time.monotonic()
@@ -270,8 +285,13 @@ class CaptureService:
                 if watch:
                     try:
                         ended = watch.check(choices.grab(), choices.pointer())
+                        choices_failing = None
                     except Exception:  # options are extra: a failing grab must not stop the subtitles
-                        watch = None
+                        choices_failing = choices_failing or time.monotonic()
+                        if time.monotonic() - choices_failing > GRAB_GIVE_UP:
+                            watch = None  # it keeps failing: subtitles go on without options
+                        else:
+                            watch.reset()
                 for item in ((("choice", ended, None, seen, None),) if ended else ()) + (
                         ((decision, frame, mask, seen, gate.serial),) if decision else ()):
                     while not self._stop.is_set():

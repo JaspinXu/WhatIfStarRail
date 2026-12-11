@@ -42,6 +42,8 @@ RECHECK, RECHECKS = 0.002, 2
 _CJK = "\\u3400-\\u9fff"  # CJK unified ideographs incl. extension A, as a regex range
 _DOTS = re.compile(rf"(?<=[{_CJK}])\s*[·•・‧.．]+\s*(?=[{_CJK}])")
 _WORD = re.compile(rf"[{_CJK}A-Za-z0-9]")
+# A speaker's whole line can be a pause or a gasp: "……", "——", "？！".
+_PAUSE = re.compile(r"[…—？！?!.。~～]+")
 # Tutorial hints share the dialogue's centre line ("鼠标右键和键盘Q键可以快速旋转芯片");
 # such a frame is a minigame or menu, not dialogue.
 _UI_HINT = re.compile(r"鼠标|键盘|[左右]键|快捷键|点击屏幕|按住")
@@ -318,21 +320,55 @@ def mend_speaker(name, known, people):
 
 
 def meaningful(subtitle):
-    """A speaker needs any line ("呵……" counts); narration needs two Chinese characters,
-    which rules out stray letters ("D") and reward numbers ("5000"). Narration of four
+    """A speaker needs any line ("呵……" counts, and so does a bare "……": people fall silent
+    in Star Rail, first live playtest); narration needs two Chinese characters, which
+    rules out stray letters ("D") and reward numbers ("5000"). Narration of four
     characters or fewer with no punctuation is a UI label ("开始营业"), not a sentence."""
     if subtitle.speaker:
-        return bool(_WORD.search(subtitle.line))
+        return bool(_WORD.search(subtitle.line) or _PAUSE.fullmatch(subtitle.line.strip()))
     line = subtitle.line.strip()
     if len(line) <= 4 and not re.search(rf"[{_PUNCT}]", line):
         return False
     return len(re.findall(rf"[{_CJK}]", line)) >= 2
 
 
+def ellipsis_below(frame, top, size):
+    """True if the line under a name is only "……". OCR's detector finds no text in six
+    dots, so count them: small, alike, evenly spaced on one row and centred. The band
+    starts below the ornament under the name and ends above the page dots at the bottom
+    (both measured on 1080p frames of the first live playtest, in name heights)."""
+    try:
+        import cv2
+        import numpy as np
+    except ImportError:  # pragma: no cover - cv2 comes with rapidocr
+        return False
+    height, width = frame.shape[:2]
+    y0, y1 = int(top + 0.45 * size), int(min(height, top + 1.6 * size))
+    if size <= 0 or y1 - y0 < 3:
+        return False
+    band = (np.asarray(frame[y0:y1]).mean(axis=2) > 185).astype(np.uint8)
+    _, _, stats, _ = cv2.connectedComponentsWithStats(band, connectivity=8)
+    dots = []
+    for x, y, w, h, area in stats[1:]:
+        if area < 2:
+            continue  # a JPEG speck
+        if w > 0.15 * size or h > 0.15 * size:
+            return False  # a glyph or scenery: not a line of dots
+        dots.append((x + w / 2, y + h / 2))
+    if len(dots) < 3:
+        return False
+    dots.sort()
+    xs, ys = [x for x, _ in dots], [y for _, y in dots]
+    if max(ys) - min(ys) > 0.1 * size or max(b - a for a, b in zip(xs, xs[1:], strict=False)) > 0.35 * size:
+        return False
+    return abs((xs[0] + xs[-1]) / 2 - width / 2) <= CENTRE_TOLERANCE * width
+
+
 def read_subtitle(frame, engine, confidence=0.75):
     """OCR one frame; a lone name triggers one 2× zoomed read of the area below it."""
     height, width = frame.shape[:2]
-    subtitle, zoom_from = assemble(engine(frame)[0], width, height, confidence)
+    results = engine(frame)[0]
+    subtitle, zoom_from = assemble(results, width, height, confidence)
     if zoom_from is not None and height - int(zoom_from) >= 16:
         import numpy as np
         from PIL import Image
@@ -344,6 +380,12 @@ def read_subtitle(frame, engine, confidence=0.75):
         line, _ = assemble(engine(big)[0], big.shape[1], big.shape[0], RELAXED,
                            speaker_allowed=False)
         subtitle = Subtitle(subtitle.speaker, line.line)
+        if not line.line:
+            name = max((box for box, _, _ in results or [] if max(p[1] for p in box) == zoom_from),
+                       key=lambda box: max(p[1] for p in box) - min(p[1] for p in box), default=None)
+            size = max(p[1] for p in name) - min(p[1] for p in name) if name else 0
+            if ellipsis_below(frame, zoom_from, size):
+                subtitle = Subtitle(subtitle.speaker, "……")
     subtitle = Subtitle(subtitle.speaker, normalize_line(subtitle.line))
     return subtitle if meaningful(subtitle) else Subtitle()
 
@@ -371,21 +413,53 @@ def screen_lines(results, width, height, skip=None, confidence=0.75):
         if skip and skip["left"] <= (x0 + x1) / 2 <= skip["left"] + skip["width"] \
                 and skip["top"] <= middle <= skip["top"] + skip["height"]:
             continue
-        boxes.append((y0, y1, x0, text))
-    lines = []
-    for y0, y1, x0, text in sorted(boxes):
-        if lines and y0 < lines[-1][1] - 0.4 * (y1 - y0):  # overlaps the line above: same row
-            top, bottom, parts = lines[-1]
-            lines[-1] = (top, max(bottom, y1), [*parts, (x0, text)])
-        else:
-            lines.append((y0, y1, [(x0, text)]))
-    seen, out = set(), []
-    for _, _, parts in lines:
-        line = normalize_line("　".join(text for _, text in sorted(parts)))
-        if line not in seen:
-            seen.add(line)
-            out.append(line)
+        boxes.append((y0, y1, x0, x1, text))
+    if not boxes:
+        return []
+    size = sorted(b[1] - b[0] for b in boxes)[len(boxes) // 2]
+    out = []
+    for block in _blocks(boxes, size):
+        lines = []
+        for y0, y1, x0, _, text in sorted(block):
+            if lines and y0 < lines[-1][1] - 0.4 * (y1 - y0):  # overlaps the line above: same row
+                top, bottom, parts = lines[-1]
+                lines[-1] = (top, max(bottom, y1), [*parts, (x0, text)])
+            else:
+                lines.append((y0, y1, [(x0, text)]))
+        for _, _, parts in lines:
+            line = normalize_line("　".join(text for _, text in sorted(parts)))
+            if not out or out[-1] != line:  # a sender's name repeats down a chat; a double read does not
+                out.append(line)
     return out
+
+
+def _widest_gap(spans):
+    """(width, middle) of the widest empty stretch between the spans, or (0, None)."""
+    spans = sorted(spans)
+    best, middle, reach = 0, None, spans[0][1]
+    for start, end in spans[1:]:
+        if start - reach > best:
+            best, middle = start - reach, (reach + start) / 2
+        reach = max(reach, end)
+    return best, middle
+
+
+def _blocks(boxes, size):
+    """Recursive XY-cut (Nagy & Seth, 1984): split the page at its widest empty band,
+    between rows or between columns, until no band is wide enough; each block is then
+    read top to bottom. Without it a two-column menu or contract was read straight
+    across, half a line from each column (first live playtest)."""
+    if len(boxes) < 2:
+        return [boxes]
+    across, at_y = _widest_gap([(b[0], b[1]) for b in boxes])
+    down, at_x = _widest_gap([(b[2], b[3]) for b in boxes])
+    if down >= 1.5 * size and down >= across:  # a gutter between columns: left column first
+        first, second = [b for b in boxes if b[2] < at_x], [b for b in boxes if b[2] >= at_x]
+    elif across >= 0.9 * size:  # a gap between paragraphs, bubbles or panels
+        first, second = [b for b in boxes if b[0] < at_y], [b for b in boxes if b[0] >= at_y]
+    else:
+        return [boxes]
+    return _blocks(first, size) + _blocks(second, size)
 
 
 HOLD = 1.5  # seconds a line must stay unextended before it is saved

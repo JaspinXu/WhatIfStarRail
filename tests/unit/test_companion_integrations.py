@@ -86,11 +86,18 @@ REGION = {"left": 230, "top": 756, "width": 1459, "height": 259}
 
 def test_probe_points_stay_inside_the_region():
     points = probe_points(REGION)
-    assert len(points) == 5
+    assert len(points) == 15 == len(set(points))
     assert points[0] == (230 + 1459 // 2, 756 + 259 // 2)
     for x, y in points:
         assert 230 <= x < 230 + 1459
         assert 756 <= y < 756 + 259
+
+
+def test_a_window_over_only_the_top_strip_is_still_seen():
+    # Real play: a launcher window covered x 450-1470 of the region's top 75 px, between
+    # the old probes at 10% from the corners, and its ad text was saved as a line.
+    hits = [p for p in probe_points(REGION) if 450 <= p[0] < 1470 and 756 <= p[1] < 756 + 75]
+    assert hits
 
 
 def test_covering_program_blocks_only_when_another_program_shows():
@@ -202,6 +209,28 @@ class Clock:
         image[0, 0] = line
         return image
 
+
+
+def test_a_screen_grab_that_fails_for_a_moment_does_not_stop_capture(tmp_path, monkeypatch):
+    # BitBlt fails while Windows shows the UAC desktop or a game switches display mode:
+    # seen four times in ten minutes of real play. Skip those samples and carry on.
+    monkeypatch.setattr("astral_agents.subtitles.HOLD", .3)
+    clock = Clock(.75, 1, 2, 2)
+    calls = {"n": 0}
+
+    def flaky():
+        calls["n"] += 1
+        if calls["n"] in {2, 3, 7}:
+            raise OSError("BitBlt: 系统找不到指定的文件。")
+        return clock()
+
+    service = CaptureService(tmp_path / "flaky.sqlite", flaky, lambda image: LINES[int(image[0, 0, 0])])
+    try:
+        service.start(fast_profile())
+        assert wait_until(lambda: service.status()["saved"] == 2, timeout=8)
+        assert service.status()["state"] == "running" and not service.status()["error"]
+    finally:
+        service.close()
 
 def test_lines_clicked_through_faster_than_ocr_are_all_saved(tmp_path, monkeypatch):
     import time

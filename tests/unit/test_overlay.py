@@ -1,7 +1,6 @@
 import sys
 import threading
 import time
-from pathlib import Path
 
 import pytest
 
@@ -76,8 +75,8 @@ def test_public_surface_hides_internals(tmp_path, offline):
     api, *_ = make_api(tmp_path)
     # pywebview exposes every public attribute to the page; only the API methods may be public.
     public = {name for name in dir(api) if not name.startswith("_")}
-    assert public == {"snapshot", "chats", "group_chats", "ask", "ask_group", "whatif", "save_card", "toggle_capture",
-                      "toggle_panel", "collapse",
+    assert public == {"snapshot", "chats", "group_chats", "ask", "ask_group", "whatif", "toggle_capture",
+                      "toggle_panel", "collapse", "release_focus", "resize_start", "resize_by", "resize_end",
                       "drag_start", "drag_by", "drag_end", "open_studio", "quit", "read_screen", "undo_read"}
 
 
@@ -297,28 +296,76 @@ def test_collapsed_snapshot_skips_the_scene_and_punctuated_names_stay_speakers(t
     assert node["cast"] == ["@欢笑！怜悯！", "？？？"]
 
 
-def test_collapsing_returns_focus_to_the_window_before_the_orb_click(tmp_path, offline, monkeypatch):
+class FakeWindow:
+    x = y = 0
+
+    def __init__(self):
+        self.sizes = []
+
+    def resize(self, *size):
+        self.sizes.append(size)
+
+    def move(self, x, y):
+        pass
+
+    def evaluate_js(self, code):
+        pass
+
+
+def windowed(tmp_path, monkeypatch):
     from astral_agents import overlay
 
-    class Window:
-        x = y = 0
-        def resize(self, *size): pass
-        def move(self, x, y): pass
-        def evaluate_js(self, code): pass
-
-    api, *_ = make_api(tmp_path)
-    api._window = Window()
-    focused = []
+    api, store, _ = make_api(tmp_path)
+    api._window = FakeWindow()
+    focused, front = [], {"hwnd": 222}  # 111 is the assistant, 222 the game
     monkeypatch.setattr(overlay, "_hwnd", lambda window: 111)
     monkeypatch.setattr(overlay, "_shape", lambda window, shape: None)
-    monkeypatch.setattr(overlay, "_focus", lambda window: None)
     monkeypatch.setattr(overlay, "_focus_handle", focused.append)
-    monkeypatch.setattr(overlay, "_foreground", lambda: 222)  # the game
-    api.snapshot(brief=True)
-    monkeypatch.setattr(overlay, "_foreground", lambda: 111)  # clicking the orb focused us
-    api.toggle_panel()
+    monkeypatch.setattr(overlay, "_foreground", lambda: front["hwnd"])
+    return api, store, focused, front
+
+
+def test_the_panel_never_keeps_the_keyboard_from_the_game(tmp_path, offline, monkeypatch):
+    # First live playtest: opening the panel took the keyboard, so Star Rail went silent
+    # (it mutes in the background) and WASD typed into the text box.
+    api, _, focused, front = windowed(tmp_path, monkeypatch)
+    api.snapshot(brief=True)  # the game is in front
+    api.toggle_panel()  # the hotkey: the panel shows, the game keeps the keyboard
+    assert api._expanded and focused == []
+    assert api.snapshot(brief=True)["focused"] is False
     api.collapse()
+    assert focused == []
+    front["hwnd"] = 111  # clicking the orb made the assistant the foreground window
+    api.toggle_panel()
     assert focused == [222]
+    front["hwnd"] = 111  # the player typed and sent a message
+    assert api.snapshot(brief=True)["focused"] is True
+    api.release_focus()
+    assert focused == [222, 222]
+    front["hwnd"] = 222
+    api.release_focus()  # already back in the game: nothing to do
+    api.collapse()  # stepping aside while the player plays
+    assert focused == [222, 222]
+
+
+def test_the_player_resizes_the_panel_and_it_stays_that_size(tmp_path, offline, monkeypatch):
+    api, store, _, _ = windowed(tmp_path, monkeypatch)
+    api._screen = (1920, 1080)
+    store.save_setting("capture_profile", CaptureProfile(left=230, top=756, width=1459, height=259).model_dump())
+    api.toggle_panel()
+    width, height = api._panel_size
+    api.resize_start()
+    api.resize_by(-400, 900)  # narrower than the minimum, taller than the screen
+    assert api._panel_size == (320, 1080 - 24)
+    api.resize_by(120, 200)
+    api.resize_end()
+    assert api._window.sizes[-1] == (width + 120, height + 200)
+    assert store.setting("overlay_panel") == {"width": width + 120, "height": height + 200}
+    api.collapse()
+    # Next time it opens at that size, even where it now reaches over the subtitles.
+    assert api._panel_rect()[2:] == (width + 120, height + 200)
+    api.resize_by(50, 50)  # no drag in progress: nothing happens
+    assert api._panel_size == (width + 120, height + 200)
 
 
 def test_the_orb_starts_left_and_the_panel_stays_above_the_subtitles(tmp_path, offline):
@@ -367,19 +414,3 @@ def test_reading_the_screen_saves_a_note_that_can_be_taken_back(tmp_path, offlin
     assert not blocked["ok"] and "Edge 浏览器" in blocked["error"]
 
 
-def test_a_share_card_is_saved_as_a_png_and_nothing_else(tmp_path, offline, monkeypatch):
-    import base64
-
-    from astral_agents import overlay
-
-    monkeypatch.setattr(overlay, "pictures_dir", lambda: tmp_path)
-    api, *_ = make_api(tmp_path)
-    png = b"\x89PNG\r\n\x1a\n" + b"\0" * 16
-    saved = api.save_card("data:image/png;base64," + base64.b64encode(png).decode(), '如果/三月七:留下?')
-    assert saved["ok"] and saved["folder"] == str(tmp_path / "WhatIfStarRail")
-    path = Path(saved["path"])
-    assert path.read_bytes() == png and path.name.startswith("如果三月七留下-")
-    odd = api.save_card("data:image/png;base64," + base64.b64encode(png).decode(), "a\x00b\x1f..")
-    assert odd["ok"] and Path(odd["path"]).name.startswith("ab-")
-    for bad in ("data:image/png;base64,bm90IGEgcG5n", "data:text/html;base64,PGI+", "data:image/png;base64,***", None):
-        assert api.save_card(bad, "x")["ok"] is False

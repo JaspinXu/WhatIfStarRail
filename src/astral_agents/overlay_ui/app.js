@@ -11,7 +11,12 @@
   const state = {
     snap: null, follow: true, nodeId: null, actor: null, whatif: false,
     request: null, streamBody: null, threadKey: "", lastLatest: undefined, expanded: false,
+    moved: 0,  // lines the story moved on since the player last touched the panel
   };
+  // After this many new lines with the player back in the game, the panel steps aside.
+  const STEP_ASIDE = 3;
+  // A message that starts like this rewrites the story instead of talking to someone.
+  const WHATIF_START = /^(如果|假如|要是|假设|倘若|万一)/;
   let api = null;
 
   // ------------------------------------------------------------ helpers
@@ -23,68 +28,6 @@
     return node;
   };
   const scrollThread = () => { const t = $("thread"); t.scrollTop = t.scrollHeight; };
-
-  // ------------------------------------------------------------ voice
-  // Replies read aloud by a system voice (Web Speech API: offline, nothing leaves the
-  // machine), so the eyes can stay on the game. A generic voice on purpose: cloning
-  // the cast's voice actors is not ours to do.
-  const speech = { voice: null, auto: localStorage.getItem("wf-voice-auto") === "1", button: null };
-
-  function pickVoice() {
-    const all = window.speechSynthesis ? speechSynthesis.getVoices() : [];
-    const zh = all.filter((v) => /^zh[-_](CN|Hans)/i.test(v.lang));
-    speech.voice = zh.find((v) => /Xiaoxiao|Xiaoyi|Natural/i.test(v.name)) || zh.find((v) => /Huihui|Yaoyao/i.test(v.name)) || zh[0] || null;
-    const toggle = $("voice");
-    toggle.hidden = !speech.voice;
-    toggle.setAttribute("aria-pressed", String(speech.auto));
-    if (speech.voice) toggle.title = `${speech.auto ? "自动朗读已开" : "自动朗读已关"}：新回复用系统语音读出来（${speech.voice.name.replace(/^Microsoft\s+/, "").replace(/\s+-.*$/, "")}）`;
-    document.querySelectorAll(".say").forEach((b) => { b.hidden = !speech.voice; });
-  }
-
-  // Stage directions in brackets are acted, not said.
-  const spoken = (text) => text.replace(/（[^）]*）|\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
-
-  function release() {
-    if (speech.button) { speech.button.textContent = "朗读"; speech.button.classList.remove("is-on"); }
-    speech.button = null;
-  }
-
-  function quiet() {
-    if (window.speechSynthesis) speechSynthesis.cancel();
-    release();
-  }
-
-  function mark(button) {
-    release();
-    speech.button = button;
-    button.textContent = "停止"; button.classList.add("is-on");
-  }
-
-  // One system voice for everyone, so each person gets a slightly different pitch:
-  // in a group reply you can still hear who is talking.
-  function utter(text, button, name) {
-    const words = spoken(text);
-    if (!speech.voice || !words) return;
-    const u = new SpeechSynthesisUtterance(words);
-    u.voice = speech.voice; u.lang = speech.voice.lang; u.rate = 1.08;
-    u.pitch = name ? 0.9 + (hue(name) % 21) / 100 : 1;
-    u.onstart = () => mark(button);
-    u.onend = u.onerror = () => { if (speech.button === button) release(); };
-    speechSynthesis.speak(u);  // queued behind whatever is still being read
-  }
-
-  function say(text, button, name) {
-    const again = speech.button === button;
-    quiet();
-    if (!again) utter(text, button, name);  // a second press stops it
-  }
-
-  function sayButton(read, name) {
-    const b = el("button", "say", "朗读");
-    b.type = "button"; b.hidden = !speech.voice;
-    b.addEventListener("click", () => say(read(), b, name));
-    return b;
-  }
 
   // ------------------------------------------------------------ orb
   function setupOrb() {
@@ -118,8 +61,63 @@
     document.documentElement.className = expanded ? "is-panel" : "is-orb";
     if (expanded) {
       $("orb").querySelector(".orb-badge").hidden = true;
-      refresh().then(() => $("input").focus());
+      state.moved = 0;
+      refresh();  // no focus(): the text box takes the keyboard only when clicked
     }
+  }
+
+  // Drag the corner to resize the panel; the size is kept for next time.
+  function setupGrip() {
+    const grip = $("grip");
+    let start = null, frame = 0, last = null;
+    grip.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      start = { x: e.screenX, y: e.screenY };
+      grip.setPointerCapture(e.pointerId);
+      api.resize_start();
+    });
+    grip.addEventListener("pointermove", (e) => {
+      if (!start) return;
+      last = [e.screenX - start.x, e.screenY - start.y];
+      if (!frame) frame = requestAnimationFrame(() => { frame = 0; api.resize_by(...last); });
+    });
+    const end = () => {
+      if (!start) return;
+      start = null;
+      cancelAnimationFrame(frame); frame = 0;
+      if (last) api.resize_by(...last);
+      last = null;
+      api.resize_end();
+    };
+    grip.addEventListener("pointerup", end);
+    grip.addEventListener("pointercancel", end);
+  }
+
+  // ------------------------------------------------------------ routing
+  // Who a message is for, read from the message itself, so there are no modes to switch:
+  // "如果……" rewrites the story, a name in the scene talks to that person, "大家 / 你们"
+  // or two names talk to everyone. The chips still choose by hand; an explicit "如果"
+  // mode wins. "如果是你，你会怎么办？" asks someone, so a "你" outside quotes is a chat.
+  function route(text) {
+    const cast = (state.snap && state.snap.node && state.snap.node.cast) || [];
+    const plain = text.replace(/「[^」]*」|“[^”]*”|"[^"]*"/g, "");  // quoted words are not who it is for
+    if (state.whatif || (WHATIF_START.test(plain) && !plain.includes("你"))) return { whatif: true };
+    const named = cast.filter((name) => plain.includes(name));
+    if (cast.length > 1 && (named.length > 1 || /大家|你们|各位/.test(plain))) return { actor: GROUP };
+    if (named.length === 1) return { actor: named[0] };
+    return { actor: state.actor };
+  }
+
+  // Turn the panel to whoever the message is for, before it goes out.
+  function aim(to) {
+    const whatif = !!to.whatif, actor = whatif ? state.actor : to.actor;
+    if (whatif === state.whatif && actor === state.actor) return;
+    state.whatif = whatif; state.actor = actor;
+    syncComposer();
+    const node = state.snap && state.snap.node;
+    if (node) renderCast(node.cast, node.speaker);
+    state.threadKey = `${state.nodeId}|${state.actor}|${state.whatif}`;  // this conversation: no reload mid-reply
+    $("thread").replaceChildren(...(whatif ? [] : leadItems(false)));
   }
 
   // ------------------------------------------------------------ polling
@@ -131,13 +129,19 @@
     state.snap = snap;
     renderCapture(snap.capture);
     const latest = snap.latest;
-    if (state.lastLatest !== undefined && latest && latest !== state.lastLatest && !state.expanded) {
-      const orb = $("orb");
-      orb.querySelector(".orb-badge").hidden = false;
-      orb.classList.remove("is-new"); void orb.offsetWidth; orb.classList.add("is-new");
-    }
+    // A new line changes nothing on the orb: motion in the corner of the eye pulls the
+    // player off the story (first live playtest). The badge is only for a waiting reply.
+    if (state.lastLatest !== undefined && latest && latest !== state.lastLatest) state.moved += 1;
     state.lastLatest = latest;
-    if (state.expanded) renderPanel(snap);
+    if (state.expanded) { renderPanel(snap); stepAside(snap); }
+  }
+
+  // The story went on while the player played: get out of the way. Nothing is lost; the
+  // conversation is there again when the panel opens.
+  function stepAside(snap) {
+    if (state.moved < STEP_ASIDE || state.request || snap.focused || $("input").value.trim()) return;
+    state.moved = 0;
+    api.collapse();
   }
 
   function renderCapture(c) {
@@ -280,41 +284,8 @@
     const story = state.snap && state.snap.node && state.snap.node.story;
     if (!story) return null;
     const card = el("article", "story");
-    const node = state.snap.node;
     for (const para of story.split(/\n+/)) if (para.trim()) card.append(el("p", "", para.trim()));
-    // After the last line, where a reader ends up: share it or hear it again.
-    const tools = el("div", "story-tools");
-    tools.append(keepButton({ title: node.title, premise: node.line, story }), sayButton(() => story));
-    card.append(tools);
     return card;
-  }
-
-  // A share card: drawn by card.js from text only, saved to Pictures and, where the
-  // page may, also put on the clipboard so it pastes straight into a chat.
-  function keepButton(card) {
-    const b = el("button", "keep", "存成图片");
-    b.type = "button";
-    b.title = "把这段分支故事画成一张图：存到「图片\\WhatIfStarRail」，并复制到剪贴板";
-    b.addEventListener("click", async () => {
-      if (b.disabled) return;
-      b.disabled = true; b.textContent = "正在画…";
-      try {
-        const canvas = await window.shareCard.draw(card);
-        const saved = await api.save_card(canvas.toDataURL("image/png"), card.title);
-        let copied = false;
-        try {
-          const blob = await new Promise((done) => canvas.toBlob(done, "image/png"));
-          await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
-          copied = true;
-        } catch (err) { /* no clipboard access: the saved file is enough */ }
-        flash(saved.ok ? `已存到 ${saved.path}` + (copied ? "，也复制到了剪贴板，可以直接粘贴发送" : "") : saved.error);
-      } catch (err) {
-        flash("分享卡没有画出来，请重试。");
-      } finally {
-        b.disabled = false; b.textContent = "存成图片";
-      }
-    });
-    return b;
   }
 
   async function loadThread() {
@@ -412,7 +383,6 @@
       const person = speaker ?? (state.actor === GROUP ? "" : state.actor || "");
       const name = el("span", "who-name", person), body = el("span", "body", text);
       m.dataset.who = person;
-      if (text) name.append(sayButton(() => body.textContent, person));
       m.append(name, body);
     } else {
       m.textContent = text;
@@ -424,6 +394,9 @@
   async function send(text) {
     text = (text ?? $("input").value).trim();
     if (!text || state.request || !state.nodeId) return;
+    const to = route(text);
+    if (!to.whatif && !to.actor) { flash("这一刻还没有可以对话的人物。想改写剧情，可以写「如果……」。"); return; }
+    aim(to);
     const whatif = state.whatif, actor = state.actor, nodeId = state.nodeId, group = !whatif && actor === GROUP;
     // The page names the request: its first events can arrive before the call below returns.
     const request = `r${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
@@ -433,7 +406,6 @@
     if (state.term) closeTerm();  // give the reply the room
     const mine = bubble("me", whatif && !text.startsWith("如果") ? `如果：${text}` : text);
     mine.classList.toggle("is-whatif", whatif);
-    quiet();  // a new question: the last answer has had its turn
     const reply = bubble("them", "");
     if (whatif) reply.querySelector(".who-name").textContent = "改写中的分支";
     reply.classList.add("is-streaming");
@@ -444,6 +416,7 @@
     scrollThread();
     $("send").disabled = true;
     $("input").value = "";
+    api.release_focus();  // sent: the keyboard (and the game's sound) go back to the game
     let result;
     try {
       result = whatif ? await api.whatif(nodeId, text, request)
@@ -563,10 +536,9 @@
           refresh();
         } else if (body) {
           body.textContent = payload.answer;
-          const say = sayButton(() => body.textContent);
-          body.parentElement.querySelector(".who-name").append(say);
-          if (speech.auto && speech.voice) say.click();
         }
+        state.moved = 0;  // a fresh reply gets read before the panel steps aside
+        if (!state.expanded) $("orb").querySelector(".orb-badge").hidden = false;  // a reply is waiting
       } else if (kind === "error") {
         // In a group round the failing reply may not have opened yet: keep the finished ones.
         const open = state.streamBody && state.streamBody.parentElement.classList.contains("is-streaming");
@@ -600,9 +572,6 @@
     stopWaiting();
     body.textContent = answer;
     body.parentElement.classList.remove("is-streaming");
-    const say = sayButton(() => body.textContent, name);
-    body.parentElement.querySelector(".who-name").append(say);
-    if (speech.auto && speech.voice) utter(answer, say, name);  // read each one as it lands, in turn
   }
 
   function syncComposer() {
@@ -642,14 +611,14 @@
     $("collapse").addEventListener("click", () => api.collapse());
     $("studio").addEventListener("click", () => api.open_studio());
     $("read").addEventListener("click", readScreen);
-    $("voice").addEventListener("click", () => {
-      speech.auto = !speech.auto;
-      localStorage.setItem("wf-voice-auto", speech.auto ? "1" : "0");
-      if (!speech.auto) quiet();
-      pickVoice();
+    setupGrip();
+    // Touching the panel means the player is here: it stays open. Letting go anywhere but
+    // the text box (or a button that fills it) hands the keyboard straight back to the game.
+    document.addEventListener("pointerdown", () => { state.moved = 0; }, true);
+    document.addEventListener("pointerup", (e) => {
+      if (!e.target.closest("textarea, .grip, .whatif-toggle, .untaken button")) api.release_focus();
     });
-    if (window.speechSynthesis) speechSynthesis.addEventListener("voiceschanged", pickVoice);  // voices load late
-    pickVoice();
+    $("input").addEventListener("input", () => { state.moved = 0; });
     $("toast-undo").addEventListener("click", undoRead);
     let armed = null;
     $("quit").addEventListener("click", () => {

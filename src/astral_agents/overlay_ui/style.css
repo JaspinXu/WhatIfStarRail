@@ -64,12 +64,10 @@ button { cursor: pointer; border: 0; background: none; }
   position: absolute; top: 7px; right: 7px; width: 9px; height: 9px; border-radius: 50%;
   background: var(--gold-2); box-shadow: 0 0 0 2px var(--night);
 }
-.orb.is-new .orb-star { animation: arrive 1.2s ease-out; transform-origin: 24px 19px; }
-@keyframes arrive { 0% { transform: scale(1); } 30% { transform: scale(1.35); } 100% { transform: scale(1); } }
 
 /* ---------------------------------------------------------------- panel */
 .panel {
-  position: relative; display: grid; grid-template-rows: auto auto auto 1fr auto; height: 100%;
+  position: relative; display: grid; grid-template-rows: auto auto auto minmax(0, 1fr) auto; height: 100%;
   border: 1px solid var(--rule); border-radius: 12px; overflow: hidden;
   background:
     radial-gradient(130% 260px at 50% 0, rgba(220, 194, 147, .07), transparent 70%),
@@ -83,8 +81,6 @@ button { cursor: pointer; border: 0; background: none; }
 .icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .icon.is-busy { color: var(--gold); animation: pulse 1s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .45; } }
-#voice[aria-pressed="true"] { color: var(--gold); }
-#voice[aria-pressed="false"] svg path + path { opacity: .35; }
 #quit.is-armed { color: var(--red); background: rgba(255, 122, 144, .12); }
 
 .toast {
@@ -106,13 +102,12 @@ button { cursor: pointer; border: 0; background: none; }
 .capture span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .capture i { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex: none; }
 .capture[data-state="running"] { color: var(--soft); }
-.capture[data-state="running"] i { background: var(--cyan); animation: live 2.4s ease-in-out infinite; }
+.capture[data-state="running"] i { background: var(--cyan); box-shadow: 0 0 0 2px rgba(88, 214, 199, .18); }
 .capture[data-state="paused"] i { background: var(--amber); }
 .capture[data-state="error"] i { background: var(--red); }
-@keyframes live { 0%, 100% { box-shadow: 0 0 0 2px rgba(88, 214, 199, .22); } 50% { box-shadow: 0 0 0 5px rgba(88, 214, 199, .05); } }
 
 /* ------------------------------------------------------- the moment card */
-.moment { --accent: var(--gold); position: relative; padding: 10px 20px 12px; text-align: center; }
+.moment { --accent: var(--gold); position: relative; padding: 10px 20px 12px; text-align: center; max-height: 42vh; overflow-y: auto; }
 .moment::after {
   content: ""; position: absolute; left: 20px; right: 20px; bottom: 0; height: 1px;
   background: linear-gradient(90deg, transparent, var(--rule) 20%, var(--rule) 80%, transparent);
@@ -175,8 +170,7 @@ button { cursor: pointer; border: 0; background: none; }
 .step:disabled { opacity: .3; cursor: default; }
 
 /* -------------------------------------------------------- who to talk to */
-.cast { display: flex; gap: 6px; padding: 10px 12px 6px; overflow-x: auto; }
-.cast::-webkit-scrollbar { display: none; }
+.cast { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 12px 6px; max-height: 76px; overflow-y: auto; }
 .cast:empty { display: none; }
 .who {
   display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 3px 11px 3px 3px; border-radius: 999px;
@@ -201,18 +195,6 @@ button { cursor: pointer; border: 0; background: none; }
 .msg.them .who-name { display: block; color: var(--gold); font-size: 12px; margin: 0 0 3px 2px; }
 .msg.them .body { background: var(--deck-2); padding: 7px 11px; border-radius: 4px 12px 12px 12px; display: block; }
 .msg.is-earlier { opacity: .6; }
-/* Read aloud: quiet until the reply is hovered or it is the one playing. */
-.say { margin-left: 8px; padding: 0 6px; border-radius: 6px; font-size: 11.5px; line-height: 18px; color: var(--faint); opacity: 0; transition: opacity .15s; }
-.msg:hover .say, .story:hover .say, .say:focus-visible, .say.is-on { opacity: 1; }
-.say:hover { color: var(--text); background: var(--deck-2); }
-.say.is-on { color: var(--gold); }
-/* The end of a branch story: share it as a picture, or hear it. Always visible but
-   quiet, so the share card is found by whoever finishes reading. */
-.story-tools { display: flex; justify-content: flex-end; gap: 2px; margin: 10px -6px -6px 0; font-family: var(--sans); }
-.story-tools .say { margin: 0; opacity: .8; }
-.keep { padding: 0 6px; border-radius: 6px; font-size: 11.5px; line-height: 18px; color: var(--lilac); opacity: .8; }
-.keep:hover, .keep:focus-visible { color: var(--lilac-2); background: var(--deck-2); opacity: 1; }
-.keep:disabled { opacity: 1; }
 .msg.is-streaming .body::after { content: "▍"; color: var(--gold); animation: blink 1s steps(2) infinite; }
 .msg.is-streaming .body:empty::before { content: attr(data-wait); color: var(--muted); font-size: 12.5px; margin-right: 4px; }
 .msg.is-error .body { background: rgba(255, 122, 144, .1); color: #ffc1cb; }
@@ -265,7 +247,14 @@ textarea:focus { outline: none; border-color: var(--accent); }
 .send:disabled { opacity: .45; cursor: default; }
 .note { margin: 7px 0 0; color: var(--faint); font-size: 11px; text-align: center; }
 
+/* Bottom-right corner: drag to make the panel wider, narrower, taller or shorter. */
+.grip {
+  position: absolute; right: 0; bottom: 0; width: 16px; height: 16px; cursor: nwse-resize; z-index: 6;
+  background: linear-gradient(135deg, transparent 55%, var(--rule-hover) 55%, var(--rule-hover) 62%, transparent 62%,
+    transparent 72%, var(--rule-hover) 72%, var(--rule-hover) 79%, transparent 79%);
+  border-bottom-right-radius: 12px; touch-action: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .orb.is-new .orb-star, .msg.is-streaming .body::after, .icon.is-busy,
-  .capture[data-state="running"] i, .toast { animation: none; }
+  .msg.is-streaming .body::after, .icon.is-busy, .toast { animation: none; }
 }

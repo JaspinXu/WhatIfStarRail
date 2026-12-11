@@ -20,12 +20,20 @@ DEFAULT_GAME_PROCESS = "StarRail.exe"
 Region = dict[str, int]
 
 
+# Fractions of the region probed: a 5 x 3 grid that reaches close to the edges. Five
+# points 10% in from the corners missed a launcher window covering only the region's top
+# strip between them (and a tray menu in a corner); OCR read the ad text in that strip.
+PROBE_X = (0.03, 0.25, 0.5, 0.75, 0.97)
+PROBE_Y = (0.08, 0.5, 0.92)
+
+
 def probe_points(region: Region) -> list[tuple[int, int]]:
-    """The centre and four points inset 10% from the corners of the region."""
+    """The centre first, then a grid over the region up to 3% from its sides."""
     left, top, width, height = region["left"], region["top"], region["width"], region["height"]
-    xs = (left + width // 10, left + width // 2, left + width - 1 - width // 10)
-    ys = (top + height // 10, top + height // 2, top + height - 1 - height // 10)
-    return [(xs[1], ys[1]), (xs[0], ys[0]), (xs[2], ys[0]), (xs[0], ys[2]), (xs[2], ys[2])]
+    grid = [(min(left + int(width * fx), left + width - 1), min(top + int(height * fy), top + height - 1))
+            for fy in PROBE_Y for fx in PROBE_X]
+    centre = (left + width // 2, top + height // 2)
+    return [centre] + [p for p in grid if p != centre]
 
 
 def region_owners(region: Region) -> list[str] | None:

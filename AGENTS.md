@@ -39,13 +39,13 @@ app/companion_ui.py         工作室五个工作区（控制台/故事档案/�
 app/companion.css           伴游样式
 src/astral_agents/
   companion.py              StoryStore（SQLite WAL 故事图）、提示词、台词记忆（voice_lines，BM25）、流式生成（过滤 <think>）
-  subtitles.py              画面变化门控（FrameGate）、OCR 参数、版面拼句、LineCommitter 挂起去重与分页合并、读画面过滤
+  subtitles.py              画面变化门控（FrameGate）、OCR 参数、版面拼句、「……」检测、LineCommitter 挂起去重与分页合并、读画面过滤与版面切块
   choices.py                对话选项：图标列检测（ChoiceWatch）、选项解析、高亮框 / 鼠标判断选中项
   companion_eval.py         伴游评测：确定性检查 + 跨模型评审
   companion_models.py       节点、归档、角色卡、接入契约（Pydantic）
   capture_service.py        采样线程（遮挡检查 → 截图 → 掩码门控 → 选项检测）+ 识别线程（队列 → OCR → 提交）；ProcessLock 保证每个故事库只有一个采集器
   overlay.py                悬浮助手：OverlayApi（页面可调用的方法）、pywebview 窗口、截屏排除、RegisterHotKey
-  overlay_ui/               悬浮助手页面（index.html / style.css / app.js，card.js 画分享卡），作为 package-data 打包
+  overlay_ui/               悬浮助手页面（index.html / style.css / app.js），作为 package-data 打包
   lore.py                   设定库：载入与校验、实体链接、按版本防剧透、world_notes 与智库条
   sillytavern.py            设定库按进度导出 SillyTavern 世界书 / Character Card V2
   lore/                     设定库数据（约 250 条 YAML，格式见 lore/SCHEMA.md），作为 package-data 打包
@@ -93,9 +93,11 @@ docs/                       使用指南、架构、评测、版本记录
 - 采集的成本模型：采样线程每个周期（默认 0.25 s）只做遮挡检查 + 截图 + 亮字掩码 + 选项图标列（约 20 ms），`FrameGate` 判定「停稳且换字」的帧进队列，由识别线程 OCR。OCR 不能回到采样循环里：识别期间不截图，快速点击的句子会整句漏掉（`test_lines_clicked_through_faster_than_ocr_are_all_saved`）。OCR 固定单线程（`OCR_OPTIONS`）：onnxruntime 默认占满所有核空转，实测一帧 705 ms、13.6 s CPU，单线程 433 ms、0.43 s，不要去掉。打字机最后几个字只让掩码变 0.3–0.8%（低于 `NEW`），和框后背景的闪动一样大：这种小变化（亮字不减少；淡出不算）门控返回 `refresh`，采样线程能换就换掉队列里还没读的同一句（不加 OCR），换不了就以 `maybe` 入队；识别线程只在这句上次读到半截（`cut_off`）或读空（对话框淡入时亮字已在、还认不出）时才读它，每句最多 `RECHECKS` 次。是否补读必须由识别线程在出队时决定：改成识别完再通知门控，完整帧常常已经不在屏幕上了。不要改成无条件补读（OCR 次数 +68%）。一句只被采样到一次就被另一句换掉（连点时），门控返回 `glimpse`，读上一个采样（打字机继续出字、刚读过的句子淡出都不算换掉）。「后一帧是同一句写得更多」只用 `extends` 判断：只在旧帧亮字的外接框里比较。不要改回整帧包含：字幕框上方常有亮的场景带，半分辨率下中文字形又重叠很多，两句不同的话会被当成续字而跳过。停止后已截到的帧继续读最多 `DRAIN` 秒；读画面前先 `CaptureService.flush()`，挂起的台词排在笔记前面。不要改回每帧 OCR 或「连续两次相同才保存」，实测召回会从 100% 掉到 24%。改 `subtitles.py` 的版面规则后，用 `whatifstarrail capture-replay runs/capture-eval/<场次> --baseline runs/capture-eval/<场次>.json` 逐帧对比，确认差异都是想要的再更新基线（`--out`）。改门控、提交器或采集服务后，再加 `--pipeline` 跑完整流程（文件名带时间戳的录像按录制节奏放，没有时间戳的按 `--hold` 秒一帧，调小就是快速点击），对比存下的台词：半句、错拼这类问题只有这样才看得到。帧和基线只在本机的 `runs/`（Git 忽略），不进仓库。只有 `FrameGate` 判定 clear（没有亮字）才调用 `LineCommitter.clear()`；OCR 读空只是「没读到」，不能当清屏，否则还在屏幕上的句子会被存两次。`CaptureProfile` 带 `gate=3`：没有这个字段的旧配置读入时把检测间隔重置为默认值，`gate=2` 且仍是当时默认 0.5 秒的配置迁到 0.25 秒。
 - 对话选项（`choices.py`）：开拓者的回答不会出现在字幕里，只能从选项拿。选中项先看高亮边框，再看 `GetCursorPos`（只读查询，不是钩子）；判断不了就不存，宁缺勿错。没选的项存在 `ingest_events` 的 payload（`IngestEvent.options`，为空时不写入，保证旧事件重试的幂等比对不变），`StoryStore.capture_options` 读取。选择节点在对方那句之后、回应之前（识别线程先 `committer.flush()` 再存）。
 - 说话人纠错只用 `mend_speaker`：不在设定库、和设定库里恰好一个人物差一个字、且那个人物本场已开口（或在采集设置的人物列表里），才改名。不要放宽成只看设定库（「青镞」会变「青雀」）。分页合并（`LineCommitter`）只接同一人、上一页至少 `MIN_PAGE` 字、在 `CONTINUE_HOLD` 秒内的下一页；新读到的句子包含挂起那页大部分内容时是「同一句读得更好」，替换而不是拼接。
-- 读画面（`OverlayApi.read_screen`）由玩家触发，不做持续全屏 OCR；`screen_lines` 必须去掉上下 5% 条带（玩家 UID 在左下角）。
+- 读画面（`OverlayApi.read_screen`）由玩家触发，不做持续全屏 OCR；`screen_lines` 必须去掉上下 5% 条带（玩家 UID 在左下角）。版面用递归 XY 切分（`_blocks`：在最宽的空白处切，分栏要求空白 ≥1.5 倍字高且不窄于行距），块内再按行合并；去重只去掉和上一行相同的行（短信里同一个发送人会连续出现多次）。
+- 只有「……」的台词：OCR 检测框不出六个小点，`read_subtitle` 读空时用 `ellipsis_below` 在名字下方 0.45–1.6 个名字高度的带里找一排大小相近、间距均匀、居中的小亮块（≥3 个），认作「……」。条件收紧过：名字下的装饰线、底部翻页圆点、偏离中心的点都不算（`test_other_marks_under_a_name_are_not_an_ellipsis`），放宽前先在录像上跑一遍随机帧看误认。`meaningful` 里有说话人时纯标点（「……」「？！」）也算一句，旁白不算。
+- 截屏失败（UAC 安全桌面、游戏切换显示模式时 BitBlt 会失败）不改变门控和上一帧，跳过这一拍；连续失败超过 `GRAB_GIVE_UP`（60 秒）才抛出停止。选项检测同理，连续失败 60 秒才关掉。
 - 推理模型的 `<think>` 只能在 `strip_reasoning`（流式）和 `clean_reply`（保存）里处理，新增生成入口也要走这两层。只有结束标签的模型（模板在提示里开了 `<think>`）出现一次后记在 `reasoning_in_answer:<模型>`，之后先扣住输出到第一个 `</think>`；正文为空自动重试一次（`EMPTY_RETRIES`），这时还没有文字推给玩家。
-- 采集每帧先用 `covering_program` 判断字幕区域是否由 `CaptureProfile.game_process`（默认 `StarRail.exe`）显示，5 个探测点有一个不是就跳过该帧（状态 `paused`）。宁可漏帧也不把网页文字存成剧情；探测失败或非 Windows 时放行。查进程名用 Toolhelp 快照，不要改成 `OpenProcess`（反作弊进程会拒绝）。
+- 采集每帧先用 `covering_program` 判断字幕区域是否由 `CaptureProfile.game_process`（默认 `StarRail.exe`）显示，15 个探测点（5×3 网格，离边 3%，`PROBE_X` / `PROBE_Y`）有一个不是就跳过该帧（状态 `paused`）：只盖住字幕区一条边的窗口（实机里是加速器窗口的顶边、托盘菜单的一角）OCR 照样会读进去，原来离角 10% 的 5 个点漏掉过。宁可漏帧也不把网页文字存成剧情；探测失败或非 Windows 时放行。查进程名用 Toolhelp 快照，不要改成 `OpenProcess`（反作弊进程会拒绝）。
 
 **悬浮助手**
 - 窗口默认 `WDA_EXCLUDEFROMCAPTURE`（对截屏不可见），所以盖在字幕上也不影响 OCR；`--capturable` 只给录屏用。改窗口代码时保住这一条，`screen_owner` 也依赖它来穿透自己的窗口。
@@ -105,9 +107,12 @@ docs/                       使用指南、架构、评测、版本记录
 - `OverlayApi` 的公开属性都会被 pywebview 暴露给页面：内部状态一律下划线开头，`test_public_surface_hides_internals` 锁定公开方法清单，新增方法要同步改测试。
 - 页面只通过 `pywebview.api` 取数据，流式回复走 `window.overlay.receive(kind, request, payload)`；Python 侧每 50 ms 批量推送一次。请求编号由页面生成并传给 `ask` / `whatif`：离线回复几毫秒就结束，事件会先于调用返回到达。面板收起时轮询 `snapshot(brief=True)`，不构建场景。
 - 改界面后跑一遍真实窗口截图（`--capturable` + 页面 JS 驱动，脚本放仓库外），不要只看浏览器预览：WebView2 的字体和 DPI 与 Chrome 不完全一样。
-- 群聊的流式事件：每个人 `speaker` 开一个气泡、`chunk` 流式、`said` 收尾（带存下的全文），全轮结束 `done`（`group: true`）；中途有人失败时，已经说完的人保留，错误单独显示。朗读按顺序排队：一句读完只复位按钮，不能 `cancel()`，否则后面排队的人被吞掉。
-- 分享卡（`card.js` + `OverlayApi.save_card`）只用文字排版：分支标题、前提、生成的故事和非官方声明，不截游戏画面、不放字幕原文（UID 与版权）。`save_card` 只收 PNG data URL（校验头、限 16 MB），存到用户「图片」文件夹（读注册表 User Shell Folders，可能在 OneDrive）下的 `WhatIfStarRail`；页面另外尝试写剪贴板，失败不报错。驱动窗口测试时要把 `navigator.clipboard.write` 换成桩，别覆盖用户的剪贴板。
-- 朗读只用 Web Speech API 的系统语音（离线，文字不出本机），不接模仿配音演员的语音模型；括号里的动作不读；没有中文语音时按钮隐藏。自动朗读的开关存在页面 `localStorage`。
+- 群聊的流式事件：每个人 `speaker` 开一个气泡、`chunk` 流式、`said` 收尾（带存下的全文），全轮结束 `done`（`group: true`）；中途有人失败时，已经说完的人保留，错误单独显示。
+- **面板不拿键盘**：星铁在后台会静音、收不到 WASD（实机试玩里「游戏突然没声音」「按键打进了悬浮助手」都是这个原因）。展开面板（`_set_expanded`）不抢前台，如果当时前台是自己就 `_give_back()` 还给之前的窗口；页面上点到输入框以外的地方、发出消息后都调 `release_focus()`。只有输入框获得焦点的那一会儿面板在前台。`setMode` 不要再自动聚焦输入框，`test_the_panel_never_keeps_the_keyboard_from_the_game` 锁定这一点。
+- **不抢注意力**：新台词进来时悬浮球不做动画、采集灯不呼吸（玩家反馈「没法专注主线」）。面板展开且玩家不在面板上（`snapshot().focused` 为假）、没有请求在跑、输入框为空时，剧情走过 `STEP_ASIDE`（3）句就自动收起；点面板、打字都会重新计数。回复在收起后才写完，悬浮球上亮一个点。
+- **消息自己决定去向**（`route`）：以「如果 / 假如 / 要是 / 假设 / 倘若 / 万一」开头且引号外没有「你」→ 写分支，写完回到聊天；提到一个场景人物 → 和 TA 说；提到两个以上或「大家 / 你们 / 各位」→ 群聊；否则不变。只看字面，不调用模型；点名牌和「如果」开关照样能手动选。
+- 面板大小：右下角 `.grip` 拖动调用 `resize_start` / `resize_by` / `resize_end`，宽 `MIN_PANEL_WIDTH`–`MAX_PANEL_WIDTH`，存进 `overlay_panel` 设置；存过高度时不再用字幕区上沿限高（玩家主动选的）。
+- 朗读和分享卡在 v0.8.0 按试玩意见删掉了（系统语音难听、逐人配音工作量太大；分享卡没人用），不要加回来。
 - README 的悬浮助手配图由 `python docs/assets/readme/src/overlay.py` 生成（真实页面 + 演示数据 + 无头 Edge），界面改了就重新生成；演示台词是原创的，不要换成游戏台词。
 
 **设定库**（详见 docs/lore.zh-CN.md）
@@ -143,12 +148,12 @@ docs/                       使用指南、架构、评测、版本记录
 - 仓库保持干净：不提交临时脚本、评测原始输出、数据库、截图等过程文件；`runs/`、`exports/` 只保留 `.gitkeep`。
 - 根目录 `CLAUDE.md` 只有一行 `@AGENTS.md`，规则都写在本文件。会话结束前更新本文件的「当前状态」，较长的历史写进 `docs/changelog.zh-CN.md`。
 
-## 当前状态（v0.7.0）
+## 当前状态（v0.8.0）
 
-- 已发 GitHub Release v0.7.0「大家一起聊」：群聊（提示词 v8）与分享卡；上一版 v0.6.0「取长补短」加了台词记忆、朗读、SillyTavern 导出。版本号只有 `pyproject.toml` 和 `astral_agents.__version__` 两处，`test_version_matches_pyproject` 保证一致，工作室侧栏从 `__version__` 读取。之后的改动记在 changelog 的「未发布」一节，升版本号时一起发版（tag + 中文发版说明，格式照 v0.4.0 / v0.6.0）。
+- 已发 GitHub Release v0.8.0「专注主线」：按第一次星铁实机试玩（[docs/playtest.zh-CN.md](docs/playtest.zh-CN.md)）的意见改焦点、注意力、大小、自动分流、「……」、读画面版面、截屏失败重试，删掉朗读和分享卡。上一版 v0.7.0「大家一起聊」加了群聊（提示词 v8）。版本号只有 `pyproject.toml` 和 `astral_agents.__version__` 两处，`test_version_matches_pyproject` 保证一致，工作室侧栏从 `__version__` 读取。之后的改动记在 changelog 的「未发布」一节，升版本号时一起发版（tag + 中文发版说明，格式照 v0.4.0 / v0.6.0）。
 
-- 悬浮助手：悬浮球 + 侧边面板（左侧、字幕上方）、跟随字幕、‹ › / ← → 翻看前几句、场景人物、流式对话、「大家」群聊、朗读、分享卡、一键「如果」（分支故事在对话区完整显示，没选的选项是快捷按钮）、读一下画面（可撤销）、智库条、前情提要、截屏排除、两个热键、进程锁。
-- 采集：两次实机试玩 + 端到端回放（docs/capture-eval.zh-CN.md）。采样与识别分线程、选项采集（8/8）、名字纠错（说话人 93/178 → 170/170）、分页合并、界面标签过滤；两段录像按录制节奏走完整流程，存下的句子 37/38、26/26，每句 0.5 秒连点 36/38、25/26。OCR 单线程。
+- 悬浮助手：悬浮球 + 侧边面板（左侧、字幕上方，可调大小）、跟随字幕、‹ › / ← → 翻看前几句、场景人物、流式对话、「大家」群聊、消息自动分流、一键「如果」（分支故事在对话区完整显示，没选的选项是快捷按钮）、读一下画面（可撤销）、智库条、前情提要、截屏排除、两个热键、进程锁、不拿键盘、剧情走几句自动收起。
+- 采集：三次实机试玩 + 端到端回放（docs/capture-eval.zh-CN.md）；第三次约 2 小时 12 分钟、1485 句，对话框里漏采不到 1%。采样与识别分线程、选项采集（8/8）、名字纠错（说话人 93/178 → 170/170）、分页合并、界面标签过滤；两段录像按录制节奏走完整流程，存下的句子 37/38、26/26，每句 0.5 秒连点 36/38、25/26。OCR 单线程。
 - 悬浮助手界面：「此刻」名牌、三色分工（金 = 原剧情、淡紫 = 如果、青 = 采集）、没选的回答一键进入如果、分支故事与前情提要用衬线体、前情提要折叠。
 - 设定库：249 条，人物命途按 BWIKI 角色表核对，主线按「开拓任务」章节版本记录到 4.7，摘要经过与出处的 12 字重合检测与改写。工作室「角色档案」下有按进度过滤的设定图谱（`Lore.neighbors`）。
 
@@ -162,5 +167,5 @@ docs/                       使用指南、架构、评测、版本记录
 - 改写/续演里没有内置角色卡的人物（帕姆等）声音偏弱；往资料里加 voice 无效（见评测文档），可以考虑补内置角色卡。
 - 评审本身有噪声：样本少的类别，同一提示词两次运行之间单项能差 0.2–0.3 分，比较版本时至少 `--repeat 2`，以确定性检查为主。
 - 设定库覆盖 4.7 版本主线与 86 名人物，支线与非可玩角色不全；1.1、2.4–2.6 没有主线章节，篇章事实有空档。
-- 悬浮助手只在普通窗口上验证过（置顶、截屏排除、遮挡穿透、自动化对话）；星铁客户端清单要求管理员权限（`requireAdministrator`），它在前台时的热键与焦点切换待实机确认（试玩时悬浮窗没开在游戏上）。没有多用户隔离（定位就是单机个人工具）。
+- 悬浮助手在以管理员权限运行的星铁上实测过（热键、展开、输入、对话、截屏排除都正常）；v0.8.0 的焦点修正（不再让游戏静音）要下一次实机复测。手机短信在屏幕右侧，不会自动采集；读画面只认文字（看图要接视觉模型，暂缓）。整套进程约 740 MB 物理内存，偏大。对话偶尔把动作安到别人身上（试玩里弹琴的是开拓者，回复写成知更鸟）。没有多用户隔离（定位就是单机个人工具）。
 - 模拟器的 `CONCEAL` 行动没有归约语义，目前只是不出现在可选动作里。

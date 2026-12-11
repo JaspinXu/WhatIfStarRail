@@ -11,7 +11,6 @@ tests drive it directly with a recording ``emit`` instead of a window.
 """
 from __future__ import annotations
 
-import base64
 import json
 import os
 import re
@@ -50,27 +49,11 @@ from astral_agents.subtitles import grab, ocr_engine, screen_lines
 ORB = 58
 PANEL = (392, 640)
 MIN_PANEL_HEIGHT = 420
+MIN_PANEL_WIDTH = 320
+MAX_PANEL_WIDTH = 760
 STORY_LIMIT = 12000
 
 
-def pictures_dir() -> Path:
-    """The user's Pictures folder (it may be moved, e.g. into OneDrive), else home."""
-    if sys.platform == "win32":
-        try:
-            import winreg
-
-            with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
-                                r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders") as key:
-                folder = Path(os.path.expandvars(winreg.QueryValueEx(key, "My Pictures")[0]))
-            if folder.is_dir():
-                return folder
-        except OSError:
-            pass
-    folder = Path.home() / "Pictures"
-    return folder if folder.is_dir() else Path.home()
-
-CARD_LIMIT = 16 * 1024 * 1024  # a share card's data URL; a 1080 x 4200 PNG is about 3 MB
-PNG = b"\x89PNG\r\n\x1a\n"
 MARGIN = 12
 # Star Rail keeps the left edge clear in dialogue (choices sit right of centre, the party
 # list on the right edge in the open world), so the orb starts there, halfway down.
@@ -103,6 +86,8 @@ class OverlayApi:
         self._own = None
         self._lineage = (None, [])  # (node id, root-to-node path); a node's lineage never changes
         self._drag_origin = None
+        self._panel_size = None  # what the open panel measures now (logical pixels)
+        self._resize_origin = None
         self._screen = (1920, 1080)
         self._busy = threading.Lock()
         self._reading = threading.Lock()
@@ -138,6 +123,8 @@ class OverlayApi:
             "latest": latest["id"] if latest else None,
             "node": self._node_view(node) if node and not brief else None,
             "expanded": self._expanded,
+            # The player is in the panel (typing, clicking): it must not step aside now.
+            "focused": bool(self._window) and _foreground() == self._own_handle(),
         }
 
     def _find(self, node_id):
@@ -196,27 +183,6 @@ class OverlayApi:
         return [{"q": r["question"].removeprefix(GROUP_MARK), "here": r["node"] == node_id,
                  "replies": [{"who": who, "a": answer} for who, answer in r["replies"]]}
                 for r in self._store.group_rounds(ids, limit=12)]
-
-    def save_card(self, data, title=""):
-        """Save a share card the page drew (a PNG data URL) under Pictures/WhatIfStarRail."""
-        prefix = "data:image/png;base64,"
-        if not (isinstance(data, str) and data.startswith(prefix) and len(data) <= CARD_LIMIT):
-            return {"ok": False, "error": "分享卡没有画出来，请重试。"}
-        try:
-            png = base64.b64decode(data[len(prefix):], validate=True)
-        except ValueError:
-            png = b""
-        if not png.startswith(PNG):
-            return {"ok": False, "error": "分享卡没有画出来，请重试。"}
-        folder = pictures_dir() / "WhatIfStarRail"
-        name = re.sub(r'[\\/:*?"<>|\s\x00-\x1f]+', "", str(title or ""))[:24].rstrip(".") or "如果"
-        try:
-            folder.mkdir(parents=True, exist_ok=True)
-            path = folder / f"{name}-{time.strftime('%Y%m%d-%H%M%S')}.png"
-            path.write_bytes(png)
-        except (OSError, ValueError) as exc:
-            return {"ok": False, "error": f"保存失败：{getattr(exc, 'strerror', None) or exc}"}
-        return {"ok": True, "path": str(path), "folder": str(folder)}
 
     # ------------------------------------------------------------- generation
 
@@ -415,7 +381,7 @@ class OverlayApi:
     def _read_from_hotkey(self):
         result = self.read_screen()
         if not self._expanded:
-            self._set_expanded(True, focus=False)  # show the result; the game keeps the keyboard
+            self._set_expanded(True)  # show the result; the game keeps the keyboard
         self._emit("screen", "", result)
 
     # ----------------------------------------------------------------- window
@@ -427,29 +393,45 @@ class OverlayApi:
     def collapse(self):
         self._set_expanded(False)
 
-    def _set_expanded(self, expanded, *, focus=True):
+    def _set_expanded(self, expanded):
+        """Open or close the panel without taking the keyboard from the game.
+
+        Star Rail mutes itself and stops reading WASD while another window is in front
+        (first live playtest: "the game went silent", "keys went to the assistant"). The
+        panel shows over the game but stays in the background; clicking its text box is
+        what makes it the foreground window, and ``release_focus`` hands the keyboard back.
+        """
         self._expanded = expanded
         window = self._window
         if not window:
             return
+        current = _foreground()
+        ours = bool(current) and current == self._own_handle()  # the orb or panel was just clicked
         if expanded:
-            # Clicking the orb already made us the foreground window; go back to what was before.
-            current = _foreground()
-            self._previous_foreground = current if current and current != self._own_handle() else self._outside
+            self._previous_foreground = current if current and not ours else self._outside
             x, y, panel_w, panel_h = self._panel_rect()
+            self._panel_size = (panel_w, panel_h)
             _shape(window, None)
             window.resize(panel_w, panel_h)
             window.move(x, y)
-            if focus:
-                _focus(window)
         else:
             x, y = self._orb_position()
             window.resize(ORB, ORB)
             window.move(x, y)
             _shape(window, "orb")
-            if focus and self._previous_foreground:
-                _focus_handle(self._previous_foreground)  # straight back to the game
+        if ours:
+            self._give_back()
         self._emit("mode", "", {"expanded": expanded})
+
+    def release_focus(self):
+        """The player sent a message or clicked a button: the game gets the keyboard back."""
+        if self._window and _foreground() == self._own_handle():
+            self._give_back()
+
+    def _give_back(self):
+        target = self._previous_foreground or self._outside
+        if target:
+            _focus_handle(target)
 
     def _own_handle(self):
         if self._own is None and self._window:
@@ -479,14 +461,16 @@ class OverlayApi:
         the subtitle region so the game's own lines stay readable (shorter if it must)."""
         width, height = self._screen
         x, y = self._orb_position()
-        panel_w, panel_h = PANEL
+        saved = self._store.setting("overlay_panel") or {}
+        panel_w, panel_h = self._clamp_panel(saved.get("width", PANEL[0]), saved.get("height", PANEL[1]))
         px = x + ORB - panel_w if x + ORB / 2 > width / 2 else x
         px = min(max(MARGIN, px), width - panel_w - MARGIN)
         floor = height - MARGIN
         region = self._subtitle_region()
         if region and px < region["left"] + region["width"] and region["left"] < px + panel_w:
             floor = min(floor, region["top"] - MARGIN)
-        panel_h = max(MIN_PANEL_HEIGHT, min(panel_h, floor - MARGIN))
+        if "height" not in saved:  # a height the player chose is kept, even over the subtitles
+            panel_h = max(MIN_PANEL_HEIGHT, min(panel_h, floor - MARGIN))
         py = min(max(MARGIN, y - 48), max(MARGIN, floor - panel_h))
         return px, py, panel_w, panel_h
 
@@ -498,6 +482,29 @@ class OverlayApi:
             return CaptureProfile.model_validate(saved).region()
         except ValueError:
             return None
+
+    def _clamp_panel(self, panel_w, panel_h):
+        width, height = self._screen
+        panel_w = min(max(MIN_PANEL_WIDTH, int(panel_w)), MAX_PANEL_WIDTH, width - 2 * MARGIN)
+        panel_h = min(max(MIN_PANEL_HEIGHT, int(panel_h)), height - 2 * MARGIN)
+        return panel_w, panel_h
+
+    def resize_start(self):
+        if self._window and self._expanded and self._panel_size:
+            self._resize_origin = self._panel_size
+
+    def resize_by(self, dx, dy):
+        """Drag the panel's corner: wider, narrower, taller or shorter, to uncover the game."""
+        if self._window and self._expanded and self._resize_origin:
+            size = self._clamp_panel(self._resize_origin[0] + int(dx), self._resize_origin[1] + int(dy))
+            if size != self._panel_size:
+                self._panel_size = size
+                self._window.resize(*size)
+
+    def resize_end(self):
+        if self._window and self._expanded and self._resize_origin and self._panel_size:
+            self._store.save_setting("overlay_panel", {"width": self._panel_size[0], "height": self._panel_size[1]})
+        self._resize_origin = None
 
     def drag_start(self):
         if self._window:
@@ -616,12 +623,6 @@ def _foreground():
     import ctypes
 
     return ctypes.windll.user32.GetForegroundWindow() or None
-
-
-def _focus(window):
-    hwnd = _hwnd(window)
-    if hwnd:
-        _focus_handle(hwnd)
 
 
 def _focus_handle(hwnd):
