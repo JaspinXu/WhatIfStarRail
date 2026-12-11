@@ -332,24 +332,48 @@ def meaningful(subtitle):
     return len(re.findall(rf"[{_CJK}]", line)) >= 2
 
 
+DOT_INK = 4000  # bright pixels in the band; six dots at 1080p are about 100
+
+
+def _blobs(mask):
+    """(x, y, w, h, area) of each 8-connected region of a small boolean mask.
+
+    Pure Python on purpose: only a few hundred pixels are lit when it matters, and it
+    keeps the check working where OpenCV is not installed."""
+    todo = set(zip(*(axis.tolist() for axis in mask.nonzero()), strict=True))
+    boxes = []
+    while todo:
+        start = todo.pop()
+        stack, area = [start], 0
+        top, bottom, left, right = start[0], start[0], start[1], start[1]
+        while stack:
+            y, x = stack.pop()
+            area += 1
+            top, bottom, left, right = min(top, y), max(bottom, y), min(left, x), max(right, x)
+            for near in ((y + dy, x + dx) for dy in (-1, 0, 1) for dx in (-1, 0, 1)):
+                if near in todo:
+                    todo.remove(near)
+                    stack.append(near)
+        boxes.append((left, top, right - left + 1, bottom - top + 1, area))
+    return boxes
+
+
 def ellipsis_below(frame, top, size):
     """True if the line under a name is only "……". OCR's detector finds no text in six
     dots, so count them: small, alike, evenly spaced on one row and centred. The band
     starts below the ornament under the name and ends above the page dots at the bottom
     (both measured on 1080p frames of the first live playtest, in name heights)."""
-    try:
-        import cv2
-        import numpy as np
-    except ImportError:  # pragma: no cover - cv2 comes with rapidocr
-        return False
+    import numpy as np
+
     height, width = frame.shape[:2]
     y0, y1 = int(top + 0.45 * size), int(min(height, top + 1.6 * size))
     if size <= 0 or y1 - y0 < 3:
         return False
-    band = (np.asarray(frame[y0:y1]).mean(axis=2) > 185).astype(np.uint8)
-    _, _, stats, _ = cv2.connectedComponentsWithStats(band, connectivity=8)
+    band = np.asarray(frame[y0:y1]).mean(axis=2) > 185
+    if band.sum() > DOT_INK:
+        return False  # far more light than a row of dots: text or scenery
     dots = []
-    for x, y, w, h, area in stats[1:]:
+    for x, y, w, h, area in _blobs(band):
         if area < 2:
             continue  # a JPEG speck
         if w > 0.15 * size or h > 0.15 * size:
