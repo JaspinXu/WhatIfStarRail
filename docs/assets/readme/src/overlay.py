@@ -88,7 +88,8 @@ def scene(folder):
     store.chat(node, "三月七", QUESTION, ANSWER)
     api = OverlayApi(db)
     snap = api.snapshot()
-    snap["capture"].update(running=True, state="running", configured=True, saved=128, backlog=0)
+    snap["capture"].update(running=True, state="running", saved=128, backlog=0)
+    snap["offer_setup"] = False  # the figure shows the panel itself, not the first-run model sheet
     return snap, {actor: api.chats(node, actor) for actor in snap["node"]["cast"]}
 
 

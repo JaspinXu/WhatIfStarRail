@@ -85,10 +85,16 @@ class CaptureProfile(BaseModel):
     gate: int = Field(default=3, ge=1, le=3)
     # Also save the reply the player picks from the game's dialogue options.
     choices: bool = True
+    # Find the subtitles from the game window (screen_owner.subtitle_region) instead of the
+    # numbers above, and follow the window when it moves or changes size. A profile saved
+    # before this existed was framed by hand: it keeps its numbers.
+    auto: bool = True
 
     @classmethod
     def model_validate(cls, obj, *args, **kwargs):
         """Load a stored profile, migrating legacy ones; plain construction is untouched."""
+        if isinstance(obj, dict) and obj and "auto" not in obj:
+            obj = {**obj, "auto": False}
         if isinstance(obj, dict) and "gate" not in obj:
             obj = {k: v for k, v in obj.items() if k != "interval"}
         elif isinstance(obj, dict) and obj.get("gate") == 2 and obj.get("interval") == 0.5:

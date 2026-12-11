@@ -57,6 +57,28 @@
   </header>
   <p id="toast" class="toast" role="status" hidden><span id="toast-text"></span><button id="toast-undo" type="button" hidden>撤销</button></p>
 
+  <!-- Connect a model without editing files: pick a service, paste a key; the model is picked for you. -->
+  <section id="setup" class="setup" aria-labelledby="setup-title" hidden>
+    <p class="setup-title" id="setup-title">接上叙事模型</p>
+    <p class="setup-lead">人物的回答和「如果」的故事由模型来写。选一个服务、粘贴密钥，模型会自动选好。</p>
+    <div id="providers" class="providers" role="radiogroup" aria-label="模型服务"></div>
+    <p id="provider-note" class="setup-note"></p>
+    <label id="base-row" class="setup-field" hidden><span>接口地址</span>
+      <input id="base-url" type="url" spellcheck="false" autocomplete="off" placeholder="https://…/v1"></label>
+    <label id="key-row" class="setup-field"><span>密钥</span>
+      <input id="api-key" type="password" spellcheck="false" autocomplete="off" placeholder="粘贴 sk- 开头的密钥"></label>
+    <button id="key-page" class="setup-link" type="button">还没有密钥？去申请</button>
+    <label class="setup-field"><span>模型</span>
+      <input id="model-name" list="model-list" spellcheck="false" autocomplete="off" placeholder="填好密钥后自动选择">
+      <datalist id="model-list"></datalist></label>
+    <p id="setup-status" class="setup-status" role="status"></p>
+    <div class="setup-actions">
+      <button id="setup-skip" class="setup-skip" type="button">先离线体验</button>
+      <button id="setup-connect" class="send" type="button">连接</button>
+    </div>
+    <p class="setup-foot">密钥只存在这台电脑上（项目目录的 .env），只发给你选的服务。</p>
+  </section>
+
   <section id="moment" class="moment" aria-live="polite">
     <p class="moment-speaker" id="speaker"></p>
     <p class="moment-line" id="line"></p>

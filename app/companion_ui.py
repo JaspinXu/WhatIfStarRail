@@ -14,7 +14,7 @@ from urllib.parse import urlparse
 
 import streamlit as st
 
-from astral_agents import __version__
+from astral_agents import __version__, model_setup
 from astral_agents.capture_service import CaptureService
 from astral_agents.companion import (
     StoryStore,
@@ -44,9 +44,9 @@ KIND_ICONS = {"manual": "✦", "capture": "◉", "fork": "⑂", "continuation": 
 KIND_COLORS = {"manual": "#ffad14", "capture": "#00b4ef", "fork": "#ff3d8b", "continuation": "#7b5cff"}
 # A colour of their own for each person's card (by name, not by Path: Paths are shown only by glyph).
 TINTS = ("#ffad14", "#ff3d8b", "#7b5cff", "#00b4ef", "#5cc72c", "#ff7a3d")
-STATES = {"stopped": "未运行", "starting": "初始化中", "running": "正在捕捉",
+STATES = {"stopped": "未运行", "starting": "初始化中", "running": "正在捕捉", "waiting": "等待游戏窗口",
           "paused": "等待游戏画面", "stopping": "正在收尾", "error": "需要处理"}
-STATE_TONES = {"stopped": "idle", "starting": "busy", "running": "live", "paused": "busy",
+STATE_TONES = {"stopped": "idle", "starting": "busy", "running": "live", "waiting": "busy", "paused": "busy",
                "stopping": "busy", "error": "error"}
 PREVIEW_WAIT = 5
 PORTRAITS = {"三月七": "march-7th", "丹恒": "dan-heng", "姬子": "himeko", "瓦尔特": "welt"}
@@ -355,7 +355,7 @@ def capture_console(store, service, node, refresh):
         else:
             guide = media(str(ART_DIR / "sticker-march-7th.webp"), 320, 88)
             st.markdown(f'<div class="guide"><img src="{guide}" alt=""><div class="bubble"><b>三月七</b>'
-                        '<p>还没有剧情呢！挑下面一段开局，马上就能聊；想边玩边记，就展开「字幕区域与后台采集」。'
+                        '<p>还没有剧情呢！挑下面一段开局，马上就能聊；想边玩边记，打开游戏和悬浮助手就会自动记下字幕。'
                         '自己写一段也行，在「从零创建」里。</p></div></div>', unsafe_allow_html=True)
     with right:
         section("SETUP / 接入", "接上游戏，或自己写")
@@ -394,11 +394,24 @@ def create_node(store):
 def capture_settings(store, service):
     with st.expander("⚙ 字幕区域与后台采集", expanded=False):
         saved = CaptureProfile.model_validate(store.setting("capture_profile", {}))
-        st.caption("先选屏幕预设再校准区域。后台采集持续到手动停止或服务退出；关闭网页不会停止采集。"
+        st.caption("后台采集持续到手动停止或服务退出；关闭网页不会停止采集。"
                    "字幕区域被浏览器等其他窗口挡住时自动暂停，切回游戏继续，单屏也能边玩边切。"
                    "字幕换了才识别；说话人按版面识别（名字在上、台词在下），会自动加入在场人物，菜单、任务栏和选项不会存成台词。")
-        preset = st.selectbox("字幕区域预设", ["已保存 / 自定义", *PRESETS])
+        auto = st.toggle("自动找到游戏里的字幕（推荐）", value=saved.auto, key="capture_auto",
+                         help="按游戏窗口的位置和大小算出对话字幕在哪，全屏、无边框、窗口化都可以；"
+                              "窗口移动或改分辨率时自动跟上。关掉后可以手动框选区域。")
+        if auto != saved.auto:
+            saved = saved.model_copy(update={"auto": auto})
+            store.save_setting("capture_profile", saved.model_dump())
         region = saved.region()
+        if auto:
+            found, window = service.where(saved)
+            st.caption(f"已找到游戏窗口（{window['width']}×{window['height']}），字幕区域从 ({found['left']}, {found['top']}) 起 "
+                       f"{found['width']}×{found['height']}。" if window else
+                       "还没找到游戏窗口：打开《崩坏：星穹铁道》后会自动定位，不用框选。")
+            preset = None
+        else:
+            preset = st.selectbox("字幕区域预设", ["已保存 / 自定义", *PRESETS])
         if preset in PRESETS:
             try:
                 with screen() as shooter:
@@ -409,9 +422,13 @@ def capture_settings(store, service):
             except Exception:
                 st.warning("未找到屏幕或未安装采集依赖，请使用自定义坐标。")
         with st.form("capture_settings"):
-            cols = st.columns(4)
-            coords = {key: col.number_input(label, value=value, step=10)
-                      for col, (key, value), label in zip(cols, region.items(), ["左 X", "上 Y", "宽", "高"], strict=True)}
+            if auto:
+                coords = region  # kept for when the player frames by hand again
+            else:
+                cols = st.columns(4)
+                coords = {key: col.number_input(label, value=value, step=10)
+                          for col, (key, value), label in zip(cols, region.items(), ["左 X", "上 Y", "宽", "高"],
+                                                              strict=True)}
             a, b = st.columns([3, 2])
             cast = a.text_input("捕捉场景人物", value=saved.cast)
             game = b.text_input("游戏进程", value=saved.game_process,
@@ -429,7 +446,7 @@ def capture_settings(store, service):
             if st.form_submit_button("保存采集配置", width="stretch"):
                 try:
                     profile = CaptureProfile(**coords, interval=interval, confidence=confidence,
-                                             cast=cast, game_process=game, choices=choices)
+                                             cast=cast, game_process=game, choices=choices, auto=auto)
                 except ValueError:
                     st.error("请检查区域尺寸、坐标和在场人物。")
                 else:
@@ -458,29 +475,33 @@ def capture_settings(store, service):
             try:
                 from PIL import Image
                 profile = CaptureProfile.model_validate(store.setting("capture_profile", {}))
-                blocker = wait_for_game(profile)
-                if blocker:
+                region, _ = service.where(profile)
+                blocker = wait_for_game(profile, region) if region else None
+                if not region:
+                    st.warning("没找到游戏窗口：先打开《崩坏：星穹铁道》（不要最小化）再预览。")
+                elif blocker:
                     st.warning(f"字幕区域现在显示的是「{friendly_name(blocker)}」，不是游戏。单屏时点「预览区域」后 "
                                f"{PREVIEW_WAIT} 秒内切回游戏，游戏画面一出现就会自动截取。")
                 else:
                     with screen() as shooter:
-                        shot = shooter.grab(profile.region())
-                    st.image(Image.frombytes("RGB", shot.size, shot.rgb), caption="已保存的字幕区域")
+                        shot = shooter.grab(region)
+                    st.image(Image.frombytes("RGB", shot.size, shot.rgb),
+                             caption="自动找到的字幕区域" if profile.auto else "已保存的字幕区域")
             except Exception:
                 st.error('无法截取区域，请安装 pip install -e ".[capture]" 并检查屏幕坐标。')
 
 
-def wait_for_game(profile, seconds=PREVIEW_WAIT):
+def wait_for_game(profile, region, seconds=PREVIEW_WAIT):
     """Single screen: the browser covers the game when the button is clicked, so give the
     player a few seconds to switch back and grab the moment the game shows."""
     games = profile.game_processes()
     deadline = time.monotonic() + seconds
-    blocker = covering_program(profile.region(), games)
+    blocker = covering_program(region, games)
     if blocker:
         with st.spinner(f"等待游戏画面…请在 {seconds} 秒内切回游戏"):
             while blocker and time.monotonic() < deadline:
                 time.sleep(.25)
-                blocker = covering_program(profile.region(), games)
+                blocker = covering_program(region, games)
     return blocker
 
 
@@ -495,6 +516,8 @@ def capture_status(service, store):
         st.error(status["error"])
     elif status["state"] == "paused":
         st.info(f"字幕区域现在显示的是「{friendly_name(status['blocker'])}」，不是游戏，已暂停识别；切回游戏后自动继续。")
+    elif status["state"] == "waiting":
+        st.info("采集已开启，正在等游戏窗口：打开《崩坏：星穹铁道》后自动找到字幕开始记录。")
     if not status["error"] and status["last_text"]:
         st.markdown('<div class="timeline-item"><div class="time">最近识别 · ' +
                     esc((status["last_seen"] or "")[:19].replace("T", " ")) + ' UTC</div><div class="line">' +
@@ -911,24 +934,51 @@ def connections(store, ready):
             st.markdown("**叙事模型** " + ('<span class="pill ok">已配置</span>' if ready
                                           else '<span class="pill warn">待配置</span>'), unsafe_allow_html=True)
             base_url = os.getenv("OPENAI_BASE_URL", "")
-            rows = [("API 密钥", "已从环境读取" if os.getenv("OPENAI_API_KEY") else "未设置 OPENAI_API_KEY"),
-                    ("接口地址", urlparse(base_url).netloc or base_url if base_url else "api.openai.com（默认）"),
-                    ("实际协议", "Chat Completions" if configured_protocol(store) == "chat" else "Responses API")]
+            if os.getenv("OPENAI_API_KEY"):
+                known = model_setup.provider_of(base_url) if base_url else ""
+                rows = [("服务", model_setup.PROVIDERS[known]["name"] if known and known != "custom"
+                         else urlparse(base_url).netloc or base_url or "OpenAI"),
+                        ("模型", configured_model(store) or "未选"),
+                        ("协议", "Chat Completions" if configured_protocol(store) == "chat" else "Responses API")]
+            else:
+                rows = [("现在", "还没接上，人物的回答是离线示意")]
             for label, value in rows:
                 st.markdown(f'<div class="check ok">{esc(label)}<span>{esc(value)}</span></div>',
                             unsafe_allow_html=True)
-            with st.form("model_settings"):
-                model = st.text_input("模型名称", value=configured_model(store), placeholder="你有权限使用的模型名称")
+            providers = list(model_setup.PROVIDERS)
+            current = model_setup.provider_of(base_url) if os.getenv("OPENAI_API_KEY") else "deepseek"
+            provider = st.radio("模型服务", providers, index=providers.index(current), key="model_provider",
+                                horizontal=True, format_func=lambda key: model_setup.PROVIDERS[key]["name"])
+            preset = model_setup.PROVIDERS[provider]
+            page = f"（[{'下载 Ollama' if preset.get('local') else '申请密钥'}]({preset['key_page']})）" if preset["key_page"] else ""
+            st.caption(preset["note"] + page)
+            with st.form("model_connect"):
+                same = bool(os.getenv("OPENAI_API_KEY")) and provider == current
+                key = "" if preset.get("local") else st.text_input(
+                    "密钥", type="password", placeholder="已保存，留空就用原来的" if same else "粘贴这个服务的密钥")
+                base = st.text_input("接口地址", value=base_url if provider == "custom" else "",
+                                     placeholder="https://…/v1") if provider == "custom" else ""
+                model = st.text_input("模型名称", value=configured_model(store) if same else "",
+                                      placeholder="留空：用这个密钥能用的模型里自动选一个")
+                if st.form_submit_button("连接并保存", type="primary"):
+                    try:
+                        with st.spinner("正在查可用模型，并请模型说一句话…"):
+                            chosen, reply, latency = model_setup.connect(
+                                store, provider, key or (os.getenv("OPENAI_API_KEY", "") if same else ""), model, base)
+                    except Exception as exc:
+                        st.error(describe_error(exc))
+                    else:
+                        st.success(f"已连接 {chosen} · {latency} ms · 模型回复：{reply or '（空）'}")
+            with st.expander("接口协议（一般不用改）"):
                 options = ["auto", "responses", "chat"]
                 saved = store.setting("protocol", "auto")
                 protocol = st.selectbox("接口协议", options, index=options.index(saved) if saved in options else 0,
                                         format_func={"auto": "自动（兼容服务用 Chat Completions）",
                                                      "responses": "Responses API",
                                                      "chat": "Chat Completions（兼容接口）"}.get)
-                if st.form_submit_button("保存模型设置", type="primary"):
-                    store.save_setting("model", model.strip())
+                if protocol != saved:
                     store.save_setting("protocol", protocol)
-                    st.success("已保存，下一次生成生效。")
+                    st.toast("已保存接口协议")
             if st.button("⚡ 测试连接", width="stretch", disabled=not ready):
                 try:
                     with st.spinner("正在发送一条测试消息…"):
@@ -937,8 +987,8 @@ def connections(store, ready):
                     st.error(describe_error(exc))
                 else:
                     st.success(f"连接成功 · {latency} ms · 模型回复：{reply or '（空）'}")
-            st.caption("密钥只从环境变量或项目根目录 .env 读取，不写入数据库或导出文件。"
-                       "兼容服务（DeepSeek、通义、Ollama 等）设置 OPENAI_BASE_URL 并使用该服务的密钥。")
+            st.caption("密钥保存在项目目录的 .env 里（终端里设置的同名环境变量优先），不写入数据库或导出文件，"
+                       "只发给你选的服务。")
         with st.container(border=True, key="box_capture"):
             lore = default_lore()
             st.markdown("**剧情进度（防剧透）**")

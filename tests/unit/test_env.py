@@ -1,6 +1,8 @@
 import os
 from pathlib import Path
 
+import pytest
+
 from astral_agents.env import PROJECT_ROOT, companion_database, load_local_env, project_path
 
 
@@ -41,3 +43,27 @@ def test_version_matches_pyproject() -> None:
 
     pyproject = tomllib.loads((PROJECT_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     assert __version__ == pyproject["project"]["version"]
+
+
+def test_without_a_console_output_goes_to_a_log_and_failures_to_a_dialog(tmp_path, monkeypatch):
+    import sys
+
+    from astral_agents import cli
+
+    log = tmp_path / "whatifstarrail.log"
+    shown = []
+
+    def no_console():
+        sys.stdout = sys.stderr = open(log, "w", encoding="utf-8", buffering=1)  # noqa: SIM115
+        return log
+
+    monkeypatch.setattr(sys, "stdout", sys.stdout)
+    monkeypatch.setattr(sys, "stderr", None)  # what pythonw (the desktop shortcut) gives
+    monkeypatch.setattr(cli, "_log_without_console", no_console)
+    monkeypatch.setattr(cli, "_alert", shown.append)
+    monkeypatch.setattr(sys, "argv", ["whatifstarrail", "no-such-command"])
+    with pytest.raises(SystemExit) as done:
+        cli.main()
+    sys.stdout.close()
+    assert done.value.code == 2 and shown == [log]
+    assert "no-such-command" in log.read_text(encoding="utf-8")

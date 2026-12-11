@@ -64,6 +64,8 @@ button { cursor: pointer; border: 0; background: none; }
 .orb:hover .orb-star { filter: brightness(1.08); }
 .orb[data-state="running"] .orb-ring { stroke: var(--cyan); }
 .orb[data-state="paused"] .orb-ring { stroke: var(--gold-2); stroke-dasharray: 5 4; }
+/* capture is on, the game is not open yet: a dotted ring, still no motion */
+.orb[data-state="waiting"] .orb-ring { stroke: var(--cyan); stroke-dasharray: 1.5 3.5; }
 .orb[data-state="error"] .orb-ring { stroke: var(--red); }
 .orb-badge {
   position: absolute; top: 7px; right: 7px; width: 10px; height: 10px; border-radius: 50%;
@@ -94,7 +96,7 @@ button { cursor: pointer; border: 0; background: none; }
 }
 .panel.has-art .panel-art { display: block; }
 .panel.has-art .moment { padding-top: 108px; }
-.panel > :not(.panel-art):not(.toast):not(.grip) { position: relative; z-index: 1; }
+.panel > :not(.panel-art):not(.toast):not(.grip):not(.setup) { position: relative; z-index: 1; }
 .panel.has-art .moment-speaker { text-shadow: 0 0 12px #fff, 0 0 4px #fff, 0 0 2px #fff; }
 
 .bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 8px 4px 10px; }
@@ -130,7 +132,50 @@ button { cursor: pointer; border: 0; background: none; }
 .capture[data-state="running"] { color: var(--ink); }
 .capture[data-state="running"] i { background: var(--cyan); box-shadow: 0 0 0 3px rgba(0, 180, 239, .2); }
 .capture[data-state="paused"] i { background: var(--gold-2); }
+.capture[data-state="waiting"] i { background: transparent; box-shadow: inset 0 0 0 1.5px var(--cyan); }
 .capture[data-state="error"] i { background: var(--red); }
+
+/* ------------------------------------------------------- model setup sheet */
+/* Over everything below the bar, until a model is connected or the player skips it. */
+.setup {
+  position: absolute; inset: 44px 0 0; z-index: 4; overflow-y: auto; padding: 14px 18px 18px;
+  background:
+    radial-gradient(90% 180px at 100% 0, rgba(255, 61, 139, .1), transparent 70%),
+    radial-gradient(90% 180px at 0 0, rgba(0, 180, 239, .1), transparent 70%),
+    var(--paper);
+}
+.setup-title {
+  margin: 4px 0 6px; font-size: 21px; font-weight: 900; letter-spacing: .02em;
+  background: var(--spectrum); -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.setup-lead { margin: 0 0 14px; color: var(--ink-2); font-size: 13px; line-height: 1.7; }
+.providers { display: flex; flex-wrap: wrap; gap: 6px; }
+.provider {
+  padding: 6px 13px; border-radius: 999px; font-size: 13px; font-weight: 700; color: var(--ink-2);
+  background: var(--card); box-shadow: 0 1px 2px rgba(27, 29, 58, .06), inset 0 0 0 1px var(--rule);
+}
+.provider:hover { color: var(--ink); }
+.provider[aria-checked="true"] { color: #fff; background: var(--night); box-shadow: none; }
+.setup-note { margin: 10px 0 12px; color: var(--ink-3); font-size: 12px; line-height: 1.7; }
+.setup-field { display: grid; gap: 5px; margin-bottom: 10px; }
+.setup-field span { color: var(--ink-2); font-size: 12px; font-weight: 700; }
+.setup-field input {
+  height: 38px; padding: 0 13px; border-radius: 12px; border: 1.5px solid transparent; background: var(--card);
+  box-shadow: inset 0 0 0 1px var(--rule-2); font: inherit; font-size: 13.5px; color: var(--ink);
+}
+.setup-field input::placeholder { color: var(--ink-3); }
+.setup-field input:focus { outline: none; border-color: var(--violet); box-shadow: none; }
+.setup-link { margin: -4px 0 10px; padding: 0; font-size: 12px; font-weight: 700; color: var(--violet); }
+.setup-link:hover { color: var(--pink); }
+.setup-status { min-height: 1.6em; margin: 2px 0 10px; font-size: 12.5px; line-height: 1.6; color: var(--ink-2); }
+.setup-status[data-tone="ok"] { color: #2c8a12; }
+.setup-status[data-tone="error"] { color: #c21d3c; }
+.setup-actions { display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
+.setup-skip { font-size: 13px; font-weight: 700; color: var(--ink-3); padding: 0 6px; }
+.setup-skip:hover { color: var(--ink); }
+.setup .send { background: var(--spectrum); }
+.setup-foot { margin: 14px 0 0; color: var(--ink-3); font-size: 11px; text-align: center; }
+.msg.system button { margin-left: 6px; padding: 0; font-weight: 700; color: var(--violet); text-decoration: underline; text-underline-offset: 3px; }
 
 /* ------------------------------------------------------- the moment card */
 .moment { --accent: var(--gold-2); position: relative; padding: 10px 20px 14px; text-align: center; max-height: 42vh; overflow-y: auto; }

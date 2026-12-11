@@ -12,6 +12,8 @@
     snap: null, follow: true, nodeId: null, actor: null, whatif: false,
     request: null, streamBody: null, threadKey: "", lastLatest: undefined, expanded: false,
     moved: 0,  // lines the story moved on since the player last touched the panel
+    setup: null,  // the model setup sheet: { info, provider, timer } while it is open
+    setupOffered: false,
   };
   // After this many new lines with the player back in the game, the panel steps aside.
   const STEP_ASIDE = 3;
@@ -182,7 +184,111 @@
     // player off the story (first live playtest). The badge is only for a waiting reply.
     if (state.lastLatest !== undefined && latest && latest !== state.lastLatest) state.moved += 1;
     state.lastLatest = latest;
-    if (state.expanded) { renderPanel(snap); stepAside(snap); }
+    if (state.expanded) {
+      renderPanel(snap);
+      stepAside(snap);
+      // The first time the panel opens without a model, offer to connect one.
+      if (snap.offer_setup && !state.setupOffered) { state.setupOffered = true; openSetup(); }
+    }
+  }
+
+  // ------------------------------------------------------------ model setup
+  // Pick a service, paste a key: the key is checked by listing the models it can use,
+  // one is picked, and "连接" saves only after the model has answered once.
+  async function openSetup() {
+    const info = await api.model_setup();
+    const current = info.current.provider || (info.ollama && info.ollama.length && !info.current.has_key ? "ollama" : "deepseek");
+    state.setup = { info, provider: null, timer: 0 };
+    $("providers").replaceChildren(...info.providers.map((p) => {
+      const b = el("button", "provider", p.name);
+      b.type = "button"; b.dataset.id = p.id; b.setAttribute("role", "radio");
+      b.addEventListener("click", () => chooseProvider(p.id));
+      return b;
+    }));
+    $("api-key").value = "";
+    $("model-name").value = info.current.model || "";
+    $("base-url").value = info.current.provider === "custom" ? info.current.base_url : "";
+    $("setup").hidden = false;
+    chooseProvider(current, true);
+  }
+
+  function closeSetup() {
+    $("setup").hidden = true;
+    state.setup = null;
+    api.release_focus();
+  }
+
+  function chooseProvider(id, keepModel) {
+    const setup = state.setup;
+    if (!setup) return;
+    const p = setup.info.providers.find((x) => x.id === id) || setup.info.providers[0];
+    setup.provider = p.id;
+    for (const b of $("providers").children) b.setAttribute("aria-checked", String(b.dataset.id === p.id));
+    $("provider-note").textContent = p.note;
+    $("key-row").hidden = p.local;
+    $("base-row").hidden = p.id !== "custom";
+    $("key-page").hidden = !p.key_page;
+    $("key-page").textContent = p.local ? "还没装 Ollama？去下载" : "还没有密钥？去申请";
+    const saved = setup.info.current;
+    $("api-key").placeholder = saved.has_key && saved.provider === p.id ? "已保存，留空就用原来的" : "粘贴 sk- 开头的密钥";
+    if (!keepModel) $("model-name").value = "";
+    $("model-list").replaceChildren();
+    setupStatus("");
+    if (p.local) {
+      const local = setup.info.ollama;
+      if (local === null) setupStatus("没有检测到 Ollama：先安装并打开它，再点「连接」。", "error");
+      else if (!local.length) setupStatus("Ollama 里还没有模型：在终端运行 ollama pull qwen3。", "error");
+      else lookForModels();
+    }
+  }
+
+  function setupStatus(text, tone) {
+    const status = $("setup-status");
+    status.textContent = text;
+    status.dataset.tone = tone || "";
+  }
+
+  // Typing or pasting a key: look up the models it can use once the input settles.
+  function keyChanged() {
+    const setup = state.setup;
+    if (!setup) return;
+    clearTimeout(setup.timer);
+    setup.timer = setTimeout(lookForModels, 600);
+  }
+
+  async function lookForModels() {
+    const setup = state.setup;
+    if (!setup) return;
+    const provider = setup.provider, key = $("api-key").value.trim(), base = $("base-url").value.trim();
+    const p = setup.info.providers.find((x) => x.id === provider);
+    if (!p.local && !key) return;
+    setupStatus("正在用这个密钥查能用的模型…");
+    const r = await api.find_models(provider, key, base);
+    if (state.setup !== setup || setup.provider !== provider) return;  // closed or switched meanwhile
+    if (!r.ok) { setupStatus(r.error, "error"); return; }
+    $("model-list").replaceChildren(...r.models.map((m) => { const o = el("option"); o.value = m; return o; }));
+    if (!r.models.includes($("model-name").value)) $("model-name").value = r.pick;
+    setupStatus(`密钥可用，找到 ${r.models.length} 个对话模型，已选 ${$("model-name").value}。`, "ok");
+  }
+
+  async function connectModel() {
+    const setup = state.setup;
+    if (!setup) return;
+    const go = $("setup-connect");
+    go.disabled = true;
+    setupStatus("正在请模型说一句话，确认能用…");
+    try {
+      const r = await api.connect_model(setup.provider, $("api-key").value.trim(), $("model-name").value.trim(),
+                                        $("base-url").value.trim());
+      if (state.setup !== setup) return;
+      if (!r.ok) { setupStatus(r.error, "error"); return; }
+      setupStatus(`已连接 ${r.model}（${(r.latency / 1000).toFixed(1)} 秒回复）。`, "ok");
+      $("api-key").value = "";
+      state.threadKey = "";  // the offline notice goes away
+      setTimeout(() => { if (state.setup === setup) closeSetup(); refresh(); }, 900);
+    } finally {
+      go.disabled = false;
+    }
   }
 
   // The story went on while the player played: get out of the way. Nothing is lost; the
@@ -200,14 +306,17 @@
     button.dataset.state = state_;
     let text;
     if (c.elsewhere) text = `${c.elsewhere}正在采集`;
-    else if (!c.running) text = c.error ? "采集出错，点此重试" : (c.configured ? "未采集，点此开始" : "先设置字幕区域");
+    else if (!c.running) text = c.error ? "采集出错，点此重试" : "未采集，点此开始";
+    else if (c.state === "waiting") text = "等待游戏窗口…";
     else if (c.state === "paused") text = `已暂停：被「${c.blocker}」挡住`;
     else if (c.state === "stopping") text = "正在收尾" + (c.backlog ? `，还有 ${c.backlog} 帧在识别` : "…");
     else text = `采集中，已存 ${c.saved} 句` + (c.backlog > 1 ? `，还有 ${c.backlog} 帧在识别` : "");
     button.querySelector("span").textContent = text;
     button.title = c.error || (c.state === "paused" && c.running
       ? `字幕区域被「${c.blocker}」挡住，切回游戏后会自动继续。点击停止采集`
-      : (c.running ? "点击停止采集" : "点击开始采集游戏字幕"));
+      : c.state === "waiting" && c.running
+        ? "打开《崩坏：星穹铁道》后会自动找到字幕位置开始记录（最小化时也会等待）。点击停止采集"
+        : (c.running ? "点击停止采集" : "点击开始采集游戏字幕"));
   }
 
   // The speaker's splash art behind the moment card; no fade, so a new line moves nothing.
@@ -232,14 +341,14 @@
     if (!node) {
       $("speaker").textContent = "";
       showArt("");
-      $("line").textContent = snap.capture.configured
-        ? "还没有捕捉到台词。开始采集后，游戏里的对白会出现在这里。"
-        : "先在工作室里框选字幕区域，再回来开始采集。";
+      $("line").textContent = snap.capture.running
+        ? "还没有捕捉到台词。推进游戏剧情，对白会出现在这里。"
+        : "还没有捕捉到台词。点左上角开始采集，游戏里的对白会出现在这里。";
       $("whatif-toggle").hidden = true;
       $("prev").disabled = $("next").disabled = true;
       renderCast([]);
       renderTerms([]);
-      renderThreadEmpty(snap);
+      renderThreadEmpty();
       return;
     }
     $("whatif-toggle").hidden = false;
@@ -360,7 +469,7 @@
       thread.scrollTop = 0;
       return;
     }
-    if (!state.actor) { renderThreadEmpty(state.snap); return; }
+    if (!state.actor) { renderThreadEmpty(); return; }
     if (state.actor === GROUP) { await loadGroupThread(); return; }
     const key = state.threadKey;
     const chats = await api.chats(state.nodeId, state.actor);
@@ -382,7 +491,12 @@
   function leadItems(fresh) {
     const items = [];
     if (state.snap && !state.snap.live) {
-      items.push(el("p", "msg system", "没有连接模型，回复只是离线示意。可以在工作室的「连接与设置」里配置。"));
+      const notice = el("p", "msg system", "没有连接模型，回复只是离线示意。");
+      const connect = el("button", "", "接上模型");
+      connect.type = "button";
+      connect.addEventListener("click", openSetup);
+      notice.append(connect);
+      items.push(notice);
     }
     const card = storyCard();
     if (card) items.push(card);
@@ -426,16 +540,8 @@
     return card;
   }
 
-  function renderThreadEmpty(snap) {
-    const hint = el("p", "hint");
-    if (snap && !snap.capture.configured) {
-      hint.append("字幕区域还没设置。");
-      const go = el("button", "", "打开工作室设置");
-      go.type = "button"; go.addEventListener("click", () => api.open_studio());
-      hint.append(go);
-    } else {
-      hint.textContent = "这一刻还没有识别到人物。等有人开口，或者在工作室里手动建立一个开局。";
-    }
+  function renderThreadEmpty() {
+    const hint = el("p", "hint", "这一刻还没有识别到人物。等有人开口，或者在工作室里手动建立一个开局。");
     $("thread").replaceChildren(hint);
   }
 
@@ -668,7 +774,7 @@
       if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); }
     });
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") api.collapse();
+      if (e.key === "Escape") { if (state.setup) closeSetup(); else api.collapse(); }
       const typing = e.target.closest && e.target.closest("textarea, input");
       if (!typing && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { e.preventDefault(); step(e.key === "ArrowLeft" ? -1 : 1); }
     });
@@ -680,7 +786,7 @@
     // the text box (or a button that fills it) hands the keyboard straight back to the game.
     document.addEventListener("pointerdown", () => { state.moved = 0; }, true);
     document.addEventListener("pointerup", (e) => {
-      if (!e.target.closest("textarea, .grip, .whatif-toggle, .untaken button")) api.release_focus();
+      if (!e.target.closest("textarea, input, .grip, .whatif-toggle, .untaken button")) api.release_focus();
     });
     $("input").addEventListener("input", () => { state.moved = 0; });
     $("toast-undo").addEventListener("click", undoRead);
@@ -692,12 +798,21 @@
       armed = setTimeout(() => { armed = null; quit.classList.remove("is-armed"); quit.title = "关闭悬浮助手"; }, 2500);
     });
     $("capture").addEventListener("click", async () => {
-      const c = state.snap && state.snap.capture;
-      if (c && !c.configured && !c.running) { api.open_studio(); return; }
       const r = await api.toggle_capture();
       if (!r.ok) flash(r.error);
       refresh();
     });
+    $("api-key").addEventListener("input", keyChanged);
+    $("base-url").addEventListener("change", lookForModels);
+    $("key-page").addEventListener("click", () => state.setup && api.open_key_page(state.setup.provider));
+    $("setup-connect").addEventListener("click", connectModel);
+    $("setup-skip").addEventListener("click", () => {
+      if (!(state.snap && state.snap.live)) api.model_setup(true);
+      closeSetup();
+    });
+    for (const id of ["api-key", "model-name", "base-url"]) {
+      $(id).addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); connectModel(); } });
+    }
     $("prev").addEventListener("click", () => step(-1));
     $("next").addEventListener("click", () => step(1));
     $("follow").addEventListener("click", () => {

@@ -57,21 +57,21 @@
 
 ## 快速开始
 
-需要 Windows 和 Python 3.11 或更高（本地 OCR 依赖的 onnxruntime 目前支持到 3.14）。
+需要 64 位 Windows 10 或 11。在 PowerShell 里运行这一行，不用先装 Python，也不需要管理员权限：
 
-```bash
-git clone https://github.com/JaspinXu/WhatIfStarRail.git
-cd WhatIfStarRail
-python -m pip install -e ".[capture,llm,overlay]"
-whatifstarrail ui        # 工作室：框选字幕区域、配置模型
-whatifstarrail overlay   # 悬浮助手：Ctrl+Shift+X 展开 / 收起，Ctrl+Shift+Z 读一下画面
+```powershell
+irm https://raw.githubusercontent.com/JaspinXu/WhatIfStarRail/main/install.ps1 | iex
 ```
 
-1. 第一次使用时，在工作室的「伴游控制台」框选游戏的字幕区域并保存（游戏用全屏、无边框或窗口化，独占全屏可能截到黑屏）。
-2. 把 `.env.example` 复制为 `.env`，填上模型密钥（见下方「配置」）。
-3. 开着游戏启动悬浮助手，开始采集，推进剧情，想说话时点开面板。
+打不开 GitHub 的原始文件时，换成 `irm https://cdn.jsdelivr.net/gh/JaspinXu/WhatIfStarRail@main/install.ps1 | iex`；也可以在 [Releases](https://github.com/JaspinXu/WhatIfStarRail/releases) 下载源码 zip，解压后双击 `install.cmd`。
 
-第一次开始采集会下载约 16 MB 的识别模型。工作室只监听本机（`127.0.0.1`），因为它能启动屏幕捕捉。
+安装器把自带的 Python、依赖和文字识别模型都放进 `%LOCALAPPDATA%\WhatIfStarRail`，不改系统里的 Python、PATH 和注册表；连不上 PyPI 时自动换国内镜像。第一次下载约 200 MB、装好约占 700 MB，完成后桌面上会有「星铁如果说」。
+
+1. 先开游戏（全屏、无边框或窗口化都行，独占全屏可能截到黑屏），再打开「星铁如果说」。悬浮助手会自己找到游戏窗口和字幕位置，开始记录剧情；窗口挪动、改大小也会跟上。
+2. 第一次展开面板（点屏幕左边的小圆球，或按 `Ctrl+Shift+X`）时，选一个模型服务、粘贴密钥。程序列出这个密钥能用的模型，自动挑一个，试一句通了再保存。没有密钥可以先离线体验。
+3. 推进剧情，想说话时展开面板；屏幕上别的文字（信件、任务说明）按 `Ctrl+Shift+Z` 读一下。
+
+更新：再运行一次同一行命令，故事和模型设置都会保留。卸载：开始菜单「星铁如果说」文件夹里的「卸载星铁如果说」，故事库移到回收站。字幕框没对准（比如改过游戏的界面缩放）时，在工作室（开始菜单「星铁如果说 · 工作室」）的「字幕区域与后台采集」里关掉自动，自己框选。
 
 | 你想做什么 | 怎么做 |
 | --- | --- |
@@ -80,6 +80,23 @@ whatifstarrail overlay   # 悬浮助手：Ctrl+Shift+X 展开 / 收起，Ctrl+Sh
 | 加载页、信件、任务说明也想存下来 | 按 `Ctrl+Shift+Z` 读一下画面，12 秒内可以撤销 |
 | 比较另一种可能 | 工作室的分支地图里回到同一个节点，写第二个「如果」 |
 | 写一段完全不同的星铁故事 | 工作室里选一张原创开局卡片，或者自己建一个开局 |
+
+<details>
+<summary><b>从源码运行（开发）</b></summary>
+
+需要 Python 3.11 或更高（本地 OCR 依赖的 onnxruntime 目前支持到 3.14）。
+
+```bash
+git clone https://github.com/JaspinXu/WhatIfStarRail.git
+cd WhatIfStarRail
+python -m pip install -e ".[capture,llm,overlay]"
+whatifstarrail overlay   # 悬浮助手：Ctrl+Shift+X 展开 / 收起，Ctrl+Shift+Z 读一下画面
+whatifstarrail ui        # 工作室（只监听 127.0.0.1，因为它能启动屏幕捕捉）
+```
+
+用 `pythonw` 启动（没有控制台窗口）时，输出写到 `runs/whatifstarrail.log`，启动失败会弹窗提示。
+
+</details>
 
 ## 工作原理
 
@@ -101,11 +118,11 @@ whatifstarrail overlay   # 悬浮助手：Ctrl+Shift+X 展开 / 收起，Ctrl+Sh
 
 ## 配置
 
-把 `.env.example` 复制为 `.env` 并填写，启动时自动读取（终端里已设置的同名变量优先）：
+模型在悬浮助手的面板或工作室的「连接与设置」里接上就行：DeepSeek、通义千问、本机 Ollama，或者任何 OpenAI 兼容服务。密钥只存在项目目录的 `.env` 里，只发给你选的服务。也可以手动把 `.env.example` 复制为 `.env` 填写，启动时自动读取（终端里已设置的同名变量优先）：
 
 ```dotenv
 OPENAI_API_KEY=你的密钥
-ASTRAL_OPENAI_MODEL=你有权限使用的模型名称
+ASTRAL_OPENAI_MODEL=你有权限使用的模型名称（面板里留空会自动选）
 # DeepSeek、通义千问、Ollama 等兼容服务再加：
 OPENAI_BASE_URL=https://api.deepseek.com
 ```

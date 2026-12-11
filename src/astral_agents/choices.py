@@ -163,8 +163,9 @@ def screen_of(region):
 class ScreenChoices:
     """The real screen: grabs the choice region, reads it, and asks where the pointer is."""
 
-    def __init__(self, region, engine):
-        self.layout = Layout(screen_of(region))
+    def __init__(self, region, engine, screen=None):
+        # The game's own view when it is known (a window), else the monitor it is on.
+        self.layout = Layout(screen or screen_of(region))
         self._engine = engine
 
     def grab(self):

@@ -1,0 +1,157 @@
+"""Connect a narrative model without editing files: pick a service, paste a key.
+
+The key is checked with the service's model list (no tokens spent), a model is chosen
+from what that key can use, one short reply proves it answers, and the settings go into
+the project's ``.env``, which the assistant and the studio read at start. The key never
+goes into the story database or an export, and is only sent to the service chosen here.
+"""
+from __future__ import annotations
+
+import json
+import os
+import time
+import urllib.request
+from pathlib import Path
+
+from astral_agents.env import PROJECT_ROOT
+
+# Services a player in China can sign up for and reach directly, plus a free local one.
+# Model names change with every release, so none is hard-coded: the list comes from the
+# service and ``prefer`` only says which kind to pick (fast and cheap chat models first).
+PROVIDERS = {
+    "deepseek": {"name": "DeepSeek", "base_url": "https://api.deepseek.com",
+                 "key_page": "https://platform.deepseek.com/api_keys", "prefer": ("flash", "chat", "pro"),
+                 "note": "DeepSeek 开放平台：注册、充值后创建密钥（sk- 开头）。国内直连。"},
+    "qwen": {"name": "通义千问", "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+             "key_page": "https://help.aliyun.com/zh/model-studio/get-api-key",
+             "prefer": ("qwen-plus", "qwen-flash", "qwen-turbo", "qwen"),
+             "note": "阿里云百炼：开通模型服务后创建密钥（sk- 开头）。国内直连。"},
+    "ollama": {"name": "本机 Ollama", "base_url": "http://127.0.0.1:11434/v1", "key_page": "https://ollama.com/download",
+               "prefer": ("qwen", "deepseek", "glm", "llama"), "local": True,
+               "note": "免费，在你自己的电脑上运行，不用密钥。先安装 Ollama 并下载一个模型（如 ollama pull qwen3）。"},
+    "custom": {"name": "其他服务", "base_url": "", "key_page": "", "prefer": (),
+               "note": "任何 OpenAI 兼容接口：填接口地址（通常以 /v1 结尾）和这个服务的密钥。"},
+}
+# Not for conversation: embeddings, speech, pictures and the like.
+_NOT_CHAT = ("embed", "rerank", "tts", "asr", "whisper", "speech", "audio", "realtime", "image", "wanx",
+             "ocr", "-vl", "omni", "moderation", "transcri", "paraformer", "cosyvoice", "sambert")
+LOCAL_KEY = "ollama"  # Ollama ignores the key, the SDK still wants one
+
+
+def provider_of(base_url: str) -> str:
+    """Which preset an endpoint belongs to ("custom" for anything else)."""
+    base = (base_url or "").rstrip("/")
+    for key, preset in PROVIDERS.items():
+        if preset["base_url"] and preset["base_url"].rstrip("/") == base:
+            return key
+    return "custom"
+
+
+def endpoint(provider: str, base_url: str = "") -> str:
+    preset = PROVIDERS.get(provider, PROVIDERS["custom"])
+    return (preset["base_url"] or base_url or "").strip().rstrip("/")
+
+
+def chat_models(models: list[str]) -> list[str]:
+    return [m for m in models if not any(word in m.casefold() for word in _NOT_CHAT)]
+
+
+def pick_model(models: list[str], prefer=()) -> str:
+    """The first model whose name holds the most preferred word, else the first one."""
+    for word in prefer:
+        for model in models:
+            if word in model.casefold():
+                return model
+    return models[0] if models else ""
+
+
+def ollama_models(timeout: float = 0.6) -> list[str] | None:
+    """Models pulled into a local Ollama, or None when Ollama is not running."""
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:11434/api/tags", timeout=timeout) as reply:  # noqa: S310
+            return [m["name"] for m in json.load(reply).get("models", [])]
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+def _client(base_url: str, key: str, timeout: float = 20):
+    try:
+        from openai import OpenAI
+    except ImportError as exc:
+        raise ValueError('未安装模型 SDK，请运行 pip install -e ".[llm]"。') from exc
+    return OpenAI(api_key=key or LOCAL_KEY, base_url=base_url or None, timeout=timeout, max_retries=0)
+
+
+def find_models(provider: str, key: str, base_url: str = "") -> tuple[list[str], str]:
+    """(chat models this key can use, the one to pick). Raises the SDK's error if the key
+    or the address is wrong: listing models costs nothing, so it is the check."""
+    preset = PROVIDERS.get(provider, PROVIDERS["custom"])
+    base = endpoint(provider, base_url)
+    if not preset.get("local") and not key.strip():
+        raise ValueError("先粘贴这个服务的密钥。")
+    if provider == "custom" and not base:
+        raise ValueError("先填接口地址，例如 https://api.example.com/v1。")
+    with _client(base, key.strip(), timeout=12) as client:
+        models = sorted(chat_models([m.id for m in client.models.list()]))
+    if not models:
+        raise ValueError("这个服务没有返回可用的对话模型" + ("：先运行 ollama pull qwen3 下载一个。" if preset.get("local") else "。"))
+    return models, pick_model(models, preset["prefer"])
+
+
+def try_model(provider: str, key: str, model: str, base_url: str = "") -> tuple[str, int]:
+    """One short reply from the model: (text, milliseconds). Reasoning models think first,
+    so the token budget is generous; the reply asked for is a few characters."""
+    base = endpoint(provider, base_url)
+    started = time.perf_counter()
+    with _client(base, key.strip(), timeout=60) as client:
+        if not base and hasattr(client, "responses"):  # api.openai.com speaks the Responses API
+            text = client.responses.create(model=model, input="只回复：连接成功", max_output_tokens=400).output_text
+        else:
+            text = client.chat.completions.create(
+                model=model, max_tokens=400,
+                messages=[{"role": "user", "content": "只回复：连接成功"}]).choices[0].message.content
+    return (text or "").strip()[:40], round((time.perf_counter() - started) * 1000)
+
+
+def connect(store, provider: str, key: str, model: str = "", base_url: str = "", env_path: Path | None = None):
+    """Check the key, pick a model if none is given, get one reply, then save. Returns
+    (model, reply, milliseconds). Nothing is saved unless the model answered."""
+    preset = PROVIDERS.get(provider, PROVIDERS["custom"])
+    key = LOCAL_KEY if preset.get("local") else key.strip()
+    if not key and provider != "custom":
+        raise ValueError("先粘贴这个服务的密钥。")
+    if not key:
+        key = os.getenv("OPENAI_API_KEY", "")  # "其他服务" kept its saved key
+    model = model.strip() or find_models(provider, key, base_url)[1]
+    reply, latency = try_model(provider, key, model, base_url)
+    save_env({"OPENAI_API_KEY": key, "OPENAI_BASE_URL": endpoint(provider, base_url), "ASTRAL_OPENAI_MODEL": model},
+             env_path)
+    store.save_setting("model", model)
+    store.save_setting("protocol", "auto")
+    return model, reply, latency
+
+
+def save_env(values: dict[str, str], path: Path | None = None) -> Path:
+    """Set ``KEY=value`` lines in .env (and in this process), keeping every other line.
+    An empty value removes the setting."""
+    path = path or PROJECT_ROOT / ".env"
+    lines = path.read_text(encoding="utf-8-sig").splitlines() if path.is_file() else [
+        "# 星铁如果说的本机设置，由程序写入，也可以手动修改（不要提交到 Git）。"]
+    done = set()
+    kept = []
+    for line in lines:
+        name = line.split("=", 1)[0].removeprefix("export ").strip() if "=" in line and not line.lstrip().startswith("#") else ""
+        if name in values:
+            if values[name] and name not in done:
+                kept.append(f"{name}={values[name]}")
+            done.add(name)
+            continue
+        kept.append(line)
+    kept += [f"{name}={value}" for name, value in values.items() if value and name not in done]
+    path.write_text("\n".join(kept) + "\n", encoding="utf-8")
+    for name, value in values.items():
+        if value:
+            os.environ[name] = value
+        else:
+            os.environ.pop(name, None)
+    return path

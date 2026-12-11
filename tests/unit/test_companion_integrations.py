@@ -130,6 +130,28 @@ def test_capture_profile_parses_game_processes():
     assert legacy.game_processes() == ["StarRail.exe"]
 
 
+def test_the_subtitle_box_is_found_from_the_game_window():
+    from astral_agents.screen_owner import subtitle_region
+
+    # The box a player framed by hand on a 1920x1080 screen.
+    assert subtitle_region({"left": 0, "top": 0, "width": 1920, "height": 1080}) == {
+        "left": 230, "top": 756, "width": 1459, "height": 259}
+    # A window on a second monitor: the same box, moved with it.
+    window = subtitle_region({"left": 2000, "top": 100, "width": 1280, "height": 720})
+    assert window == {"left": 2000 + 154, "top": 100 + 504, "width": 973, "height": 173}
+    # Ultrawide: the dialogue stays in the middle 16:9 of the picture.
+    wide = subtitle_region({"left": 0, "top": 0, "width": 2560, "height": 1080})
+    assert wide["left"] == 320 + 230 and wide["width"] == 1459
+
+
+def test_new_profiles_find_the_subtitles_and_old_ones_keep_their_frame():
+    assert CaptureProfile().auto is True
+    assert CaptureProfile.model_validate({}).auto is True
+    framed = CaptureProfile.model_validate({"left": 230, "top": 756, "width": 1459, "height": 259, "gate": 3})
+    assert framed.auto is False and framed.region()["left"] == 230
+    assert CaptureProfile.model_validate(CaptureProfile().model_dump()).auto is True
+
+
 LINES = {1: Subtitle("三月七", "出发吧。"), 2: Subtitle("丹恒", "该走了。"), 3: Subtitle("", "列车驶离了站台。")}
 
 
@@ -576,3 +598,28 @@ def test_covering_windows_get_names_players_know():
     assert friendly_name("explorer.exe") == "桌面或文件夹窗口"
     assert friendly_name("SomeTool.exe") == "SomeTool"
     assert friendly_name("") == ""
+
+
+def test_capture_waits_for_the_game_window_and_follows_it(tmp_path):
+    from astral_agents.screen_owner import subtitle_region
+
+    window = {"at": None}
+    service = CaptureService(tmp_path / "follow.sqlite", Screen(1), lambda image: LINES[1],
+                             locate_game=lambda games: window["at"])
+    try:
+        service.start(fast_profile())  # an auto profile: no region of its own
+        assert wait_until(lambda: service.status()["state"] == "waiting")
+        assert service.status()["frames"] == 0
+        window["at"] = {"left": 0, "top": 0, "width": 1920, "height": 1080}
+        assert wait_until(lambda: service.status()["reads"] == 1)
+        assert service.status()["region"] == subtitle_region(window["at"])
+        window["at"] = {"left": 100, "top": 50, "width": 1280, "height": 720}  # moved and resized
+        assert wait_until(lambda: service.status()["region"] == subtitle_region(window["at"]))
+        window["at"] = None  # closed or minimised: wait again rather than stop
+        assert wait_until(lambda: service.status()["state"] == "waiting")
+        assert service.running
+    finally:
+        service.close()
+    # A profile framed by hand never asks where the window is.
+    manual = CaptureProfile(left=10, top=20, width=800, height=200, auto=False)
+    assert service.where(manual) == (manual.region(), None)

@@ -189,6 +189,7 @@ div[data-testid=stGraphVizChart] {display:flex;justify-content:center;overflow-x
 .check {display:flex;justify-content:space-between;font-size:14px;color:var(--wf-ink-3);padding:7px 0;border-bottom:1px solid var(--wf-line)}
 .check.ok {color:var(--wf-ink)}
 .check span {font-size:12px;color:var(--wf-ink-3)}
+.st-key-model_provider {margin-top:14px}
 
 /* widgets: white surfaces, pill buttons; the primary action in the night ink */
 div[data-testid=stForm] {border:0!important;background:var(--wf-card)!important;border-radius:var(--wf-radius)!important;padding:20px 22px!important}

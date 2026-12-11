@@ -48,7 +48,10 @@ def test_snapshot_follows_the_latest_line_and_keeps_the_scene_cast(tmp_path, off
     snap = api.snapshot()
     assert snap["latest"] == narration and snap["node"]["id"] == narration
     assert snap["live"] is False and snap["capture"]["running"] is False
-    assert snap["capture"]["configured"] is False
+    # No model yet: the panel offers to connect one, until the player dismisses the offer.
+    assert snap["offer_setup"] is True
+    api.model_setup(dismiss=True)
+    assert api.snapshot()["offer_setup"] is False
     # Narration has no speaker, but the people who just spoke are still in the scene,
     # newest first, and the player is never offered as a conversation partner.
     assert snap["node"]["cast"] == ["蒂玛·声波", "伊莉莎"]
@@ -89,7 +92,8 @@ def test_public_surface_hides_internals(tmp_path, offline):
     public = {name for name in dir(api) if not name.startswith("_")}
     assert public == {"snapshot", "chats", "group_chats", "ask", "ask_group", "whatif", "toggle_capture",
                       "toggle_panel", "collapse", "release_focus", "resize_start", "resize_by", "resize_end",
-                      "drag_start", "drag_by", "drag_end", "open_studio", "quit", "read_screen", "undo_read"}
+                      "drag_start", "drag_by", "drag_end", "open_studio", "quit", "read_screen", "undo_read",
+                      "model_setup", "find_models", "connect_model", "open_key_page"}
 
 
 
@@ -439,3 +443,43 @@ def test_reading_the_screen_saves_a_note_that_can_be_taken_back(tmp_path, offlin
     assert not blocked["ok"] and "Edge 浏览器" in blocked["error"]
 
 
+
+
+def test_opening_the_assistant_starts_capture_unless_the_player_stopped_it(tmp_path, offline, monkeypatch):
+    api, store, _ = make_api(tmp_path)
+    started = []
+    monkeypatch.setattr(api, "_start_capture", lambda: started.append(True))
+    api._autostart()
+    assert started == [True]
+    # Stopping it by hand is remembered: the next launch leaves capture off.
+    store.save_setting("capture_autostart", False)
+    api._autostart()
+    assert started == [True]
+
+
+def test_toggling_capture_remembers_the_choice_for_next_launch(tmp_path, offline, monkeypatch):
+    api, store, _ = make_api(tmp_path)
+    running = {"on": False}
+    monkeypatch.setattr(type(api._service), "running", property(lambda self: running["on"]))
+    monkeypatch.setattr(api, "_start_capture", lambda: running.update(on=True))
+    monkeypatch.setattr(api._service, "stop", lambda: running.update(on=False))
+    assert api.toggle_capture() == {"ok": True} and store.setting("capture_autostart") is True
+    assert api.toggle_capture() == {"ok": True} and store.setting("capture_autostart") is False
+
+
+def test_model_setup_lists_services_and_reports_errors_in_words(tmp_path, offline, monkeypatch):
+    from astral_agents import model_setup
+
+    api, store, _ = make_api(tmp_path)
+    monkeypatch.setattr(model_setup, "ollama_models", lambda: None)
+    info = api.model_setup()
+    assert [p["id"] for p in info["providers"]] == ["deepseek", "qwen", "ollama", "custom"]
+    assert info["current"]["has_key"] is False and info["ollama"] is None
+    # Without a key nothing is sent anywhere, and the page gets a sentence, not a traceback.
+    assert api.find_models("deepseek", "") == {"ok": False, "error": "先粘贴这个服务的密钥。"}
+    assert api.connect_model("deepseek", " ") == {"ok": False, "error": "先粘贴这个服务的密钥。"}
+    opened = []
+    monkeypatch.setattr("webbrowser.open", opened.append)
+    api.open_key_page("deepseek")
+    api.open_key_page("https://example.com")  # not a listed service: nothing opens
+    assert opened == ["https://platform.deepseek.com/api_keys"]

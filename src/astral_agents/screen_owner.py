@@ -97,6 +97,109 @@ def covering_program(
     return others[0] if others else None
 
 
+# Where the dialogue subtitles sit in Star Rail, as fractions of a 16:9 view of the game:
+# the box the player framed by hand on 1920x1080 was (230, 756, 1459, 259). A wider
+# window keeps the dialogue in its middle 16:9; height always counts in full.
+SUBTITLE_BOX = (0.12, 0.70, 0.76, 0.24)
+
+
+def subtitle_region(window: Region) -> Region:
+    """The subtitle box inside the game's client area (physical pixels)."""
+    width, height = window["width"], window["height"]
+    view = min(width, round(height * 16 / 9))
+    left = window["left"] + (width - view) // 2
+    x, y, w, h = SUBTITLE_BOX
+    return {"left": left + round(view * x), "top": window["top"] + round(height * y),
+            "width": round(view * w), "height": round(height * h)}
+
+
+def game_window(games: Iterable[str]) -> Region | None:
+    """Client area of the game's largest visible window, or None (not running, minimised,
+    not Windows). Read only: window rectangles and a Toolhelp process list."""
+    wanted = {name.casefold() for name in games if name}
+    if sys.platform != "win32" or not wanted:
+        return None
+    try:
+        return _windows_game_window(wanted)
+    except Exception:  # pragma: no cover - defensive: a failed lookup means "not found"
+        return None
+
+
+def _process_names(kernel32, w) -> dict[int, str]:
+    import ctypes
+
+    class PROCESSENTRY32W(ctypes.Structure):
+        _fields_ = [("dwSize", w.DWORD), ("cntUsage", w.DWORD), ("th32ProcessID", w.DWORD),
+                    ("th32DefaultHeapID", ctypes.c_size_t), ("th32ModuleID", w.DWORD),
+                    ("cntThreads", w.DWORD), ("th32ParentProcessID", w.DWORD),
+                    ("pcPriClassBase", ctypes.c_long), ("dwFlags", w.DWORD),
+                    ("szExeFile", ctypes.c_wchar * 260)]
+
+    kernel32.CreateToolhelp32Snapshot.argtypes = [w.DWORD, w.DWORD]
+    kernel32.CreateToolhelp32Snapshot.restype = w.HANDLE
+    kernel32.Process32FirstW.argtypes = [w.HANDLE, ctypes.POINTER(PROCESSENTRY32W)]
+    kernel32.Process32NextW.argtypes = [w.HANDLE, ctypes.POINTER(PROCESSENTRY32W)]
+    kernel32.CloseHandle.argtypes = [w.HANDLE]
+    names: dict[int, str] = {}
+    snapshot = kernel32.CreateToolhelp32Snapshot(0x2, 0)  # TH32CS_SNAPPROCESS
+    if snapshot in (None, w.HANDLE(-1).value):
+        return names
+    try:
+        entry = PROCESSENTRY32W()
+        entry.dwSize = ctypes.sizeof(PROCESSENTRY32W)
+        more = kernel32.Process32FirstW(snapshot, ctypes.byref(entry))
+        while more:
+            names[entry.th32ProcessID] = entry.szExeFile
+            more = kernel32.Process32NextW(snapshot, ctypes.byref(entry))
+    finally:
+        kernel32.CloseHandle(snapshot)
+    return names
+
+
+def _windows_game_window(wanted: set[str]) -> Region | None:
+    import ctypes
+    from ctypes import wintypes as w
+
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    pids = {pid for pid, name in _process_names(kernel32, w).items() if name.casefold() in wanted}
+    if not pids:
+        return None
+    user32.GetWindowThreadProcessId.argtypes = [w.HWND, ctypes.POINTER(w.DWORD)]
+    user32.GetWindowThreadProcessId.restype = w.DWORD
+    user32.IsWindowVisible.argtypes = [w.HWND]
+    user32.IsIconic.argtypes = [w.HWND]
+    user32.GetClientRect.argtypes = [w.HWND, ctypes.POINTER(w.RECT)]
+    user32.ClientToScreen.argtypes = [w.HWND, ctypes.POINTER(w.POINT)]
+    found: list[Region] = []
+
+    @ctypes.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
+    def visit(hwnd, _):
+        pid = w.DWORD()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        if pid.value in pids and user32.IsWindowVisible(hwnd) and not user32.IsIconic(hwnd):
+            rect, corner = w.RECT(), w.POINT(0, 0)
+            if user32.GetClientRect(hwnd, ctypes.byref(rect)) and user32.ClientToScreen(hwnd, ctypes.byref(corner)):
+                found.append({"left": corner.x, "top": corner.y, "width": rect.right, "height": rect.bottom})
+        return True
+
+    # Capture regions are physical pixels (as mss uses them): read the rectangles the same way.
+    set_context = getattr(user32, "SetThreadDpiAwarenessContext", None)
+    previous = None
+    if set_context is not None:
+        set_context.argtypes = [ctypes.c_void_p]
+        set_context.restype = ctypes.c_void_p
+        previous = set_context(ctypes.c_void_p(-4))  # PER_MONITOR_AWARE_V2
+    try:
+        user32.EnumWindows(visit, 0)
+    finally:
+        if previous:
+            set_context(previous)
+    # Launch splash and helper windows are small; the game view is the big one.
+    found = [r for r in found if r["width"] >= 640 and r["height"] >= 360]
+    return max(found, key=lambda r: r["width"] * r["height"]) if found else None
+
+
 def click_through(ex_style: int) -> bool:
     """A layered window that is also transparent to input (GPU/launcher overlays):
     WindowFromPoint's hit-testing skips it, and so must the manual z-order walk."""
@@ -110,13 +213,6 @@ def _windows_region_owners(region: Region) -> list[str] | None:
 
     user32 = ctypes.WinDLL("user32", use_last_error=True)
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-
-    class PROCESSENTRY32W(ctypes.Structure):
-        _fields_ = [("dwSize", w.DWORD), ("cntUsage", w.DWORD), ("th32ProcessID", w.DWORD),
-                    ("th32DefaultHeapID", ctypes.c_size_t), ("th32ModuleID", w.DWORD),
-                    ("cntThreads", w.DWORD), ("th32ParentProcessID", w.DWORD),
-                    ("pcPriClassBase", ctypes.c_long), ("dwFlags", w.DWORD),
-                    ("szExeFile", ctypes.c_wchar * 260)]
 
     user32.WindowFromPoint.argtypes = [w.POINT]
     user32.WindowFromPoint.restype = w.HWND
@@ -160,12 +256,6 @@ def _windows_region_owners(region: Region) -> list[str] | None:
             while root and not shows_at(root, x, y):
                 root = user32.GetWindow(root, 2)
         return None
-    kernel32.CreateToolhelp32Snapshot.argtypes = [w.DWORD, w.DWORD]
-    kernel32.CreateToolhelp32Snapshot.restype = w.HANDLE
-    kernel32.Process32FirstW.argtypes = [w.HANDLE, ctypes.POINTER(PROCESSENTRY32W)]
-    kernel32.Process32NextW.argtypes = [w.HANDLE, ctypes.POINTER(PROCESSENTRY32W)]
-    kernel32.CloseHandle.argtypes = [w.HANDLE]
-
     # Region coordinates are physical pixels (as mss uses them); read the points the same way.
     set_context = getattr(user32, "SetThreadDpiAwarenessContext", None)
     previous = None
@@ -188,18 +278,6 @@ def _windows_region_owners(region: Region) -> list[str] | None:
     if not pids:
         return None
 
-    names: dict[int, str] = {}
-    snapshot = kernel32.CreateToolhelp32Snapshot(0x2, 0)  # TH32CS_SNAPPROCESS
-    if snapshot in (None, w.HANDLE(-1).value):
-        return None
-    try:
-        entry = PROCESSENTRY32W()
-        entry.dwSize = ctypes.sizeof(PROCESSENTRY32W)
-        more = kernel32.Process32FirstW(snapshot, ctypes.byref(entry))
-        while more:
-            names[entry.th32ProcessID] = entry.szExeFile
-            more = kernel32.Process32NextW(snapshot, ctypes.byref(entry))
-    finally:
-        kernel32.CloseHandle(snapshot)
+    names = _process_names(kernel32, w)
     found = [names[pid] for pid in pids if pid in names]
     return found or None

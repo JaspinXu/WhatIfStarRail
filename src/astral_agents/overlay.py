@@ -11,6 +11,7 @@ tests drive it directly with a recording ``emit`` instead of a window.
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
@@ -24,6 +25,7 @@ from functools import lru_cache
 from pathlib import Path
 from uuid import uuid4
 
+from astral_agents import model_setup
 from astral_agents.capture_service import CaptureService
 from astral_agents.companion import (
     GROUP_MARK,
@@ -119,10 +121,11 @@ class OverlayApi:
                 "latency": status["latency_ms"], "blocker": friendly_name(status["blocker"]),
                 "error": status["error"],
                 "elsewhere": "" if running else self._service.remote_owner(),
-                "configured": self._store.setting("capture_profile") is not None,
             },
             "live": live,
             "model": configured_model(self._store) if live else "",
+            # First time without a model: the panel offers to connect one (once, until dismissed).
+            "offer_setup": not live and not self._store.setting("model_setup_dismissed", False),
             "latest": latest["id"] if latest else None,
             "node": self._node_view(node) if node and not brief else None,
             "expanded": self._expanded,
@@ -320,11 +323,64 @@ class OverlayApi:
             if self._service.running:
                 self._service.stop()
             else:
-                profile = CaptureProfile.model_validate(self._store.setting("capture_profile", {}))
-                self._service.start(profile)
+                self._start_capture()
         except Exception as exc:
             return {"ok": False, "error": str(exc) if isinstance(exc, ValueError) else describe_error(exc)}
+        # Next launch does what the player chose last: capture again, or stay stopped.
+        self._store.save_setting("capture_autostart", self._service.running)
         return {"ok": True}
+
+    def _start_capture(self):
+        self._service.start(CaptureProfile.model_validate(self._store.setting("capture_profile", {})))
+
+    def _autostart(self):
+        """Opening the assistant starts capture: it finds the game window itself and waits
+        while the game is not open. Not if the player stopped it last time, or someone else
+        (the studio) captures into this story already."""
+        if self._store.setting("capture_autostart", True) is False or self._service.running:
+            return
+        if self._service.remote_owner():
+            return
+        with contextlib.suppress(Exception):  # the pill shows "not capturing"; one click there says why
+            self._start_capture()
+
+    # ------------------------------------------------------------ model setup
+
+    def model_setup(self, dismiss=False):
+        """The services the page offers, what is connected now, and the local Ollama's
+        models (None when it is not running). ``dismiss``: "先离线体验", stop offering."""
+        if dismiss:
+            self._store.save_setting("model_setup_dismissed", True)
+            return {"ok": True}
+        base = os.getenv("OPENAI_BASE_URL", "")
+        has_key = bool(os.getenv("OPENAI_API_KEY"))
+        return {
+            "providers": [{"id": key, "name": p["name"], "note": p["note"], "local": bool(p.get("local")),
+                           "key_page": bool(p["key_page"])} for key, p in model_setup.PROVIDERS.items()],
+            "current": {"provider": model_setup.provider_of(base) if has_key else "",
+                        "base_url": base, "model": configured_model(self._store), "has_key": has_key},
+            "ollama": model_setup.ollama_models(),
+        }
+
+    def find_models(self, provider, key, base_url=""):
+        try:
+            models, pick = model_setup.find_models(provider, key or "", base_url or "")
+        except Exception as exc:
+            return {"ok": False, "error": describe_error(exc)}
+        return {"ok": True, "models": models[:80], "pick": pick}
+
+    def connect_model(self, provider, key, model="", base_url=""):
+        try:
+            model, reply, latency = model_setup.connect(self._store, provider, key or "", model or "", base_url or "")
+        except Exception as exc:
+            return {"ok": False, "error": describe_error(exc)}
+        return {"ok": True, "model": model, "reply": reply, "latency": latency}
+
+    def open_key_page(self, provider):
+        """Only the pages of the services listed: the page cannot open arbitrary links."""
+        page = model_setup.PROVIDERS.get(provider, {}).get("key_page")
+        if page:
+            webbrowser.open(page)
 
     # ------------------------------------------------------------ screen text
 
@@ -336,7 +392,7 @@ class OverlayApi:
         try:
             saved = self._store.setting("capture_profile")
             profile = CaptureProfile.model_validate(saved) if saved else CaptureProfile(cast="开拓者")
-            region = profile.region() if saved else None
+            region, _ = self._service.where(profile)
             screen, frame, blocker = self._look(profile, region)
             if blocker:
                 return {"ok": False, "error": f"画面上是「{friendly_name(blocker)}」，不是游戏：切回游戏再读"}
@@ -539,7 +595,7 @@ class OverlayApi:
 
     def open_studio(self):
         """Open the Streamlit studio, starting it first if it is not running."""
-        threading.Thread(target=_open_studio, args=(self._database,), daemon=True).start()
+        threading.Thread(target=start_studio, args=(self._database,), daemon=True).start()
         return {"ok": True}
 
     def quit(self):
@@ -596,6 +652,7 @@ def launch(database, *, hotkey=HOTKEY, read_hotkey=READ_HOTKEY, capturable=False
     stop_hotkey = threading.Event()
 
     def started():
+        api._autostart()
         _listen_hotkeys({hotkey: api.toggle_panel, read_hotkey: api._read_from_hotkey}, stop_hotkey)
 
     try:
@@ -723,11 +780,20 @@ def _studio_up(port=STUDIO_PORT):
         return probe.connect_ex(("127.0.0.1", port)) == 0
 
 
-def _open_studio(database, port=STUDIO_PORT):
+def _console_python():
+    """python.exe beside pythonw.exe: the studio server prints, and a hidden console
+    (CREATE_NO_WINDOW) gives it somewhere to print to."""
+    path = Path(sys.executable)
+    console = path.with_name("python.exe")
+    return str(console) if path.name.lower() == "pythonw.exe" and console.is_file() else sys.executable
+
+
+def start_studio(database, port=STUDIO_PORT):
+    """Start the studio without a console window (or reuse a running one) and open it."""
     if not _studio_up(port):
         flags = 0x08000000 if sys.platform == "win32" else 0  # CREATE_NO_WINDOW
         env = os.environ | {"ASTRAL_COMPANION_DATABASE": str(Path(database).resolve())}
-        subprocess.Popen([sys.executable, "-m", "astral_agents.cli", "ui", "--port", str(port)],
+        subprocess.Popen([_console_python(), "-m", "astral_agents.cli", "ui", "--port", str(port)],
                          env=env, creationflags=flags, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         deadline = time.monotonic() + 30
         while time.monotonic() < deadline and not _studio_up(port):

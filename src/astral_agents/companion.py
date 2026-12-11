@@ -524,12 +524,12 @@ _MODES = {
 # Generous ceilings: reasoning models spend part of the budget before the first visible token.
 _MAX_TOKENS = {"chat": 1500, "group": 1500, "continue": 4000, "whatif": 4000, "recap": 2500}
 _OPENAI_ERRORS = {
-    "AuthenticationError": "密钥无效或已过期（401），请检查 OPENAI_API_KEY 是否属于当前服务。",
+    "AuthenticationError": "密钥无效或已过期（401）：确认密钥属于所选的模型服务。",
     "PermissionDeniedError": "当前密钥无权使用该模型（403）。",
     "NotFoundError": "找不到模型或接口（404）。兼容服务请把协议设为 Chat Completions，并核对模型名称。",
     "RateLimitError": "请求过于频繁或额度不足（429），稍后再试。",
     "APITimeoutError": "模型响应超时，可稍后重试或换一个更快的模型。",
-    "APIConnectionError": "无法连接模型服务，请检查网络与 OPENAI_BASE_URL。",
+    "APIConnectionError": "连不上模型服务：检查网络，以及接口地址是否正确。",
     "InternalServerError": "模型服务暂时出错（5xx），请稍后重试。",
 }
 

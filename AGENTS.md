@@ -30,6 +30,7 @@ whatifstarrail bridge                  # 可选本地接入 API，需要 WHATIF_
 ```
 
 - 模型配置读项目根目录的 `.env`（见 `.env.example`，已被 Git 忽略），shell 里已有的同名变量优先。**不要把任何密钥写进仓库、日志或提交信息。**
+- 玩家安装走 `install.ps1`（`irm … | iex`）或 `install.cmd`（解压的源码 zip）：uv 和 uv 管理的 Python 3.13 都装进 `%LOCALAPPDATA%\WhatIfStarRail`（`app` 源码、`.venv`、`python`、`tools\uv.exe`），装最新 Release 的 tag，更新时保留 `app\runs` 和 `app\.env`，连不上 PyPI / GitHub 就用清华 PyPI + npmmirror。这个文件必须是**无 BOM 的 UTF-8**，而且只通过 `iex` 执行（BOM 会让 iex 报错；Windows PowerShell 5.1 用 `-File` 读无 BOM 文件会按系统代码页解码），所以里面不能用 `exit`（会关掉玩家的窗口，出错一律 throw），也不用 `Get-FileHash` / `Expand-Archive`（从 PowerShell 7 里启动 5.1 时这些模块加载不了）。改了安装器就在仓库外实跑安装、更新、卸载三遍：`WHATIF_DIR` 指到草稿目录，加 `WHATIF_SOURCE=本仓库`、`WHATIF_NO_SHORTCUT=1`、`WHATIF_NO_LAUNCH=1`，卸载加 `WHATIF_UNINSTALL=1`；`WHATIF_MIRROR=1` 强制走镜像。
 
 ## 代码地图
 
@@ -49,7 +50,8 @@ src/astral_agents/
   lore.py                   设定库：载入与校验、实体链接、按版本防剧透、world_notes 与智库条
   sillytavern.py            设定库按进度导出 SillyTavern 世界书 / Character Card V2
   lore/                     设定库数据（约 250 条 YAML，格式见 lore/SCHEMA.md），作为 package-data 打包
-  screen_owner.py           Win32 探测字幕区域的最上层窗口属于哪个进程，非游戏则暂停识别
+  screen_owner.py           Win32：找游戏窗口与字幕框（game_window / subtitle_region）；探测字幕区域的最上层窗口属于哪个进程，非游戏则暂停识别
+  model_setup.py            接模型：服务预设、/models 列表挑模型、试答一句、写 .env
   bridge_api.py             FastAPI 本地接入，Bearer 认证、原子去重
   env.py                    .env 读取、项目根、默认数据库路径
   cli.py                    Typer 命令
@@ -58,6 +60,7 @@ evals/companion_cases.yaml  伴游评测用例
 prompts/character_decision/ 模拟器角色决策提示词（按版本号存文件）
 scenarios/sealed_transport/ 内置原创场景
 tests/unit|integration|ui   pytest；ui 用 streamlit AppTest
+install.ps1, install.cmd    Windows 一键安装 / 更新 / 卸载（见「环境与命令」）
 scripts/avatars.py          从官方角色页接口刷新头像和立绘（新版本加了人物后重跑；原图缓存在 runs/posters）
 docs/assets/readme/src/     README 配图的生成脚本（hero / paths / overlay，共用 render.py：真实数据 + 无头 Edge）
 .github/workflows/ci.yml    CI：ruff + pytest，Windows/Linux × 3.11/3.15，另加 Windows 3.13 装全部 extras
@@ -97,11 +100,13 @@ docs/                       使用指南、架构、评测、版本记录
 - 说话人纠错只用 `mend_speaker`：不在设定库、和设定库里恰好一个人物差一个字、且那个人物本场已开口（或在采集设置的人物列表里），才改名。不要放宽成只看设定库（「青镞」会变「青雀」）。分页合并（`LineCommitter`）只接同一人、上一页至少 `MIN_PAGE` 字、在 `CONTINUE_HOLD` 秒内的下一页；新读到的句子包含挂起那页大部分内容时是「同一句读得更好」，替换而不是拼接。
 - 读画面（`OverlayApi.read_screen`）由玩家触发，不做持续全屏 OCR；`screen_lines` 必须去掉上下 5% 条带（玩家 UID 在左下角）。版面用递归 XY 切分（`_blocks`：在最宽的空白处切，分栏要求空白 ≥1.5 倍字高且不窄于行距），块内再按行合并；去重只去掉和上一行相同的行（短信里同一个发送人会连续出现多次）。
 - 只有「……」的台词：OCR 检测框不出六个小点，`read_subtitle` 读空时用 `ellipsis_below` 在名字下方 0.45–1.6 个名字高度的带里找一排大小相近、间距均匀、居中的小亮块（≥3 个），认作「……」。条件收紧过：名字下的装饰线、底部翻页圆点、偏离中心的点都不算（`test_other_marks_under_a_name_are_not_an_ellipsis`），放宽前先在录像上跑一遍随机帧看误认。`meaningful` 里有说话人时纯标点（「……」「？！」）也算一句，旁白不算。
+- 字幕区域默认自动（`CaptureProfile.auto`）：`game_window` 用 EnumWindows + Toolhelp 找游戏进程最大的可见窗口，客户区坐标在 PER_MONITOR_AWARE_V2 下取（物理像素，和 mss 一致），`subtitle_region` 取居中 16:9 画面里的 `SUBTITLE_BOX`（1920×1080 上和手动框选的一致）。区域一律从 `CaptureService.where()` 拿；采样线程每 `FOLLOW_EVERY` 秒重新定位，变了就重绑截图和选项版面、重置门控；找不到窗口是 `waiting`（不是停止）。没有 `auto` 字段的旧配置是玩家框选过的，读入时 `auto=False`，不要改。注入 `grab_frame` 的测试不定位（除非传 `locate_game`）。
 - 截屏失败（UAC 安全桌面、游戏切换显示模式时 BitBlt 会失败）不改变门控和上一帧，跳过这一拍；连续失败超过 `GRAB_GIVE_UP`（60 秒）才抛出停止。选项检测同理，连续失败 60 秒才关掉。
 - 推理模型的 `<think>` 只能在 `strip_reasoning`（流式）和 `clean_reply`（保存）里处理，新增生成入口也要走这两层。只有结束标签的模型（模板在提示里开了 `<think>`）出现一次后记在 `reasoning_in_answer:<模型>`，之后先扣住输出到第一个 `</think>`；正文为空自动重试一次（`EMPTY_RETRIES`），这时还没有文字推给玩家。
 - 采集每帧先用 `covering_program` 判断字幕区域是否由 `CaptureProfile.game_process`（默认 `StarRail.exe`）显示，15 个探测点（5×3 网格，离边 3%，`PROBE_X` / `PROBE_Y`）有一个不是就跳过该帧（状态 `paused`）：只盖住字幕区一条边的窗口（实机里是加速器窗口的顶边、托盘菜单的一角）OCR 照样会读进去，原来离角 10% 的 5 个点漏掉过。宁可漏帧也不把网页文字存成剧情；探测失败或非 Windows 时放行。查进程名用 Toolhelp 快照，不要改成 `OpenProcess`（反作弊进程会拒绝）。
 
 **悬浮助手**
+- 打开即用：`launch` 后 `_autostart()` 直接开始采集，除非玩家上次手动停过（`toggle_capture` 记 `capture_autostart`）或工作室在采集。没接模型时 `snapshot().offer_setup` 让页面弹一次「接上叙事模型」（`model_setup`：`/models` 挑模型 → 试答一句 → `save_env` 只改这三个变量、保留其他行），「先离线体验」记 `model_setup_dismissed`；`open_key_page` 只开 `PROVIDERS` 里写死的网址。桌面快捷方式是 `pythonw`：`cli.main` 没有 stderr 时把输出写到 `runs/whatifstarrail.log`，失败弹 MessageBox；从悬浮助手开工作室（和 `ui --background`）用同目录的 `python.exe` + `CREATE_NO_WINDOW`。
 - 窗口默认 `WDA_EXCLUDEFROMCAPTURE`（对截屏不可见），所以盖在字幕上也不影响 OCR；`--capturable` 只给录屏用。改窗口代码时保住这一条，`screen_owner` 也依赖它来穿透自己的窗口。
 - 只用 `RegisterHotKey`（`Ctrl+Shift+X` 面板、`Ctrl+Shift+Z` 读画面），不装键盘/鼠标钩子，不向任何窗口发送输入（反作弊与用户协议）。测试时也不要用自动化去点游戏：让玩家玩，用录屏 + 回放核对。
 - 面板默认从左边缘打开，并停在字幕区上方（`_panel_rect`，空间不够就变矮，最低 420）：星铁的对话选项在右侧、队伍列表在右边缘。
@@ -159,14 +164,15 @@ docs/                       使用指南、架构、评测、版本记录
 - 仓库保持干净：不提交临时脚本、评测原始输出、数据库、截图等过程文件；`runs/`、`exports/` 只保留 `.gitkeep`。
 - 根目录 `CLAUDE.md` 只有一行 `@AGENTS.md`，规则都写在本文件。会话结束前更新本文件的「当前状态」，较长的历史写进 `docs/changelog.zh-CN.md`。
 
-## 当前状态（v0.9.0，未发布：视觉重做）
+## 当前状态（v0.10.0）
 
-- 已发 GitHub Release v0.9.0「群星」：人物头像与命途徽记（悬浮助手、工作室）、星轨插画、README 头图与命途星图。上一版 v0.8.0「专注主线」：按第一次星铁实机试玩（[docs/playtest.zh-CN.md](docs/playtest.zh-CN.md)）的意见改焦点、注意力、大小、自动分流、「……」、读画面版面、截屏失败重试，删掉朗读和分享卡。版本号只有 `pyproject.toml` 和 `astral_agents.__version__` 两处，`test_version_matches_pyproject` 保证一致，工作室侧栏从 `__version__` 读取。之后的改动记在 changelog 的「未发布」一节，升版本号时一起发版（tag + 中文发版说明，格式照 v0.4.0 / v0.6.0）。
+- 已发 GitHub Release v0.10.0「上车」：一行命令安装（自带 Python）、自动找字幕框、打开即采集、面板里接模型，加上浅色苹果式视觉重做。v0.9.0「群星」：人物头像与命途徽记、星轨插画、命途星图。v0.8.0「专注主线」：按第一次星铁实机试玩（[docs/playtest.zh-CN.md](docs/playtest.zh-CN.md)）的意见改焦点、注意力、大小、自动分流、「……」、读画面版面、截屏失败重试，删掉朗读和分享卡。版本号只有 `pyproject.toml` 和 `astral_agents.__version__` 两处，`test_version_matches_pyproject` 保证一致，工作室侧栏从 `__version__` 读取。之后的改动记在 changelog 的「未发布」一节，升版本号时一起发版（tag + 中文发版说明，格式照 v0.4.0 / v0.6.0）。
 
 - 悬浮助手：悬浮球 + 侧边面板（左侧、字幕上方，可调大小）、跟随字幕、‹ › / ← → 翻看前几句、场景人物、流式对话、「大家」群聊、消息自动分流、一键「如果」（分支故事在对话区完整显示，没选的选项是快捷按钮）、读一下画面（可撤销）、智库条、前情提要、截屏排除、两个热键、进程锁、不拿键盘、剧情走几句自动收起。
 - 采集：三次实机试玩 + 端到端回放（docs/capture-eval.zh-CN.md）；第三次约 2 小时 12 分钟、1485 句，对话框里漏采不到 1%。采样与识别分线程、选项采集（8/8）、名字纠错（说话人 93/178 → 170/170）、分页合并、界面标签过滤；两段录像按录制节奏走完整流程，存下的句子 37/38、26/26，每句 0.5 秒连点 36/38、25/26。OCR 单线程。
 - 悬浮助手界面：浅色「列车手机」、「此刻」名牌、语义色（琥珀 = 原剧情、粉紫 = 如果、青 = 采集）、没选的回答一键进入如果、分支故事与前情提要用衬线体、前情提要折叠。
-- 视觉重做（未发布）：README 头图、工作室、模拟页、悬浮助手、命途星图统一成浅色的苹果式版式 + 主视觉光谱，插画用即梦为本项目绘制（见「视觉」一节）。
+- 视觉（v0.10.0）：README 头图、工作室、模拟页、悬浮助手、命途星图统一成浅色的苹果式版式 + 主视觉光谱，插画用即梦为本项目绘制（见「视觉」一节）。
+- 上手（v0.10.0）：安装器（本机实测安装、更新、卸载和镜像路径）、自动字幕框（实机待测：窗口化、非 16:9、改过界面缩放）、自动采集、面板接模型。
 - 设定库：249 条，人物命途按 BWIKI 角色表核对，主线按「开拓任务」章节版本记录到 4.7，摘要经过与出处的 12 字重合检测与改写。工作室「角色档案」下有按进度过滤的设定图谱（`Lore.neighbors`）。
 
 - 伴游：五个工作区、受控导航、「如果，这一次不一样」改写主线、流式对话与续演、分支地图、模型标题、说话人识别、模糊稳帧、协议自动识别与测试连接、`.env` 配置、仅本机监听。

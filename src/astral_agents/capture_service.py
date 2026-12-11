@@ -13,7 +13,7 @@ from uuid import uuid4
 from astral_agents.choices import ChoiceWatch, ScreenChoices, pick, player_name
 from astral_agents.companion import StoryStore, refresh_recaps
 from astral_agents.companion_models import CaptureProfile, IngestEvent
-from astral_agents.screen_owner import covering_program
+from astral_agents.screen_owner import covering_program, game_window, subtitle_region
 from astral_agents.subtitles import (
     RECHECKS,
     FrameGate,
@@ -37,6 +37,7 @@ BACKLOG = 48
 # close() (quitting) waits 5 s and drops what is left.
 DRAIN = 30.0
 GRAB_GIVE_UP = 60.0  # seconds of screen grabs failing in a row before capture stops with an error
+FOLLOW_EVERY = 1.0  # seconds between looks at where the game window is (an auto profile)
 
 
 def _people():
@@ -119,7 +120,7 @@ class CaptureService:
     """
 
     def __init__(self, database: Path, grab_frame=None, read_frame=None, region_blocker=None, owner="工作室",
-                 choices=None):
+                 choices=None, locate_game=None):
         self.store = StoryStore(database)
         self.owner = owner
         self._process_lock = ProcessLock(Path(f"{database}.capture.lock"))
@@ -129,17 +130,28 @@ class CaptureService:
         self._choices = choices
         # Real capture checks what the region shows; injected test grabbers opt in explicitly.
         self._region_blocker = region_blocker or (None if grab_frame else covering_program)
+        # Where the game window is, for a profile that finds the subtitles itself.
+        self._locate = locate_game or (None if grab_frame else game_window)
         self._lock = threading.RLock()
         self._stop = threading.Event()
         self._thread = None
         self._live = None  # (committer, profile, timeline) while capturing, for flush()
         self._status = {"state": "stopped", "frames": 0, "reads": 0, "saved": 0,
                         "last_text": "", "last_node": None, "last_seen": None,
-                        "latency_ms": 0, "error": "", "timeline": "", "blocker": "", "backlog": 0}
+                        "latency_ms": 0, "error": "", "timeline": "", "blocker": "", "backlog": 0,
+                        "region": None}
 
     def status(self):
         with self._lock:
             return dict(self._status)
+
+    def where(self, profile: CaptureProfile):
+        """(subtitle region, game window) for this profile now. An auto profile without a
+        game window on screen gives (None, None); one framed by hand gives its numbers."""
+        if not (profile.auto and self._locate):
+            return profile.region(), None
+        window = self._locate(profile.game_processes() or ["StarRail.exe"])
+        return (subtitle_region(window), window) if window else (None, None)
 
     def remote_owner(self):
         """Who captures into this database from another process, or "" if nobody does."""
@@ -214,18 +226,23 @@ class CaptureService:
             committer = LineCommitter(previous.get("text", "") if previous.get("timeline") == timeline else "",
                                       speakers=profile.cast.split("，"), people=_people())
             gate = FrameGate()
-            region = profile.region()
-            grab_frame = self._grab or (lambda: grab(region))
             engine = None if self._read else ocr_engine()
             if self._read:
                 read = self._read
             else:
                 def read(frame):
                     return read_subtitle(frame, engine, profile.confidence)
-            choices = self._choices
-            if choices is None and profile.choices and not self._grab:
-                choices = ScreenChoices(region, engine)
-            watch = ChoiceWatch(choices.layout) if choices else None
+
+            def bind(region, window):
+                """What depends on where the subtitles are: the grab and the options' layout."""
+                choices = self._choices
+                if choices is None and profile.choices and not self._grab and region:
+                    choices = ScreenChoices(region, engine, window)
+                return (self._grab or (lambda: grab(region))), choices, (ChoiceWatch(choices.layout) if choices else None)
+
+            region, window = self.where(profile)
+            grab_frame, choices, watch = bind(region, window)
+            looked = time.monotonic()
             with self._lock:
                 self._live = (committer, profile, timeline)
                 if not self._stop.is_set():
@@ -239,13 +256,31 @@ class CaptureService:
             failing = choices_failing = None  # since when grabs have kept failing
             while not self._stop.is_set():
                 started = time.monotonic()
+                if region is None or (self._locate and profile.auto and started - looked >= FOLLOW_EVERY):
+                    # An auto profile follows the game window: it opens, moves, changes size.
+                    looked = started
+                    found, found_window = self.where(profile)
+                    if found != region:
+                        region, window = found, found_window
+                        grab_frame, choices, watch = bind(region, window)
+                        gate.reset()
+                        last = None
+                if region is None:  # the game is not open (or minimised) yet
+                    with self._lock:
+                        if self._stop.is_set():
+                            break
+                        self._status.update(state="waiting", blocker="")
+                    failing = choices_failing = None
+                    self._stop.wait(FOLLOW_EVERY)
+                    continue
                 # Single-screen play: when the browser covers the subtitles, OCR would
                 # read the web page. Skip the frame (and its OCR cost) until the game shows.
                 blocker = self._region_blocker(region, games) if self._region_blocker else None
                 with self._lock:
                     if self._stop.is_set():
                         break
-                    self._status.update(state="paused" if blocker else "running", blocker=blocker or "")
+                    self._status.update(state="paused" if blocker else "running", blocker=blocker or "",
+                                        region=region)
                 if blocker:
                     gate.reset()
                     last = None
@@ -293,7 +328,7 @@ class CaptureService:
                             watch = None  # it keeps failing: subtitles go on without options
                         # Otherwise keep the options already on record, as the subtitle gate
                         # does: a failed grab says nothing about the screen.
-                for item in ((("choice", ended, None, seen, None),) if ended else ()) + (
+                for item in ((("choice", ended, choices, seen, None),) if ended else ()) + (
                         ((decision, frame, mask, seen, gate.serial),) if decision else ()):
                     while not self._stop.is_set():
                         try:
@@ -344,7 +379,7 @@ class CaptureService:
                 except queue.Empty:
                     item = None
                 if item and item[0] == "choice":
-                    self._read_choice(item[1], choices, committer, profile, timeline)
+                    self._read_choice(item[1], item[2] or choices, committer, profile, timeline)
                     item = None
                 done = self._read_one(item, frames, read, committer, unsettled) if item else None
                 with self._lock:

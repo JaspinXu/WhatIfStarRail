@@ -677,8 +677,15 @@ def ui(
         typer.Option(envvar="ASTRAL_COMPANION_DATABASE", help="伴游 SQLite 数据库。"),
     ] = COMPANION_DB_DEFAULT,
     port: Annotated[int, typer.Option(min=1024, max=65535)] = 8501,
+    background: Annotated[bool, typer.Option(
+        help="在后台启动（不留终端窗口）并打开浏览器；已经在运行就只打开页面。")] = False,
 ) -> None:
     """启动星铁如果说工作台（仅监听本机）。"""
+    if background:
+        from astral_agents.overlay import start_studio
+
+        start_studio(companion_database, port)
+        return
     app_path = Path(__file__).resolve().parents[2] / "app" / "streamlit_app.py"
     env = os.environ.copy()
     env["ASTRAL_DATABASE"] = str(database.resolve())
@@ -694,9 +701,47 @@ def ui(
 
 
 def main() -> None:
-    """Console-script entry: fix the output encoding before Click prints anything, even --help."""
+    """Console-script entry: fix the output encoding before Click prints anything, even --help.
+
+    Started without a console (``pythonw``, as the desktop shortcut does) there is nowhere
+    to print: output goes to ``runs/whatifstarrail.log`` and a failure shows a message box.
+    """
+    log = _log_without_console() if sys.stderr is None else None
     _ensure_unicode_output()
-    app()
+    try:
+        app()
+    except SystemExit as done:
+        if log and done.code not in (0, None):
+            _alert(log)
+        raise
+    except Exception:
+        if not log:
+            raise
+        import traceback
+
+        traceback.print_exc()
+        _alert(log)
+        raise SystemExit(1) from None
+
+
+def _log_without_console() -> Path:
+    from astral_agents.env import PROJECT_ROOT
+
+    path = PROJECT_ROOT / "runs" / "whatifstarrail.log"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    sys.stdout = sys.stderr = open(path, "w", encoding="utf-8", buffering=1)  # noqa: SIM115 - for the process
+    return path
+
+
+def _alert(log: Path) -> None:
+    """The last lines of the log in a message box: the player sees why it did not start."""
+    sys.stderr.flush()
+    lines = [line for line in log.read_text(encoding="utf-8", errors="replace").splitlines() if line.strip()]
+    text = "\n".join(lines[-12:]) or "启动失败"
+    if sys.platform == "win32":
+        import ctypes
+
+        ctypes.windll.user32.MessageBoxW(None, f"{text}\n\n完整记录：{log}", "星铁如果说", 0x10)
 
 
 if __name__ == "__main__":
