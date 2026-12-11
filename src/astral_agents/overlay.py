@@ -589,7 +589,7 @@ def launch(database, *, hotkey=HOTKEY, read_hotkey=READ_HOTKEY, capturable=False
     window = webview.create_window(
         "星铁如果说 · 悬浮助手", url=str(UI_DIR / "index.html"), js_api=api,
         width=ORB, height=ORB, x=x, y=y, min_size=(ORB, ORB), frameless=True, easy_drag=False,
-        on_top=True, resizable=False, shadow=False, background_color="#0b0f1e")
+        on_top=True, resizable=False, shadow=False, background_color="#f6f5fb")
     api._window = window
     window.events.before_show += lambda: _prepare(window, capturable)
     window.events.shown += lambda: api._settle()

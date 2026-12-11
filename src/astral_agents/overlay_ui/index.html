@@ -23,6 +23,10 @@
 <!-- Collapsed: a round button that also shows whether capture is running. -->
 <button id="orb" class="orb" type="button" aria-label="展开悬浮助手（Ctrl+Shift+X）" title="点击展开，拖动换位置（Ctrl+Shift+X 随时唤出）">
   <svg viewBox="0 0 48 48" aria-hidden="true">
+    <defs><linearGradient id="orb-spectrum" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffad14"/><stop offset=".4" stop-color="#ff3d8b"/>
+      <stop offset=".7" stop-color="#7b5cff"/><stop offset="1" stop-color="#00b4ef"/>
+    </linearGradient></defs>
     <circle class="orb-ring" cx="24" cy="24" r="21"></circle>
     <path class="orb-rail" d="M9 31c6-9 24-9 30 0"></path>
     <path class="orb-star" d="M24 9l2.4 7.6L34 19l-7.6 2.4L24 29l-2.4-7.6L14 19l7.6-2.4z"></path>

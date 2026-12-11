@@ -32,7 +32,7 @@ from astral_agents.companion import (
 )
 from astral_agents.companion_models import CaptureProfile, CharacterCard, StoryArchive
 from astral_agents.lore import RELATION_NAMES, TYPE_LABELS, branch_progress, default_lore, path_of
-from astral_agents.overlay import AVATARS
+from astral_agents.overlay import ART, AVATARS
 from astral_agents.screen_owner import covering_program, friendly_name
 from astral_agents.sillytavern import character_card, world_info
 from astral_agents.subtitles import screen
@@ -41,7 +41,9 @@ ROOT = Path(__file__).resolve().parents[1]
 MAX_ARCHIVE = 8 * 1024 * 1024
 KINDS = {"manual": "自定义开局", "capture": "剧情实况", "fork": "改写分支", "continuation": "自然续演"}
 KIND_ICONS = {"manual": "✦", "capture": "◉", "fork": "⑂", "continuation": "➝"}
-KIND_COLORS = {"manual": "#dcc293", "capture": "#58d6c7", "fork": "#b59aff", "continuation": "#7fb2ff"}
+KIND_COLORS = {"manual": "#ffad14", "capture": "#00b4ef", "fork": "#ff3d8b", "continuation": "#7b5cff"}
+# A colour of their own for each person's card (by name, not by Path: Paths are shown only by glyph).
+TINTS = ("#ffad14", "#ff3d8b", "#7b5cff", "#00b4ef", "#5cc72c", "#ff7a3d")
 STATES = {"stopped": "未运行", "starting": "初始化中", "running": "正在捕捉",
           "paused": "等待游戏画面", "stopping": "正在收尾", "error": "需要处理"}
 STATE_TONES = {"stopped": "idle", "starting": "busy", "running": "live", "paused": "busy",
@@ -58,6 +60,9 @@ PROMPTS = [("此刻的担忧", "你现在最担心什么？"),
            ("屏幕外的我", "你知道我是从屏幕外和你说话的吗？")]
 WHATIF_HINTS = ["列车提前十分钟关门", "求助消息其实是写给玩家的", "丹恒决定一起留下"]
 PRESETS = {"主屏底部字幕": .70, "主屏中央对话": .42}
+# An illustration drawn for each opening (app/assets/art, credits in app/assets/README.md).
+STARTER_ART = {"列车启程前": "departure", "一封没有寄出的信": "letter", "信号另一端的你": "signal"}
+ART_DIR = ROOT / "app/assets/art"
 CONSOLE, STORY, CHAT, CARDS, SETTINGS = VIEWS = (
     "◉ 伴游控制台", "⑂ 故事档案", "✧ 跨屏对话", "◇ 角色档案", "⚙ 连接与设置")
 MAP_LIMIT = 40
@@ -65,9 +70,13 @@ MAP_LIMIT = 40
 
 # ---------------------------------------------------------------- resources
 
-@st.cache_data(show_spinner=False, max_entries=32)
 def media(path: str, max_side: int = 640, quality: int = 82):
     """Downscaled WebP data URI: the originals are 2–3 MB PNGs, far too heavy to inline."""
+    return _media(path, Path(path).stat().st_mtime, max_side, quality)  # a replaced file is read again
+
+
+@st.cache_data(show_spinner=False, max_entries=64)
+def _media(path: str, mtime: float, max_side: int, quality: int):
     from PIL import Image
 
     with Image.open(path) as image:
@@ -109,15 +118,26 @@ def avatar_path(name):
     return path if path and path.exists() else None
 
 
+def splash_path(name):
+    """The official splash art the overlay shows for anyone in the lore, else a bundled portrait."""
+    entity = default_lore().find(name)
+    path = ART / f"{entity.id}.webp" if entity else None
+    return path if path and path.exists() else portrait_path(name)
+
+
+def tint(name):
+    return TINTS[sum(map(ord, name)) % len(TINTS)]
+
+
 def picture(name, side):
-    """A full portrait if there is one, else the round avatar, else the first character."""
-    portrait = portrait_path(name)
-    if portrait:
-        return f'<img src="{media(str(portrait), side)}" alt="{esc(name)}">'
+    """Splash art bleeding off the card's right edge if there is one; otherwise the round
+    avatar (if any) with the first character drawn large behind the text."""
+    splash = splash_path(name)
+    if splash:
+        return f'<img class="splash" src="{media(str(splash), side)}" alt="{esc(name)}">'
     avatar = avatar_path(name)
-    if avatar:
-        return f'<img class="face" src="{media(str(avatar), 96)}" alt="{esc(name)}">'
-    return f'<div class="initial">{esc(name[:1])}</div>'
+    face = f'<img class="face" src="{media(str(avatar), 128)}" alt="{esc(name)}">' if avatar else ""
+    return f'<div class="initial">{esc(name[:1])}</div>{face}'
 
 
 def voice_path(name):
@@ -150,8 +170,7 @@ def tags(*items):
 def scene(node, *, depth=None):
     meta = tags(KINDS[node["kind"]], "在场 · " + node["cast"],
                 f"第 {depth} 幕" if depth else "", node["created"][:16].replace("T", " "))
-    st.markdown(f'<div class="scene-paper kind-{node["kind"]}"><div class="scene-kicker">'
-                f'{KIND_ICONS[node["kind"]]} CURRENT MOMENT</div><div class="scene-title">{esc(node["title"])}</div>'
+    st.markdown(f'<div class="scene-paper kind-{node["kind"]}"><div class="scene-title">{esc(node["title"])}</div>'
                 f'<div class="prose">{paragraphs(node["content"])}</div><div class="tags">{meta}</div></div>',
                 unsafe_allow_html=True)
 
@@ -161,15 +180,18 @@ def paragraphs(text):
     return "".join(f"<p>{esc(line.strip())}</p>" for line in str(text).splitlines() if line.strip())
 
 
-def prose(text, target=st):
-    """Plain story text: escaped (never Markdown/HTML), one <p> per paragraph."""
-    target.markdown(f'<div class="chat-prose">{paragraphs(text)}</div>', unsafe_allow_html=True)
+def prose(text, target=st, mine=False):
+    """Plain story text: escaped (never Markdown/HTML), one <p> per paragraph. ``mine`` marks
+    the player's own words (the yellow bubble)."""
+    target.markdown(f'<div class="chat-prose{" mine" if mine else ""}">{paragraphs(text)}</div>',
+                    unsafe_allow_html=True)
 
 
 def section(kicker, title, note=""):
-    st.markdown(f'<div class="section-head"><div class="section-kicker">{esc(kicker)}</div>'
-                f'<div class="section-title">{esc(title)}</div>{f"<p>{esc(note)}</p>" if note else ""}</div>',
-                unsafe_allow_html=True)
+    """A section title. ``kicker`` is no longer shown: the English small-caps labels above
+    titles said nothing the title did not."""
+    st.markdown(f'<div class="section-head"><div class="section-title">{esc(title)}</div></div>'
+                + (f'<p class="section-note">{esc(note)}</p>' if note else ""), unsafe_allow_html=True)
 
 
 def write_stream(chunks, waiting):
@@ -246,7 +268,8 @@ def navigation():
         st.session_state.wf_view = CONSOLE
     # A keyed radio (styled as the tab bar) rather than st.tabs: st.tabs renders every
     # tab on every rerun and cannot be switched from code on Streamlit < 1.55.
-    return st.radio("工作区", VIEWS, key="wf_view", horizontal=True, label_visibility="collapsed")
+    return st.radio("工作区", VIEWS, key="wf_view", horizontal=True, label_visibility="collapsed",
+                    format_func=lambda view: view.split(" ", 1)[-1])  # the glyphs stay in the values only
 
 
 def sidebar(store, nodes, by_id):
@@ -285,35 +308,34 @@ def sidebar(store, nodes, by_id):
 
 
 def hero():
-    art = media(str(ROOT / "app/assets/ui/studio-banner.webp"), 1920, 80)
-    logo = media(str(ROOT / "app/assets/ui/logo.webp"), 640, 90)
-    st.markdown("<style>.workbench-hero:before{background-image:linear-gradient(90deg,#0b0f1e 0%,#0b0f1ef0 34%,"
-                "#0b0f1e80 52%,#0b0f1e00 72%),url('" + art + "')}</style>", unsafe_allow_html=True)
-    st.markdown('<div class="workbench-hero">'
+    art = media(str(ART_DIR / "keyart.webp"), 1920, 80)
+    logo = media(str(ROOT / "app/assets/ui/logo.webp"), 960, 90)
+    st.markdown(f'<div class="wf-hero" style="background-image:url(\'{art}\')">'
                 f'<img class="hero-logo" src="{logo}" alt="星铁如果说 WhatIfStarRail">'
-                '<p>如果你能在那一刻开口，故事会不会不一样？<br>'
-                '接住一段剧情，听见一个人，再写下一种可能。</p>'
-                '<span class="hero-chip">Honkai: Star Rail / 崩坏：星穹铁道</span>'
-                '<span class="hero-chip ghost">非官方 · 本地运行</span></div>', unsafe_allow_html=True)
+                '<p class="hero-line">如果你能在那一刻开口，故事会不会不一样？</p>'
+                '<p class="hero-note">《崩坏：星穹铁道》非官方同人伴游 · 只在本机运行</p></div>',
+                unsafe_allow_html=True)
 
 
 def workbench_metrics(store, service, live, ready):
     stats = store.stats()
     status = service.status()
-    tone = STATE_TONES[status["state"]]
-    metrics = [
-        ("采集连接", STATES[status["state"]], f"已保存 {status['saved']} 条 · 后台运行", tone),
-        ("故事档案", str(stats["nodes"]), f"{stats['forks']} 条改写分支 · {stats['chats']} 轮对话", "idle"),
-        ("角色档案", str(stats["cards"]), "身份、语气与知识边界", "idle"),
-        ("叙事引擎", "在线模型" if live else "离线预演",
-         configured_model(store) or "未配置 · 见连接与设置", "live" if live and ready else
-         ("error" if live else "idle")),
+    engine = "live" if live and ready else ("error" if live else "idle")
+    metrics = [  # label, value, hint, state, glyph, colour
+        ("采集连接", STATES[status["state"]], f"已保存 {status['saved']} 条 · 后台运行",
+         STATE_TONES[status["state"]], "◉", "var(--wf-cyan)"),
+        ("故事档案", str(stats["nodes"]), f"{stats['forks']} 条改写分支 · {stats['chats']} 轮对话", "idle", "⑂",
+         "var(--wf-gold)"),
+        ("角色档案", str(stats["cards"]), "身份、语气与知识边界", "idle", "◇", "var(--wf-pink)"),
+        ("叙事引擎", "在线模型" if live else "离线预演", configured_model(store) or "未配置 · 见连接与设置",
+         engine, "✦", "var(--wf-violet)"),
     ]
-    html_cards = "".join(
-        f'<div class="status-card tone-{t}"><div class="label"><i></i>{esc(label)}</div>'
-        f'<div class="value">{esc(value)}</div><div class="hint">{esc(hint)}</div></div>'
-        for label, value, hint, t in metrics)
-    st.markdown(f'<div class="status-grid">{html_cards}</div>', unsafe_allow_html=True)
+    cells = "".join(
+        f'<div class="{state}" style="--tone:{colour}"><div class="icon">{glyph}</div><div style="min-width:0">'
+        f'<div class="label">{esc(label)}</div><div class="value">{esc(value)}</div>'
+        f'<div class="hint">{esc(hint)}</div></div></div>'
+        for label, value, hint, state, glyph, colour in metrics)
+    st.markdown(f'<div class="status-grid">{cells}</div>', unsafe_allow_html=True)
 
 
 # ------------------------------------------------------------ capture tab
@@ -331,33 +353,42 @@ def capture_console(store, service, node, refresh):
             if b.button("⑂ 改写这一刻", width="stretch", key="console_fork"):
                 jump(node["id"], STORY)
         else:
-            st.markdown('<div class="empty-panel"><b>还没有接入剧情</b>'
-                        '<ol><li>从右侧选一段原创开局，立即开始对话与改写；</li>'
-                        '<li>或展开下方「字幕区域与后台采集」，边玩边记录；</li>'
-                        '<li>也可以在「从零创建」里手动写下任意剧情节点。</li></ol></div>',
-                        unsafe_allow_html=True)
-        capture_settings(store, service)
+            guide = media(str(ART_DIR / "sticker-march-7th.webp"), 320, 88)
+            st.markdown(f'<div class="guide"><img src="{guide}" alt=""><div class="bubble"><b>三月七</b>'
+                        '<p>还没有剧情呢！挑下面一段开局，马上就能聊；想边玩边记，就展开「字幕区域与后台采集」。'
+                        '自己写一段也行，在「从零创建」里。</p></div></div>', unsafe_allow_html=True)
     with right:
-        section("QUICK START / 改变从这里开始", "选一段未写完的故事")
-        for title, cast, content in STARTERS:
-            body = content.replace("【原创开局】", "")
-            st.markdown(f'<div class="starter"><div class="starter-top"><b>{esc(title)}</b>'
-                        f'<span>{esc(cast)}</span></div><p>{esc(body)}</p></div>', unsafe_allow_html=True)
-            if st.button("进入这段故事 →", key="starter_" + title, width="stretch"):
+        section("SETUP / 接入", "接上游戏，或自己写")
+        capture_settings(store, service)
+        create_node(store)
+    section("QUICK START / 改变从这里开始", "选一段未写完的故事")
+    for column, (index, (title, cast, content)) in zip(st.columns(3, gap="medium"), enumerate(STARTERS), strict=True):
+        body = content.replace("【原创开局】", "")
+        art = media(str(ART_DIR / f"starter-{STARTER_ART[title]}.webp"), 900, 80)
+        faces = "".join(f'<img src="{media(str(path), 96, 85)}" alt="{esc(name)}" title="{esc(name)}">'
+                        for name in split_cast(cast) if (path := avatar_path(name)))
+        with column, st.container(key=f"starter_{index}"):
+            st.markdown(f'<div class="starter"><div class="art" style="background-image:url(\'{art}\')">'
+                        f'<span class="faces">{faces}</span></div><div class="text"><b>{esc(title)}</b>'
+                        f'<p>{esc(body)}</p></div></div>', unsafe_allow_html=True)
+            if st.button("进入这段故事", key="starter_" + title, width="stretch"):
                 # Re-entering a starter reopens it instead of piling up duplicate roots.
                 jump(find_root(store, title, content) or store.add(title, content, cast), CHAT)
-        with st.expander("✎ 从零创建 / 手动补录"), st.form("new_node"):
-            title = st.text_input("节点标题", placeholder="给这个瞬间取个名字", key="new_title")
-            cast = st.text_input("在场人物（用逗号分隔）", value="三月七，丹恒", key="new_cast")
-            content = st.text_area("当前剧情 / 自定义开局", height=150, key="new_content",
-                                   placeholder="写下正在发生的事情、地点、已知事实与矛盾……")
-            if st.form_submit_button("建立剧情节点", type="primary", width="stretch"):
-                try:
-                    node_id = store.add(title, content, cast)
-                except ValueError:
-                    st.error("请填写剧情和在场人物，剧情最多 24000 字。")
-                else:
-                    jump(node_id, STORY)
+
+
+def create_node(store):
+    with st.expander("✎ 从零创建 / 手动补录"), st.form("new_node"):
+        title = st.text_input("节点标题", placeholder="给这个瞬间取个名字", key="new_title")
+        cast = st.text_input("在场人物（用逗号分隔）", value="三月七，丹恒", key="new_cast")
+        content = st.text_area("当前剧情 / 自定义开局", height=150, key="new_content",
+                               placeholder="写下正在发生的事情、地点、已知事实与矛盾……")
+        if st.form_submit_button("建立剧情节点", type="primary", width="stretch"):
+            try:
+                node_id = store.add(title, content, cast)
+            except ValueError:
+                st.error("请填写剧情和在场人物，剧情最多 24000 字。")
+            else:
+                jump(node_id, STORY)
 
 
 def capture_settings(store, service):
@@ -562,27 +593,27 @@ def story_map(nodes, branch):
 
     lines = ['digraph G {', 'bgcolor="transparent"; rankdir=LR; nodesep=0.25; ranksep=0.35;',
              'node [shape=box, style="rounded,filled", fontname="Microsoft YaHei,PingFang SC,sans-serif", '
-             'fontsize=11, fontcolor="#c7d0e5", fillcolor="#151d31", color="#3c4866", penwidth=1];',
-             'edge [color="#3c4866", arrowsize=0.6];']
+             'fontsize=11, fontcolor="#474c70", fillcolor="#ffffff", color="#d6d5e6", penwidth=1];',
+             'edge [color="#c9c8dc", arrowsize=0.6];']
     for n in nodes:
         if n["id"] not in shown:
             continue
         style = f'color="{KIND_COLORS[n["kind"]]}"'
         if n["id"] in on_path:
-            style += ', penwidth=1.8, fontcolor="#edf1fb"'
+            style += ', penwidth=2, fontcolor="#1b1d3a"'
         if n["id"] == current:
-            style += ', fillcolor="#dcc293", fontcolor="#141d2e"'
+            style += ', fillcolor="#1b1d3a", fontcolor="#ffffff"'
         lines.append(f'"{n["id"]}" [label="{label(n)}", {style}];')
         if n["parent"] in shown:
-            edge = ' [color="#dcc293", penwidth=1.6]' if n["id"] in on_path else ""
+            edge = ' [color="#ffad14", penwidth=2]' if n["id"] in on_path else ""
             lines.append(f'"{n["parent"]}" -> "{n["id"]}"{edge};')
     lines.append("}")
-    with st.expander("分支地图 · 金色为当前故事线", expanded=True):
+    with st.expander("分支地图 · 金线是当前故事线，深色是此刻", expanded=True):
         st.graphviz_chart("\n".join(lines))
 
 
 def continue_panel(store, node, branch, live):
-    with st.container(border=True):
+    with st.container(border=True, key="box_continue"):
         st.markdown("**让故事继续**" + ("" if live else " <span class='muted'>· 离线预演</span>"),
                     unsafe_allow_html=True)
         direction = st.text_input("续演方向（可选）", placeholder="例如：让丹恒先妥协，但提出一个条件",
@@ -601,7 +632,7 @@ def continue_panel(store, node, branch, live):
 
 
 def navigation_panel(branch, children):
-    with st.container(border=True):
+    with st.container(border=True, key="box_navigate"):
         st.markdown("**分支导航**")
         if len(branch) > 1 and st.button("↑ 回到上一幕 · " + branch[-2]["title"][:20], width="stretch",
                                          key="nav_parent"):
@@ -708,7 +739,7 @@ def character_chat(store, node, live):
         card = store.card(actor)
         section("CROSS-SCREEN / 跨屏通讯", "与 " + actor + " 的对话",
                 card["voice"][:120] if card and card["voice"] else "")
-        avatar = portrait_path(actor) or avatar_path(actor)
+        avatar = avatar_path(actor) or portrait_path(actor)  # the round official avatar, like the phone's contacts
         avatar_uri = media(str(avatar), 96) if avatar else "✦"
         history = store.chats(node["id"], actor)
         empty = st.empty()
@@ -717,7 +748,7 @@ def character_chat(store, node, live):
                            '或者从下面的问题开始。</div>', unsafe_allow_html=True)
         for item in history:
             with st.chat_message("user", avatar="🧑‍🚀"):
-                prose(item["question"])
+                prose(item["question"], mine=True)
             with st.chat_message("assistant", avatar=avatar_uri):
                 prose(item["answer"])
         live_box = st.container()
@@ -733,7 +764,7 @@ def character_chat(store, node, live):
             # Answer in place (no rerun): the reply streams in and the page does not jump.
             with live_box:
                 with st.chat_message("user", avatar="🧑‍🚀"):
-                    prose(question)
+                    prose(question, mine=True)
                 with st.chat_message("assistant", avatar=avatar_uri):
                     try:
                         answer = write_stream(stream_generate(store, node["id"], question, actor=actor, live=live),
@@ -752,9 +783,10 @@ def character_chat(store, node, live):
 
 
 def persona_card(store, actor, card, live):
-    img = picture(actor, 420) if portrait_path(actor) or avatar_path(actor) else ""
+    img = picture(actor, 560) if splash_path(actor) or avatar_path(actor) else ""
     identity = card["identity"][:160] if card else "尚未建立角色卡，可在「角色档案」补充。"
-    st.markdown(f'<div class="persona tall">{img}<div class="persona-name">{esc(actor)}</div><p>{esc(identity)}</p>'
+    st.markdown(f'<div class="persona tall" style="--tint:{tint(actor)}">{img}<div class="persona-name">{esc(actor)}</div>'
+                f'<p>{esc(identity)}</p>'
                 f'<span class="tag">{"在线模型" if live else "离线预演"}</span></div>', unsafe_allow_html=True)
     voice = voice_path(actor)
     if voice:
@@ -771,7 +803,8 @@ def character_editor(store):
     for index, card in enumerate(cards):
         img = picture(card["name"], 300)
         with cols[index % len(cols)]:
-            st.markdown(f'<div class="persona">{img}<div class="persona-name">{esc(card["name"])}</div>'
+            st.markdown(f'<div class="persona" style="--tint:{tint(card["name"])}">{img}'
+                        f'<div class="persona-name">{esc(card["name"])}</div>'
                         f'<p>{esc(card["identity"][:110])}</p><span class="tag">可编辑角色卡</span></div>',
                         unsafe_allow_html=True)
     st.write("")
@@ -800,9 +833,9 @@ def character_editor(store):
                 st.rerun()
 
 
-# Border colours per entity type on the dark atlas; the centre node is filled gold.
-_ATLAS = {"character": "#dcc293", "faction": "#58d6c7", "world": "#7aa2ff", "location": "#7aa2ff",
-          "aeon": "#c49bff", "path": "#c49bff", "term": "#9aa6c2", "arc": "#f5c86a"}
+# Border colours per entity type on the atlas; the centre node is filled with the night ink.
+_ATLAS = {"character": "#ffad14", "faction": "#00b4ef", "world": "#3d7bff", "location": "#3d7bff",
+          "aeon": "#7b5cff", "path": "#7b5cff", "term": "#a3a6bf", "arc": "#ff3d8b"}
 
 
 def lore_export(lore, entity, progress):
@@ -838,7 +871,7 @@ def lore_atlas(store, node):
     lore_export(lore, entity, progress)
     left, right = st.columns([2, 3], gap="large")
     note = lore.note(entity, progress, voice=True)
-    with left, st.container(border=True):
+    with left, st.container(border=True, key="box_atlas"):
         _, path = path_of(lore, entity.id, progress)
         walks = f" · 命途「{lore.find('path-' + path).name}」" if path else ""
         avatar = avatar_path(entity.id)
@@ -857,15 +890,15 @@ def lore_atlas(store, node):
             return
         dot = ['digraph { bgcolor="transparent"; rankdir=LR; pad=0.2; nodesep=0.18; ranksep=0.5;',
                'node [shape=box style="rounded,filled" fontname="Microsoft YaHei" fontsize=11 '
-               'fillcolor="#182139" fontcolor="#edf1fb" penwidth=1.3];',
-               'edge [color="#56627f" fontcolor="#9aa6c2" fontname="Microsoft YaHei" fontsize=9 arrowsize=0.6];',
-               f'"{entity.id}" [label="{entity.name}" fillcolor="#dcc293" fontcolor="#0b0f1e" color="#dcc293"];']
+               'fillcolor="#ffffff" fontcolor="#1b1d3a" penwidth=1.6];',
+               'edge [color="#c9c8dc" fontcolor="#868aa8" fontname="Microsoft YaHei" fontsize=9 arrowsize=0.6];',
+               f'"{entity.id}" [label="{entity.name}" fillcolor="#1b1d3a" fontcolor="#ffffff" color="#1b1d3a"];']
         for kind, other, outgoing in edges:
             dot.append(f'"{other.id}" [label="{other.name}" color="{_ATLAS[other.type]}"];')
             a, b = (entity.id, other.id) if outgoing else (other.id, entity.id)
             dot.append(f'"{a}" -> "{b}" [label="{RELATION_NAMES.get(kind, kind)}"];')
         st.graphviz_chart("\n".join(dot + ["}"]))
-        st.caption("边框颜色：金色人物，青色组织，蓝色世界与地点，紫色星神与命途，灰色设定。")
+        st.caption("边框颜色：金色人物，青色组织，蓝色世界与地点，紫色星神与命途，粉色篇章，灰色设定。")
 
 
 # ----------------------------------------------------------- settings tab
@@ -874,7 +907,7 @@ def connections(store, ready):
     section("SETTINGS / 连接与设置", "让工作区可以长期使用", "采集、故事数据和模型连接分开管理。")
     a, b = st.columns(2, gap="large")
     with a:
-        with st.container(border=True):
+        with st.container(border=True, key="box_model"):
             st.markdown("**叙事模型** " + ('<span class="pill ok">已配置</span>' if ready
                                           else '<span class="pill warn">待配置</span>'), unsafe_allow_html=True)
             base_url = os.getenv("OPENAI_BASE_URL", "")
@@ -906,7 +939,7 @@ def connections(store, ready):
                     st.success(f"连接成功 · {latency} ms · 模型回复：{reply or '（空）'}")
             st.caption("密钥只从环境变量或项目根目录 .env 读取，不写入数据库或导出文件。"
                        "兼容服务（DeepSeek、通义、Ollama 等）设置 OPENAI_BASE_URL 并使用该服务的密钥。")
-        with st.container(border=True):
+        with st.container(border=True, key="box_capture"):
             lore = default_lore()
             st.markdown("**剧情进度（防剧透）**")
             versions = ["", *reversed(lore.versions())]
@@ -918,7 +951,7 @@ def connections(store, ready):
                 st.toast("已保存剧情进度")
             st.caption(f"设定库收录 {len(lore)} 条人物、星神、命途、组织、地点、设定与主线篇章。生成时只把你已经玩到的部分"
                        "作为背景交给模型；实际进度取这里和字幕推断中较晚的一个，字幕里出现过的人物不会被当成剧透。")
-        with st.container(border=True):
+        with st.container(border=True, key="box_data"):
             st.markdown("**运行环境检查**")
             for packages, label in [(["mss"], "屏幕采集"), (["rapidocr", "rapidocr_onnxruntime"], "本地 OCR"),
                                     (["openai"], "模型 SDK"), (["fastapi"], "桥接 API")]:
@@ -926,7 +959,7 @@ def connections(store, ready):
                 st.markdown(f'<div class="check {"ok" if ok else ""}">{"✓" if ok else "○"} {label}'
                             f'<span>{"已安装" if ok else "未安装"}</span></div>', unsafe_allow_html=True)
             st.caption("依赖已安装不代表游戏已连接。请预览区域后再开始采集。")
-    with b, st.container(border=True):
+    with b, st.container(border=True, key="box_checks"):
         st.markdown("**本地剧情接入 API**")
         st.caption("把你自己的 OCR、字幕或其他工具接入故事时间线。不是游戏官方 API；不需要账号 Cookie 或 authKey。")
         st.code('python -m pip install -e ".[bridge]"\n# 设置至少 24 字符的 WHATIF_BRIDGE_TOKEN\nwhatifstarrail bridge', language="bash")

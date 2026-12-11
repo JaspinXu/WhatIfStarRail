@@ -1,9 +1,9 @@
 [theme]
-base = "dark"
-primaryColor = "#58D6C7"
-backgroundColor = "#07111F"
-secondaryBackgroundColor = "#0F1C2E"
-textColor = "#EAF1FF"
+base = "light"
+primaryColor = "#7B5CFF"
+backgroundColor = "#F5F4FA"
+secondaryBackgroundColor = "#ECEBF6"
+textColor = "#1B1D3A"
 font = "sans serif"
 
 [client]
@@ -17,4 +17,3 @@ gatherUsageStats = false
 address = "127.0.0.1"
 headless = true
 runOnSave = true
-

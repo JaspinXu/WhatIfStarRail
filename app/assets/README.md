@@ -8,7 +8,17 @@
 
 素材仅用于本项目的非商业研究演示界面。角色、立绘、语音及相关知识产权归 HoYoverse / 相应权利人所有；本项目与 HoYoverse 无隶属或授权关系。
 
-`ui/logo.webp`（「星铁如果说 / WhatIfStarRail」标题字）由图像模型为本项目绘制（2026-12-11），黑底转成透明。`ui/studio-banner.webp`（工作室横幅）和 README 头图是八位角色的官方立绘斜切拼接（三月七、景元、卡芙卡、流萤、白厄、黄泉、昔涟、爻光），由 `docs/assets/readme/src/hero.py` 生成；立绘原图只缓存在本机 Git 忽略的 `runs/posters`，不进仓库。它们替换了之前由图像模型绘制的 `ui/star-rail-paths.webp`（星轨与命途意象，没有人物）。
+## 为本项目绘制的插画（`art/`、`ui/logo.webp`）
+
+2026-12-12 用即梦（Dreamina）的图像模型为本项目绘制，生成后用 PIL 重新保存（去掉生成工具写入的元数据）：
+
+- `art/keyart.webp`：主视觉。三月七收到屏幕外的消息，身后的星轨分岔成各色的「如果」。以本目录的三月七官方立绘为人物参考（保持初始形态）。工作室头图直接用它，README 头图由它和标题字合成（`docs/assets/readme/src/hero.py`）。
+- `ui/logo.webp`：「星铁如果说」标题字，即梦抠图后为透明底。
+- `art/starter-departure.webp`、`starter-letter.webp`、`starter-signal.webp`：三段原创开局的插画，不含人物。`starter-departure` 也是 README 悬浮助手配图里代替游戏画面的背景。
+- `art/sim-thalassa.webp`：多人物模拟「静默航线」的场景（失联运输舰的指挥舱），不含人物。
+- `art/sticker-march-7th.webp`：三月七的 Q 版贴纸，工作室没有剧情时的引导，以官方立绘为参考。
+
+三月七是 HoYoverse 的角色，这些是非商业的同人插画。它们替换了之前用官方立绘斜切拼成的横幅（`ui/studio-banner.webp`）和官方世界图。
 
 ## 角色头像与立绘（悬浮助手、工作室、README 配图）
 

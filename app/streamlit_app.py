@@ -31,378 +31,106 @@ st.set_page_config(
 )
 load_local_env()
 
-CSS = """
+# The simulation's own pieces, over the studio's stylesheet (app/companion.css), which both
+# pages load: the same paper, type, buttons and sidebar.
+SIM_CSS = """
 <style>
-:root {
-  --void: #050612;
-  --surface: rgba(16, 19, 43, .88);
-  --surface-2: rgba(25, 28, 60, .82);
-  --line: rgba(184, 198, 255, .18);
-  --text: #f4f6ff;
-  --muted: #a3acd0;
-  --cyan: #68e8ef;
-  --amber: #f9d786;
-  --purple: #b59aff;
-  --pink: #ff82bb;
-  --danger: #ff6f91;
-}
-.stApp {
-  background:
-    radial-gradient(circle at 84% 8%, rgba(104,232,239,.14), transparent 25rem),
-    radial-gradient(circle at 14% 34%, rgba(181,154,255,.15), transparent 30rem),
-    radial-gradient(circle at 70% 72%, rgba(255,130,187,.08), transparent 26rem),
-    linear-gradient(150deg, #050612 0%, #0b1027 48%, #080a1b 100%);
-  color: var(--text);
-}
-.stApp:before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  opacity: .32;
-  background-image:
-    radial-gradient(circle, rgba(244,246,255,.72) 0 1px, transparent 1.5px),
-    radial-gradient(circle, rgba(104,232,239,.58) 0 1px, transparent 1.5px),
-    linear-gradient(118deg, transparent 49.9%, rgba(181,154,255,.06) 50%, transparent 50.2%);
-  background-size: 79px 79px, 131px 131px, 28rem 28rem;
-  background-position: 12px 18px, 39px 62px;
-}
-[data-testid="stSidebar"] {
-  background:
-    linear-gradient(180deg, rgba(12,14,34,.98), rgba(7,9,24,.98)),
-    radial-gradient(circle at 50% 0%, rgba(104,232,239,.08), transparent 20rem);
-  border-right: 1px solid rgba(104,232,239,.18);
-}
-[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p {
-  color: #b5c3d7;
-}
-.block-container {
-  max-width: 1500px;
-  padding-top: 1.35rem;
-  padding-bottom: 3rem;
-}
-h1, h2, h3 { letter-spacing: -.025em; color: var(--text) !important; }
-p, label, [data-testid="stCaptionContainer"] { color: #b9c7d9; }
-.hero {
-  position: relative;
-  overflow: hidden;
-  padding: 1.5rem 1.7rem;
-  margin-bottom: 1.1rem;
-  border: 1px solid rgba(104,232,239,.25);
-  border-radius: 18px 5px 18px 5px;
-  background:
-    linear-gradient(105deg, rgba(17,21,48,.97), rgba(11,16,38,.78)),
-    radial-gradient(circle at 90% 0%, rgba(104,232,239,.2), transparent 25rem);
-  box-shadow: 0 22px 70px rgba(0,0,0,.28), inset 0 1px rgba(255,255,255,.05);
-}
-.hero:after {
-  content: "✦";
-  position: absolute;
-  right: 1.4rem;
-  top: -.8rem;
-  font-size: 7rem;
-  line-height: 1;
-  color: rgba(104,232,239,.09);
-}
-.eyebrow {
-  color: var(--cyan);
-  font-size: .72rem;
-  font-weight: 800;
-  letter-spacing: .18em;
-  text-transform: uppercase;
-}
-.hero-title {
-  margin-top: .35rem;
-  color: var(--text);
-  font-size: clamp(2rem, 4vw, 3.65rem);
-  font-weight: 760;
-  line-height: 1.02;
-  letter-spacing: -.055em;
-}
-.hero-sub {
-  max-width: 58rem;
-  margin-top: .7rem;
-  color: #a8b9ce;
-  font-size: .98rem;
-  line-height: 1.65;
-}
-.mission-stage {
-  position: relative;
-  min-height: 29rem;
-  margin-bottom: 1.15rem;
-  overflow: hidden;
-  display: grid;
-  grid-template-columns: minmax(0, 1.12fr) minmax(24rem, .88fr);
-  align-items: stretch;
-  border: 1px solid rgba(142,169,255,.28);
-  border-radius: 26px 7px 26px 7px;
-  background:
-    linear-gradient(100deg, rgba(9,12,31,.98) 0%, rgba(16,20,49,.92) 54%, rgba(25,22,55,.66) 100%),
-    radial-gradient(circle at 82% 32%, rgba(255,130,187,.22), transparent 24rem);
-  box-shadow: 0 30px 90px rgba(0,0,0,.42), inset 0 1px rgba(255,255,255,.06);
-}
-.mission-stage:before {
-  content:""; position:absolute; inset:0; pointer-events:none;
-  background:
-    linear-gradient(90deg, transparent 0 68%, rgba(104,232,239,.09) 68.15%, transparent 68.3%),
-    linear-gradient(0deg, transparent 0 82%, rgba(249,215,134,.12) 82.15%, transparent 82.3%);
-}
-.mission-stage.ai-stage {
-  display:block;
-  background-size:cover;
-  background-position:center;
-}
-.mission-stage.ai-stage:after {
-  content:""; position:absolute; inset:0; pointer-events:none;
-  background:linear-gradient(90deg, rgba(5,8,23,.34), transparent 58%);
-}
-.mission-stage.ai-stage .mission-copy { width:min(64%, 52rem); min-height:29rem; }
-.mission-copy {
-  position: relative; z-index: 2;
-  padding: clamp(2rem, 4vw, 4.25rem);
-  display:flex; flex-direction:column; justify-content:center;
-}
-.mission-code {
-  color: var(--amber); font-size:.7rem; font-weight:850; letter-spacing:.22em;
-  text-transform:uppercase; margin-bottom:1rem;
-}
-.mission-title {
-  max-width: 44rem; color:var(--text); font-size:clamp(2.5rem,4.8vw,5rem);
-  line-height:.98; letter-spacing:-.065em; font-weight:850;
-  text-shadow: 0 0 42px rgba(181,154,255,.18);
-}
-.mission-title em { color:var(--cyan); font-style:normal; }
-.mission-sub {
-  max-width: 40rem; margin-top:1.25rem; color:#b8c2df; font-size:.98rem; line-height:1.75;
-}
-.mission-art {
-  position:relative; min-height:29rem; display:flex; align-items:flex-end; justify-content:center;
-  background:
-    radial-gradient(circle at 55% 45%, rgba(104,232,239,.18), transparent 38%),
-    linear-gradient(145deg, transparent, rgba(181,154,255,.08));
-}
-.mission-art img {
-  position:absolute; z-index:1; width:min(43rem,118%); height:112%;
-  bottom:-10%; right:-5%; object-fit:contain;
-  filter:drop-shadow(0 30px 42px rgba(0,0,0,.55));
-  animation:astral-float 7s ease-in-out infinite;
-}
-.mission-seal {
-  position:absolute; z-index:2; right:1.1rem; bottom:1rem;
-  padding:.5rem .7rem; border:1px solid rgba(249,215,134,.35);
-  background:rgba(8,10,27,.72); color:#f7dfaa; font-size:.62rem; letter-spacing:.12em;
-}
-@keyframes astral-float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-9px)} }
-.status-row { display:flex; gap:.45rem; flex-wrap:wrap; margin-top:1rem; }
-.pill {
-  display:inline-flex;
-  align-items:center;
-  gap:.35rem;
-  padding:.33rem .65rem;
-  border:1px solid var(--line);
-  border-radius:999px;
-  background:rgba(7,9,27,.58);
-  color:#c6d3e4;
-  font-size:.76rem;
-  font-weight:650;
-}
-.pill.ok { border-color:rgba(88,214,199,.35); color:#83e2d7; }
-.pill.warn { border-color:rgba(244,199,107,.35); color:#f4c76b; }
-.pill.error { border-color:rgba(255,107,122,.42); color:#ff8794; }
-.metric-card {
-  min-height: 7.2rem;
-  padding: 1rem 1.05rem;
-  border: 1px solid var(--line);
-  border-radius: 15px 4px 15px 4px;
-  background:
-    linear-gradient(160deg, rgba(26,30,65,.92), rgba(11,15,37,.86)),
-    radial-gradient(circle at 100% 0%, rgba(104,232,239,.08), transparent 10rem);
-  box-shadow: inset 0 1px rgba(255,255,255,.035);
-}
-.metric-label { color:var(--muted); font-size:.74rem; font-weight:700; letter-spacing:.08em; }
-.metric-value { color:var(--text); font-size:1.75rem; font-weight:760; margin-top:.45rem; }
-.metric-note { color:#7890aa; font-size:.72rem; margin-top:.18rem; }
-.section-kicker { color:var(--cyan); font-size:.72rem; font-weight:800; letter-spacing:.14em; margin-bottom:.2rem; }
-.action-card {
-  height: 100%;
-  min-height: 13rem;
-  padding: 1rem;
-  border: 1px solid var(--line);
-  border-top: 3px solid var(--actor-color, var(--cyan));
-  border-radius: 15px 4px 15px 4px;
-  background: linear-gradient(150deg, rgba(25,29,64,.9), rgba(10,14,35,.82));
-  box-shadow: 0 14px 32px rgba(0,0,0,.16);
-}
-.action-head { display:flex; align-items:center; gap:.55rem; margin-bottom:.75rem; }
-.sigil {
-  width:2rem;height:2rem;border-radius:10px;display:inline-grid;place-items:center;
-  background:color-mix(in srgb, var(--actor-color) 15%, transparent);
-  color:var(--actor-color);font-weight:800;
-}
-.actor-name { color:var(--text);font-weight:750; }
-.action-type { color:var(--cyan);font-size:.72rem;text-transform:uppercase;letter-spacing:.08em; }
-.action-body { color:#b4c3d5;font-size:.84rem;line-height:1.52; }
-.action-result {
-  margin-top:.7rem;padding-top:.65rem;border-top:1px solid var(--line);
-  color:#dae5f4;font-size:.78rem;line-height:1.48;
-}
-.diff {
-  display:flex;justify-content:space-between;gap:1rem;padding:.65rem .1rem;
-  border-bottom:1px solid var(--line);font-size:.84rem;
-}
-.diff-label { color:#b8c7d9; }
-.diff-value { color:var(--cyan);font-family:ui-monospace,SFMono-Regular,Consolas,monospace; }
-.timeline-item {
-  position:relative;margin-left:.65rem;padding:0 0 1rem 1.25rem;
-  border-left:1px solid rgba(88,214,199,.25);
-}
-.timeline-item:before {
-  content:"";position:absolute;left:-.28rem;top:.25rem;width:.52rem;height:.52rem;
-  border-radius:50%;background:var(--cyan);box-shadow:0 0 0 4px rgba(88,214,199,.09);
-}
-.timeline-id { color:#7187a1;font-size:.69rem;font-family:ui-monospace,Consolas,monospace; }
-.timeline-copy { color:#c4d1e1;font-size:.82rem;line-height:1.5;margin-top:.2rem; }
-.chapter-card {
-  margin-bottom:1rem;padding:1.3rem 1.35rem;border:1px solid var(--line);
-  border-radius:18px 5px 18px 5px;background:linear-gradient(145deg,rgba(25,29,64,.92),rgba(18,20,48,.78));
-}
-.chapter-no {color:var(--purple);font-size:.7rem;font-weight:800;letter-spacing:.12em;}
-.chapter-title {color:var(--text);font-size:1.28rem;font-weight:750;margin:.3rem 0 .55rem;}
-.chapter-body {color:#b8c7d9;font-size:.87rem;line-height:1.75;white-space:pre-wrap;}
-.audit-banner {
-  padding:.85rem 1rem;border:1px solid rgba(184,156,244,.38);border-radius:13px;
-  background:rgba(184,156,244,.08);color:#d9c9ff;font-size:.84rem;
-}
-.readonly-banner {
-  padding:.75rem 1rem;border:1px solid rgba(88,214,199,.3);border-radius:12px;
-  background:rgba(88,214,199,.06);color:#9de9e0;font-size:.82rem;
-}
-.layer {
-  padding:1.1rem;border:1px solid var(--line);border-radius:15px 4px 15px 4px;min-height:9rem;
-  background:linear-gradient(145deg,rgba(24,28,62,.84),rgba(10,14,34,.78));
-}
-.layer-title {font-weight:760;color:var(--text);margin-bottom:.45rem;}
-.layer-copy {font-size:.82rem;color:#9eb0c6;line-height:1.55;}
-.link-brand {font-size:1.15rem;font-weight:780;color:#fff;letter-spacing:.02em;margin:2px 0 4px}
-.link-brand span {color:#dcc293}
-.link-sub {color:#9aa6c2;font-size:.76rem;line-height:1.7;margin-bottom:10px}
-.legal {
-  margin-top:1rem;padding-top:1rem;border-top:1px solid var(--line);
-  color:#647b94;font-size:.66rem;line-height:1.45;
-}
-[data-testid="stMetric"] {
-  border:1px solid var(--line);border-radius:14px;padding:.8rem;background:rgba(15,28,46,.7);
-}
-[data-testid="stProgressBar"] > div > div { background-color:var(--cyan); }
-div[data-testid="stTabs"] button { color:#9fb0c5; }
-div[data-testid="stTabs"] [data-baseweb="tab-list"] {
-  gap:.4rem; padding:.35rem; border:1px solid var(--line); border-radius:15px 4px 15px 4px;
-  background:rgba(9,12,31,.72);
-}
-div[data-testid="stTabs"] button {
-  border-radius:10px 3px 10px 3px; padding:.7rem 1rem;
-}
-div[data-testid="stTabs"] button[aria-selected="true"] {
-  color:#07131d; background:linear-gradient(135deg,var(--cyan),#a9f4ef);
-}
-.stButton > button, .stDownloadButton > button {
-  border-radius:12px 4px 12px 4px;border:1px solid rgba(104,232,239,.3);
-  background:rgba(17,21,48,.82); transition:all .18s ease;
-}
-.stButton > button:hover, .stDownloadButton > button:hover {
-  border-color:rgba(104,232,239,.72); transform:translateY(-1px);
-  box-shadow:0 9px 24px rgba(33,205,212,.12);
-}
-.stButton > button[kind="primary"] {
-  background:linear-gradient(135deg,#4ddce3,#6078e8);border:none;color:#07131d;font-weight:800;
-}
-.stButton > button:disabled, .stButton > button:disabled:hover,
-.stDownloadButton > button:disabled, .stDownloadButton > button:disabled:hover {
-  opacity:.4; filter:saturate(.3); transform:none; box-shadow:none; cursor:not-allowed;
-}
-.character-dossier {
-  position:relative; min-height:35rem; overflow:hidden;
-  border:1px solid color-mix(in srgb, var(--actor-color) 42%, var(--line));
-  border-radius:22px 5px 22px 5px;
-  background:
-    radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--actor-color) 18%, transparent), transparent 42%),
-    linear-gradient(155deg,rgba(23,27,60,.95),rgba(8,11,29,.92));
-}
-.character-dossier:after {
-  content:"ARCHIVE / VERIFIED"; position:absolute; top:1rem; right:1rem;
-  color:color-mix(in srgb, var(--actor-color) 70%, white); font-size:.6rem; letter-spacing:.18em;
-}
-.character-dossier img {
-  width:100%; height:27rem; object-fit:contain; object-position:center bottom;
-  filter:drop-shadow(0 24px 35px rgba(0,0,0,.5));
-}
-.dossier-copy { padding:0 1.25rem 1.25rem; position:relative; z-index:2; }
-.dossier-name { color:var(--text); font-size:1.75rem; font-weight:850; letter-spacing:-.035em; }
-.dossier-role { color:var(--actor-color); font-size:.7rem; font-weight:850; letter-spacing:.14em; text-transform:uppercase; }
-.dossier-summary { color:#aeb9d6; font-size:.82rem; line-height:1.6; margin-top:.55rem; }
-.official-note {
-  margin-top:.55rem; padding:.55rem .7rem; border-left:2px solid var(--amber);
-  background:rgba(249,215,134,.06); color:#b8b6c6; font-size:.67rem; line-height:1.5;
-}
-.comms-shell {
-  position:relative; padding:.9rem; border:1px solid rgba(104,232,239,.2);
-  border-radius:18px 5px 18px 5px;
-  background:linear-gradient(150deg,rgba(12,16,39,.94),rgba(8,11,27,.9));
-  box-shadow:inset 0 1px rgba(255,255,255,.035);
-}
-.comms-head {
-  display:flex; justify-content:space-between; gap:1rem; align-items:center;
-  padding:.35rem .45rem .8rem; border-bottom:1px solid var(--line);
-}
-.comms-title {color:var(--cyan);font-size:.7rem;font-weight:850;letter-spacing:.16em;}
-.comms-live {color:#8ff6cf;font-size:.64rem;letter-spacing:.1em;}
-.comms-live:before {
-  content:""; display:inline-block; width:.48rem; height:.48rem; margin-right:.35rem;
-  border-radius:50%; background:#65efb9; box-shadow:0 0 12px #65efb9;
-}
-.comms-round {color:#7380a9;font-size:.64rem;letter-spacing:.12em;margin:.95rem .45rem .5rem;}
-.comms-entry {
-  display:grid; grid-template-columns:2.45rem minmax(0,1fr); gap:.72rem;
-  align-items:start; margin:.58rem .25rem;
-}
-.comms-sigil {
-  width:2.45rem;height:2.45rem;display:grid;place-items:center;
-  border:1px solid color-mix(in srgb,var(--actor-color) 65%,transparent);
-  border-radius:12px 3px 12px 3px;
-  background:color-mix(in srgb,var(--actor-color) 14%,rgba(9,12,31,.9));
-  color:var(--actor-color);font-weight:900;
-  box-shadow:0 0 18px color-mix(in srgb,var(--actor-color) 13%,transparent);
-}
-.comms-meta {display:flex;gap:.55rem;align-items:baseline;margin:0 0 .28rem .15rem;}
-.comms-name {color:var(--text);font-size:.74rem;font-weight:800;}
-.comms-action {color:#7683aa;font-size:.6rem;letter-spacing:.09em;text-transform:uppercase;}
-.comms-bubble {
-  padding:.68rem .82rem; border:1px solid color-mix(in srgb,var(--actor-color) 23%,var(--line));
-  border-radius:4px 13px 13px 13px;
-  background:linear-gradient(135deg,color-mix(in srgb,var(--actor-color) 8%,rgba(25,29,62,.9)),rgba(12,15,36,.88));
-  color:#e1e6f7;font-size:.82rem;line-height:1.56;
-}
-.comms-narration {
-  margin:.3rem 0 .2rem 3.45rem; padding-left:.75rem;
-  border-left:1px solid rgba(249,215,134,.32); color:#8e97b8;font-size:.68rem;line-height:1.45;
-}
+.mission-stage {position:relative;overflow:hidden;min-height:24rem;margin-bottom:1.1rem;border-radius:28px;
+  background:var(--wf-night) no-repeat center / cover;box-shadow:0 18px 50px rgba(21,24,66,.22)}
+.mission-stage:after {content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(90deg, rgba(14,16,48,.88) 0, rgba(14,16,48,.62) 40%, rgba(14,16,48,0) 66%)}
+.mission-copy {position:relative;z-index:2;width:min(54%, 40rem);min-height:24rem;padding:clamp(1.8rem, 3.6vw, 3.4rem);
+  display:flex;flex-direction:column;justify-content:center}
+.mission-title {font-size:clamp(2.2rem, 3.6vw, 3.8rem);font-weight:900;line-height:1.12;letter-spacing:.01em;
+  background:linear-gradient(100deg, #ffd36b 0%, #ff7db3 40%, #b9a4ff 72%, #6fe0ff 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent}
+.mission-sub {margin-top:1rem;color:rgba(255,255,255,.86);font-size:.98rem;line-height:1.75;max-width:36rem}
+.status-row {display:flex;gap:.45rem;flex-wrap:wrap;margin-top:1.1rem}
+.status-row .pill {display:inline-flex;align-items:center;gap:.35rem;margin:0;padding:.3rem .75rem;border-radius:999px;
+  background:rgba(255,255,255,.14);color:#fff;font-size:.78rem;font-weight:700;backdrop-filter:blur(8px)}
+.status-row .pill.ok {background:rgba(92,199,44,.9)}
+.status-row .pill.warn {background:rgba(255,173,20,.92);color:#3b2a00}
+.status-row .pill.error {background:rgba(255,71,102,.92)}
+.layer, .metric-card, .chapter-card {padding:1.15rem 1.2rem;border-radius:var(--wf-radius);background:var(--wf-card);min-height:8rem}
+.layer {border-top:5px solid var(--tone, var(--wf-violet))}
+.layer-title {font-weight:800;font-size:1.05rem;color:var(--wf-ink);margin-bottom:.4rem}
+.layer-copy {font-size:.86rem;color:var(--wf-ink-2);line-height:1.65}
+.metric-label {color:var(--wf-ink-3);font-size:.78rem;font-weight:700}
+.metric-value {color:var(--wf-ink);font-size:1.75rem;font-weight:850;margin-top:.35rem}
+.metric-note {color:var(--wf-ink-3);font-size:.74rem;margin-top:.15rem}
+.section-kicker {color:var(--wf-ink);font-size:1rem;font-weight:800;margin:.6rem 0 .4rem}
+.action-card {height:100%;min-height:13rem;padding:1rem 1.05rem;border-radius:var(--wf-radius);background:var(--wf-card);
+  border-top:5px solid var(--actor-color, var(--wf-violet))}
+.action-head {display:flex;align-items:center;gap:.6rem;margin-bottom:.7rem}
+.sigil {width:2.1rem;height:2.1rem;border-radius:50%;display:inline-grid;place-items:center;font-weight:800;
+  background:color-mix(in srgb, var(--actor-color) 18%, #fff);color:var(--actor-color)}
+.actor-name {color:var(--wf-ink);font-weight:800}
+.action-type {color:var(--wf-ink-3);font-size:.78rem;font-weight:700}
+.action-body {color:var(--wf-ink-2);font-size:.86rem;line-height:1.6}
+.action-result {margin-top:.7rem;padding-top:.65rem;border-top:1px solid var(--wf-line);color:var(--wf-ink);font-size:.8rem;line-height:1.55}
+.diff {display:flex;justify-content:space-between;gap:1rem;padding:.6rem .1rem;border-bottom:1px solid var(--wf-line);font-size:.86rem}
+.diff-label {color:var(--wf-ink-2)}
+.diff-value {color:var(--wf-violet);font-weight:700;font-variant-numeric:tabular-nums}
+.timeline-item {position:relative;margin:0 0 0 .65rem;padding:0 0 1rem 1.25rem;border:0;border-left:2px solid var(--wf-line-2);
+  border-radius:0;background:none}
+.timeline-item:before {content:"";position:absolute;left:-.4rem;top:.25rem;width:.62rem;height:.62rem;transform:rotate(45deg);
+  border-radius:2px;background:var(--wf-spectrum)}
+.timeline-id {color:var(--wf-ink-3);font-size:.72rem;font-variant-numeric:tabular-nums}
+.timeline-copy {color:var(--wf-ink-2);font-size:.85rem;line-height:1.55;margin-top:.2rem}
+.chapter-no {color:var(--wf-violet);font-size:.8rem;font-weight:800}
+.chapter-title {color:var(--wf-ink);font-size:1.3rem;font-weight:850;margin:.3rem 0 .5rem}
+.chapter-body {color:var(--wf-ink-2);font-size:.9rem;line-height:1.85;white-space:pre-wrap;font-family:var(--wf-serif)}
+.audit-banner, .readonly-banner {padding:.85rem 1.1rem;border-radius:var(--wf-radius-s);font-size:.86rem;font-weight:600}
+.audit-banner {background:color-mix(in srgb, var(--wf-violet) 12%, #fff);color:#4b34c9}
+.readonly-banner {background:color-mix(in srgb, var(--wf-cyan) 12%, #fff);color:#00658a}
+.legal {margin-top:1rem;padding-top:1rem;border-top:1px solid var(--wf-line);color:var(--wf-ink-3);font-size:.7rem;line-height:1.5}
+[data-testid="stMetric"] {border-radius:var(--wf-radius-s);padding:.8rem 1rem;background:var(--wf-card)}
+[data-testid="stProgressBar"] > div > div {background:var(--wf-spectrum)}
+[data-testid="stTabs"] [role=tablist] {gap:4px;padding:5px;border:0;border-radius:999px;background:var(--wf-card);box-shadow:var(--wf-lift);width:fit-content}
+[data-testid="stTabs"] [role=tablist] > :not([role=tab]) {display:none}
+[data-testid="stTab"] {border-radius:999px;padding:.45rem 1.1rem;border:0}
+[data-testid="stTab"] > :not([data-testid=stMarkdownContainer]) {display:none}
+[data-testid="stTab"] p {font-weight:650;color:var(--wf-ink-2)}
+[data-testid="stTab"][aria-selected="true"] {background:var(--wf-spectrum)}
+[data-testid="stTab"][aria-selected="true"] p {color:#fff;font-weight:800}
+.character-dossier {position:relative;min-height:34rem;overflow:hidden;border-radius:var(--wf-radius);
+  background:linear-gradient(180deg, color-mix(in srgb, var(--actor-color) 30%, #fff) 0, #fff 62%)}
+.character-dossier img {width:100%;height:26rem;object-fit:contain;object-position:center bottom}
+.dossier-copy {padding:0 1.3rem 1.3rem;position:relative;z-index:2}
+.dossier-name {color:var(--wf-ink);font-size:1.8rem;font-weight:900}
+.dossier-role {color:var(--actor-color);font-size:.82rem;font-weight:800;filter:saturate(1.4) brightness(.8)}
+.dossier-summary {color:var(--wf-ink-2);font-size:.86rem;line-height:1.65;margin-top:.5rem}
+.official-note {margin-top:.6rem;padding:.55rem .75rem;border-radius:10px;background:var(--wf-wash);color:var(--wf-ink-3);font-size:.72rem;line-height:1.5}
+.comms-shell {padding:1rem;border-radius:var(--wf-radius);background:var(--wf-wash)}
+.comms-head {display:flex;justify-content:space-between;gap:1rem;align-items:center;padding:.2rem .4rem .8rem;border-bottom:1px solid var(--wf-line)}
+.comms-title {color:var(--wf-ink);font-size:.95rem;font-weight:800}
+.comms-live {color:#0a8f5a;font-size:.8rem;font-weight:700}
+.comms-live:before {content:"";display:inline-block;width:.5rem;height:.5rem;margin-right:.4rem;border-radius:50%;background:var(--wf-lime)}
+.comms-round {color:var(--wf-ink-3);font-size:.78rem;font-weight:700;text-align:center;margin:1rem .45rem .5rem}
+.comms-entry {display:grid;grid-template-columns:2.6rem minmax(0,1fr);gap:.7rem;align-items:start;margin:.6rem .25rem}
+.comms-sigil {width:2.6rem;height:2.6rem;display:grid;place-items:center;border-radius:50%;overflow:hidden;font-weight:900;
+  background:color-mix(in srgb, var(--actor-color) 20%, #fff);color:var(--actor-color);box-shadow:0 0 0 2px #fff}
+.comms-sigil img {width:100%;height:100%;object-fit:cover;display:block}
+.comms-meta {display:flex;gap:.55rem;align-items:baseline;margin:0 0 .3rem .2rem}
+.comms-name {color:var(--wf-ink-2);font-size:.8rem;font-weight:800}
+.comms-action {color:var(--wf-ink-3);font-size:.74rem}
+.comms-bubble {width:fit-content;max-width:100%;padding:.7rem .95rem;border-radius:6px 18px 18px 18px;background:#fff;
+  color:var(--wf-ink);font-size:.88rem;line-height:1.6;box-shadow:var(--wf-lift)}
+.comms-narration {margin:.3rem 0 .2rem 3.3rem;padding-left:.75rem;border-left:3px solid var(--wf-gold);color:var(--wf-ink-3);font-size:.78rem;line-height:1.5}
 @media (max-width: 900px) {
-  .mission-stage { grid-template-columns:1fr; min-height:auto; }
-  .mission-art { min-height:22rem; order:-1; }
-  .mission-art img { height:110%; width:100%; right:0; }
-  .mission-copy { padding:2rem 1.35rem 2.4rem; }
-  .mission-title { font-size:clamp(2.3rem,12vw,4rem); }
-  .mission-stage.ai-stage .mission-copy { width:100%; min-height:32rem; padding-top:17rem; }
-  .mission-stage.ai-stage { background-position:66% center; }
+  .mission-copy {width:100%;min-height:auto;padding:12rem 1.4rem 2rem}
+  .mission-stage:after {background:linear-gradient(0deg, rgba(14,16,48,.92) 0, rgba(14,16,48,.55) 55%, rgba(14,16,48,0) 80%)}
 }
-#MainMenu, footer {visibility:hidden;}
 </style>
 """
-st.markdown(CSS, unsafe_allow_html=True)
+
+from companion_ui import media as _brand_media  # noqa: E402  (cached, downscaled WebP)
+from companion_ui import stylesheet as _stylesheet  # noqa: E402
 
 st.sidebar.markdown(
-    '<div class="link-brand"><span>✦</span> WhatIfStarRail</div>'
-    '<div class="link-sub">星铁如果说 · 每一个如果，都值得一条新的轨道。</div>',
+    f'<div class="link-brand"><img src="{_brand_media(str(ROOT / "app" / "assets" / "ui" / "logo.webp"), 480, 90)}" '
+    'alt="星铁如果说 WhatIfStarRail"></div>'
+    '<div class="link-sub">每一个如果，都值得一条新的轨道。</div>',
     unsafe_allow_html=True,
 )
 workspace = st.sidebar.radio("工作台", ["星铁伴游", "多人物模拟"], horizontal=True, key="workspace",
@@ -414,6 +142,8 @@ if workspace == "星铁伴游":
     st.stop()
 
 DB_PATH = simulation_database()
+st.markdown("<style>" + _stylesheet((ROOT / "app" / "companion.css").stat().st_mtime) + "</style>" + SIM_CSS,
+            unsafe_allow_html=True)
 
 import re  # noqa: E402
 
@@ -431,7 +161,7 @@ from astral_agents.simulation.policies import FALLBACK_REASON_LABELS  # noqa: E4
 from astral_agents.storage.repository import ConcurrentRunUpdateError  # noqa: E402
 
 ASSET_DIR = ROOT / "app" / "assets"
-AI_HERO_ART = ASSET_DIR / "ui" / "studio-banner.webp"
+STAGE_ART = ASSET_DIR / "art" / "sim-thalassa.webp"  # the derelict ship, drawn for this project
 OFFICIAL_CHARACTER_URL = "https://hsr.hoyoverse.com/zh-cn/character"
 CHARACTER_MEDIA = {
     "march_7th": {
@@ -605,18 +335,25 @@ def advance_live(run_id: str, rounds: int | None = None) -> None:
     )
 
 
+def crew_face(name: str, sigil: str) -> str:
+    """The official avatar the studio shows for this person, else the scenario's sigil."""
+    from companion_ui import avatar_path
+
+    path = avatar_path(name)
+    return f'<img src="{media_uri(str(path), 96, 85)}" alt="">' if path else html.escape(sigil)
+
+
 def dialogue_feed_markup(records: list, *, limit_rounds: int = 6) -> str:
     action_labels = ACTION_LABELS
     visible = records[-limit_rounds:]
     parts = [
         '<div class="comms-shell"><div class="comms-head">'
-        '<span class="comms-title">ASTRAL EXPRESS / LIVE COMMS</span>'
-        '<span class="comms-live">CHANNEL OPEN</span></div>'
+        '<span class="comms-title">列车频道</span>'
+        '<span class="comms-live">通讯中</span></div>'
     ]
     for record in visible:
         parts.append(
-            f'<div class="comms-round">ROUND {record.round_no:02d} · '
-            f'{len(record.actions)} ACTIVE AGENTS</div>'
+            f'<div class="comms-round">第 {record.round_no} 轮，{len(record.actions)} 人行动</div>'
         )
         if not record.actions:
             parts.append(
@@ -635,7 +372,7 @@ def dialogue_feed_markup(records: list, *, limit_rounds: int = 6) -> str:
             dialogue = public_line(action, record.findings)
             parts.append(
                 f'<div class="comms-entry" style="--actor-color:{profile.color}">'
-                f'<div class="comms-sigil">{profile.sigil}</div><div>'
+                f'<div class="comms-sigil">{crew_face(profile.display_name, profile.sigil)}</div><div>'
                 f'<div class="comms-meta"><span class="comms-name">'
                 f'{html.escape(profile.display_name)}</span>'
                 f'<span class="comms-action">'
@@ -749,13 +486,11 @@ if pending_flash:
 
 selected_run = st.session_state.get("selected_run")
 if not selected_run:
-    ai_hero = media_uri(str(AI_HERO_ART), 1600, 80)
     st.markdown(
         f"""
-        <div class="mission-stage ai-stage" style="background-image:url('{ai_hero}')">
+        <div class="mission-stage" style="background-image:url('{media_uri(str(STAGE_ART), 2400, 80)}')">
           <div class="mission-copy">
-            <div class="mission-code">WhatIfStarRail / 星铁如果说 / 01</div>
-            <div class="mission-title">每个人只看见<br><em>自己的星轨</em></div>
+            <div class="mission-title">每个人只看见<br>自己的星轨</div>
             <div class="mission-sub">{html.escape(st.session_state.get("story_background", bundle.scenario.premise))}</div>
             <div class="status-row">
               <span class="pill ok">✓ 无需 API Key</span>
@@ -770,16 +505,16 @@ if not selected_run:
     )
     col_a, col_b, col_c = st.columns([1.15, 1, 1])
     layers = [
-        ("01 / 公开设定", "不可被模型修改的最小角色事实，均附公开来源。"),
-        ("02 / 场景真相", "只由确定性事件与 reducer 更新的唯一世界状态。"),
-        ("03 / 角色认知", "可能不完整或错误；每条记忆都保留事件来源。"),
+        ("公开设定", "不可被模型修改的最小角色事实，均附公开来源。", "var(--wf-gold)"),
+        ("场景真相", "只由确定性事件与 reducer 更新的唯一世界状态。", "var(--wf-cyan)"),
+        ("角色认知", "可能不完整或错误；每条记忆都保留事件来源。", "var(--wf-pink)"),
     ]
-    for column, (title, copy) in zip(
+    for column, (title, copy, tone) in zip(
         [col_a, col_b, col_c], layers, strict=True
     ):
         with column:
             st.markdown(
-                f'<div class="layer"><div class="layer-title">{title}</div>'
+                f'<div class="layer" style="--tone:{tone}"><div class="layer-title">{title}</div>'
                 f'<div class="layer-copy">{copy}</div></div>',
                 unsafe_allow_html=True,
             )
@@ -809,7 +544,6 @@ if manifest.policy == "llm":
     )
 else:
     llm_pill = f'<span class="pill">{html.escape(POLICY_SHORT.get(manifest.policy, manifest.policy))}</span>'
-himeko_art = media_uri(str(CHARACTER_MEDIA["himeko"]["art"]), 900)
 story_excerpt = " ".join(
     (state.story_background or bundle.scenario.premise).split()
 )
@@ -818,10 +552,9 @@ if len(story_excerpt) > 220:
 
 st.markdown(
     f"""
-    <div class="mission-stage" style="min-height:23rem">
-      <div class="mission-copy" style="padding-block:2.25rem">
-        <div class="mission-code">Mission / {run_code} · Live archive</div>
-        <div class="mission-title" style="font-size:clamp(2.5rem,4.2vw,4.5rem)">{html.escape(bundle.scenario.title)}</div>
+    <div class="mission-stage" style="min-height:21rem;background-image:url('{media_uri(str(STAGE_ART), 2400, 80)}')">
+      <div class="mission-copy" style="min-height:21rem">
+        <div class="mission-title">{html.escape(bundle.scenario.title)}</div>
         <div class="mission-sub">{html.escape(story_excerpt)}</div>
         <div class="status-row">
           <span class="pill {label_class}">● {label}</span>
@@ -831,10 +564,6 @@ st.markdown(
           {llm_pill}
           <span class="pill">种子 {manifest.seed}</span>
         </div>
-      </div>
-      <div class="mission-art" style="min-height:23rem">
-        <img src="{himeko_art}" alt="姬子官方角色立绘" style="height:122%;bottom:-25%">
-        <div class="mission-seal">NAVIGATOR / HIMEKO</div>
       </div>
     </div>
     """,
@@ -876,7 +605,7 @@ with tabs[0]:
         st.write("")
     else:
         st.info("推进首轮后，四名角色的显式对白会在这里按轮次实时展开。")
-    st.markdown('<div class="section-kicker">WORLD PULSE</div>', unsafe_allow_html=True)
+    st.markdown('<div class="section-kicker">世界状态</div>', unsafe_allow_html=True)
     metric_cols = st.columns(5)
     metric_data = [
         ("阶段", state.phase, "状态机当前阶段"),
@@ -1253,7 +982,7 @@ with tabs[3]:
         st.markdown(
             f"""
             <div class="chapter-card">
-              <div class="chapter-no">CHAPTER {index:02d} · ROUND {episode.start_round:02d}–{episode.end_round:02d}</div>
+              <div class="chapter-no">第 {index} 章，第 {episode.start_round}–{episode.end_round} 轮</div>
               <div class="chapter-title">{html.escape(episode.title)}</div>
               <div class="chapter-body">{html.escape(episode.body)}</div>
             </div>

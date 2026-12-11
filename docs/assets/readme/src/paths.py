@@ -14,54 +14,39 @@ from astral_agents.lore import default_lore, path_of
 OUT = ROOT / "docs" / "assets" / "readme" / "paths.webp"
 EVERYTHING = "99.0"  # the README shows the whole map, not one player's progress
 # The game's own order of the paths, with the light of each Aeon's sign in the hero art.
-PATHS = [("destruction", "#ff6b6b"), ("the-hunt", "#5fd4f4"), ("erudition", "#7f9cff"),
-         ("harmony", "#f59ee0"), ("nihility", "#b28cff"), ("preservation", "#ffb85c"),
-         ("abundance", "#6fe3a0"), ("remembrance", "#c7a6ff"), ("elation", "#ff8a7a")]
+PATHS = [("destruction", "#ff4d5e"), ("the-hunt", "#19b8e6"), ("erudition", "#5b7cff"),
+         ("harmony", "#ff5fb8"), ("nihility", "#8b5cf6"), ("preservation", "#ffa41b"),
+         ("abundance", "#2fc874"), ("remembrance", "#a77bff"), ("elation", "#ff6a3d")]
 
 PAGE = """<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><style>
-html, body { margin: 0; width: 1280px; height: 500px; overflow: hidden; }
-body { font-family: "Noto Sans SC", "Microsoft YaHei UI", sans-serif; color: #eef0f7;
-  background: radial-gradient(900px 420px at 50% -60px, #1c2550, transparent 70%), #0a0e20; }
-.stars { position: absolute; inset: 0; background-image: {STARS}; }
-header { position: absolute; left: 56px; right: 56px; top: 40px; display: flex; align-items: baseline; gap: 22px; }
-h1 { margin: 0; font: 800 34px/1 "Noto Serif SC", serif; color: #f6efe0; letter-spacing: .04em; }
-header p { margin: 0; font-size: 15px; color: #8f98b8; }
-header p b { color: #dcc293; font-weight: 600; }
-.map { position: absolute; left: 40px; right: 40px; top: 118px; display: grid; grid-template-columns: repeat(9, 1fr); }
-.path { position: relative; display: flex; flex-direction: column; align-items: center; }
-/* each path's column carries a faint light of its Aeon's colour, nothing more */
-.path::before { content: ""; position: absolute; top: -18px; width: 120px; height: 140px; border-radius: 50%;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--light) 26%, transparent), transparent); }
-.medal { position: relative; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center;
-  background: #0d1430; color: #dcc293; box-shadow: 0 0 0 1px rgba(220, 194, 147, .6), 0 0 0 5px #0a0e20,
-  0 0 0 6px color-mix(in srgb, var(--light) 45%, transparent); }
-.medal svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.path h2 { position: relative; margin: 14px 0 0; font: 700 20px/1 "Noto Serif SC", serif; color: #f1e3c4; letter-spacing: .12em; }
-.aeon { position: relative; margin: 6px 0 0; font-size: 12px; color: #8f98b8; }
-.count { position: relative; margin: 2px 0 12px; font-size: 12px; color: #dcc293; }
-/* the people: a thin rail down the column, faces hung along it */
-.people { position: relative; display: grid; grid-template-columns: repeat(3, 34px); gap: 6px; }
-.people::before { content: ""; position: absolute; left: 50%; top: -8px; bottom: -4px; width: 1px;
-  background: linear-gradient(rgba(220, 194, 147, .45), rgba(220, 194, 147, 0)); }
-.people img { position: relative; width: 34px; height: 34px; border-radius: 50%; background: #121a33;
-  box-shadow: 0 0 0 1.5px #0a0e20, 0 0 0 2.5px rgba(220, 194, 147, .4); }
-footer { position: absolute; left: 56px; bottom: 20px; font-size: 12px; color: #626b8c; }
+html, body { margin: 0; width: 1280px; height: 520px; overflow: hidden; }
+body { font-family: "HarmonyOS Sans SC", "MiSans", "Microsoft YaHei UI", sans-serif; color: #1b1d3a;
+  background: radial-gradient(700px 320px at 88% -40px, rgba(255, 61, 139, .12), transparent 70%),
+              radial-gradient(700px 320px at 12% -40px, rgba(0, 180, 239, .12), transparent 70%), #f5f4fa; }
+header { position: absolute; left: 48px; right: 48px; top: 36px; display: flex; align-items: baseline; gap: 22px; }
+h1 { margin: 0; font-size: 38px; font-weight: 900; line-height: 1.1; letter-spacing: .02em;
+  background: linear-gradient(100deg, #ffad14 0%, #ff3d8b 36%, #7b5cff 68%, #00b4ef 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent; }
+header p { margin: 0; font-size: 15px; color: #474c70; }
+header p b { color: #1b1d3a; font-weight: 800; }
+.map { position: absolute; left: 40px; right: 40px; top: 112px; bottom: 36px; display: grid; grid-template-columns: repeat(9, 1fr); gap: 10px; }
+/* each path a white card, washed at the top with the light of its Aeon's sign */
+.path { display: flex; flex-direction: column; align-items: center; padding: 18px 4px 14px; border-radius: 20px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--light) 22%, #fff) 0, #fff 130px);
+  box-shadow: 0 1px 2px rgba(27, 29, 58, .05), 0 10px 26px rgba(27, 29, 58, .06); }
+.medal { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; color: #fff;
+  background: var(--light); box-shadow: 0 0 0 4px #fff, 0 6px 16px color-mix(in srgb, var(--light) 55%, transparent); }
+.medal svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.path h2 { margin: 14px 0 0; font-size: 20px; font-weight: 900; line-height: 1; letter-spacing: .08em; }
+.aeon { margin: 7px 0 0; font-size: 12px; color: #868aa8; }
+.count { margin: 3px 0 12px; font-size: 12px; font-weight: 800; color: #474c70; }
+.people { display: grid; grid-template-columns: repeat(3, 34px); gap: 6px; }
+.people img { width: 34px; height: 34px; border-radius: 50%; background: #efeef8; box-shadow: 0 0 0 2px #fff, 0 2px 6px rgba(27, 29, 58, .12); }
 </style></head><body>
-<div class="stars"></div>
 {GLYPHS}
 <header><h1>命途星图</h1><p>设定库里有官方头像的 <b>{PEOPLE} 位人物</b>，按各自行于的命途排列。每一位都可以在你看过的剧情里被问一个「如果」。</p></header>
 <div class="map">{COLUMNS}</div>
-<footer>头像来自《崩坏：星穹铁道》官方网站，版权归 HoYoverse 所有；命途徽记为本项目原创线稿。</footer>
 </body></html>"""
-
-
-def stars(n=70, seed=5):
-    import random
-    rng = random.Random(seed)
-    return ", ".join(
-        f"radial-gradient({rng.choice([1, 1, 1.5, 2])}px {rng.choice([1, 1, 1.5, 2])}px at "
-        f"{rng.uniform(0, 100):.1f}% {rng.uniform(0, 100):.1f}%, rgba(232, 236, 255, {rng.uniform(.25, .7):.2f}), transparent)"
-        for _ in range(n))
 
 
 def main():
@@ -84,9 +69,9 @@ def main():
             f'<div class="medal"><svg aria-hidden="true"><use href="#path-{path}"/></svg></div>'
             f'<h2>{name}</h2><p class="aeon">星神 · {rulers.get(path, "？")}</p>'
             f'<p class="count">{len(people)} 人</p><div class="people">{faces}</div></section>')
-    page = (PAGE.replace("{STARS}", stars()).replace("{GLYPHS}", glyphs())
+    page = (PAGE.replace("{GLYPHS}", glyphs())
             .replace("{PEOPLE}", str(sum(len(walkers[p]) for p, _ in PATHS))).replace("{COLUMNS}", "".join(columns)))
-    shoot(page, (1280, 500), OUT)
+    shoot(page, (1280, 520), OUT)
 
 
 if __name__ == "__main__":
