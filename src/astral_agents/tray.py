@@ -1,6 +1,6 @@
 """Tray helper: waits in the notification area and opens the overlay when the game starts.
 
-The overlay holds WebView2 and the OCR model (about 740 MB); waiting all day for the game inside
+The overlay holds WebView2 and the OCR model (about 320 MB private); waiting all day for the game inside
 it would cost that for nothing. This process imports neither. Every ``POLL`` seconds it looks at
 the process list (the same read-only Toolhelp snapshot capture uses, no handle on the game) and
 starts the overlay when the game appears, once per game start: if the player closes the orb while

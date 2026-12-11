@@ -334,7 +334,7 @@ if (-not $env:WHATIF_NO_SHORTCUT) {
 
 Say ''
 Say "装好了。" 'Green'
-Say "打开游戏后，悬浮助手会自己找到字幕位置开始记录；Ctrl+Shift+X 展开面板和人物说话。"
+Say "以后直接开游戏：悬浮球会自己出来，找到字幕位置开始记录；Ctrl+Shift+X 展开面板和人物说话。"
 Say "第一次展开面板时选一个模型服务、粘贴密钥（也可以先离线体验）。"
 if (-not $env:WHATIF_NO_LAUNCH) {
     Start-Process -FilePath $Pythonw -ArgumentList $Overlay -WorkingDirectory $App

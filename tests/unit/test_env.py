@@ -76,3 +76,14 @@ def test_each_windowless_command_writes_its_own_log():
     assert _log_name(["cli.py"]) == "whatifstarrail.log"
     assert _log_name(["cli.py", "tray", "--open"]) == "whatifstarrail-tray.log"
     assert _log_name(["cli.py", "ui", "--background"]) == "whatifstarrail-ui.log"
+
+
+def test_numpy_does_not_reserve_a_buffer_per_cpu_thread():
+    import os
+    import subprocess
+    import sys
+
+    env = {k: v for k, v in os.environ.items() if k != "OPENBLAS_NUM_THREADS"}
+    out = subprocess.run([sys.executable, "-c", "import astral_agents, os; print(os.environ['OPENBLAS_NUM_THREADS'])"],
+                         env=env, capture_output=True, text=True, encoding="utf-8", check=True).stdout
+    assert out.strip() == "1"
