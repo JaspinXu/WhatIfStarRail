@@ -126,7 +126,7 @@ class OverlayApi:
             "node": self._node_view(node) if node and not brief else None,
             "expanded": self._expanded,
             # The player is in the panel (typing, clicking): it must not step aside now.
-            "focused": bool(self._window) and _foreground() == self._own_handle(),
+            "focused": self._focused(),
         }
 
     def _find(self, node_id):
@@ -433,11 +433,17 @@ class OverlayApi:
 
     def release_focus(self):
         """The player sent a message or clicked a button: the game gets the keyboard back."""
-        if self._window and _foreground() == self._own_handle():
+        if self._focused():
             self._give_back()
 
+    def _focused(self):
+        own = self._own_handle() if self._window else None
+        return own is not None and _foreground() == own  # no handle (UAC desktop, tests): not ours
+
     def _give_back(self):
-        target = self._previous_foreground or self._outside
+        # The window most recently in front that was not ours: the player may have switched
+        # to the game after opening the panel over something else.
+        target = self._outside or self._previous_foreground
         if target:
             _focus_handle(target)
 

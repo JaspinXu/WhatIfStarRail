@@ -249,6 +249,7 @@ class CaptureService:
                 if blocker:
                     gate.reset()
                     last = None
+                    failing = choices_failing = None  # "keeps failing" counts only while capture runs
                     if watch:
                         watch.reset()
                     self._stop.wait(profile.interval)
@@ -290,8 +291,8 @@ class CaptureService:
                         choices_failing = choices_failing or time.monotonic()
                         if time.monotonic() - choices_failing > GRAB_GIVE_UP:
                             watch = None  # it keeps failing: subtitles go on without options
-                        else:
-                            watch.reset()
+                        # Otherwise keep the options already on record, as the subtitle gate
+                        # does: a failed grab says nothing about the screen.
                 for item in ((("choice", ended, None, seen, None),) if ended else ()) + (
                         ((decision, frame, mask, seen, gate.serial),) if decision else ()):
                     while not self._stop.is_set():

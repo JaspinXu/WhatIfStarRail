@@ -282,7 +282,9 @@ def path_of(lore: Lore, name: str, progress: str) -> tuple[str, str]:
         return "", ""
     walked = [r for r in entity.relations if r.type in ("follows", "aeon_of") and r.target.startswith("path-")
               and version_key(r.since) <= version_key(progress)]
-    return entity.id, (max(walked, key=lambda r: version_key(r.since)).target.removeprefix("path-") if walked else "")
+    # Same version twice (the Trailblazer): the one listed last is the one walked later.
+    latest = sorted(walked, key=lambda r: version_key(r.since))[-1] if walked else None
+    return entity.id, latest.target.removeprefix("path-") if latest else ""
 
 
 def world_context(branch, *, actor=None, setting="", lore: Lore | None = None,

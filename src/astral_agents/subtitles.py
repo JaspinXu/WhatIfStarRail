@@ -42,8 +42,9 @@ RECHECK, RECHECKS = 0.002, 2
 _CJK = "\\u3400-\\u9fff"  # CJK unified ideographs incl. extension A, as a regex range
 _DOTS = re.compile(rf"(?<=[{_CJK}])\s*[·•・‧.．]+\s*(?=[{_CJK}])")
 _WORD = re.compile(rf"[{_CJK}A-Za-z0-9]")
-# A speaker's whole line can be a pause or a gasp: "……", "——", "？！".
-_PAUSE = re.compile(r"[…—？！?!.。~～]+")
+# A speaker's whole line can be a pause or a gasp: "……", "——", "？！". A lone "。" beside
+# a name is OCR noise, not a line.
+_PAUSE = re.compile(r"[…—？！?!.。~～]*[…—？！?!][…—？！?!.。~～]*")
 # Tutorial hints share the dialogue's centre line ("鼠标右键和键盘Q键可以快速旋转芯片");
 # such a frame is a minigame or menu, not dialogue.
 _UI_HINT = re.compile(r"鼠标|键盘|[左右]键|快捷键|点击屏幕|按住")

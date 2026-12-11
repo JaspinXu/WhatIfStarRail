@@ -141,22 +141,32 @@
     const cast = (state.snap && state.snap.node && state.snap.node.cast) || [];
     const plain = text.replace(/「[^」]*」|“[^”]*”|"[^"]*"/g, "");  // quoted words are not who it is for
     if (state.whatif || (WHATIF_START.test(plain) && !plain.includes("你"))) return { whatif: true };
-    const named = cast.filter((name) => plain.includes(name));
-    if (cast.length > 1 && (named.length > 1 || /大家|你们|各位/.test(plain))) return { actor: GROUP };
+    // A one-character name ("刃") is an everyday word too: it counts only as a call at the start.
+    const hits = cast.filter((name) => ([...name].length > 1 ? plain.includes(name) : plain.startsWith(name)));
+    const named = hits.filter((name) => !hits.some((other) => other !== name && other.includes(name)));
+    // Everyone, or several people named without picking one ("丹恒和三月七怎么看"): a group round.
+    const several = named.length > 1 && !plain.includes("你");
+    if (cast.length > 1 && (/大家|你们|各位/.test(plain) || several)) return { actor: GROUP };
+    const called = named.find((name) => plain.trimStart().startsWith(name));  // "三月七，你还好吗？"
+    if (called) return { actor: called };
+    // Talking about someone to the person in front of you ("你觉得三月七怎么样") stays with them.
+    const facing = state.actor === GROUP ? cast.length > 1 : cast.includes(state.actor);
+    if (plain.includes("你") && facing) return { actor: state.actor };
     if (named.length === 1) return { actor: named[0] };
     return { actor: state.actor };
   }
 
-  // Turn the panel to whoever the message is for, before it goes out.
-  function aim(to) {
+  // Turn the panel to whoever the message is for, and show what was already said with
+  // them here, before the new message goes out.
+  async function aim(to) {
     const whatif = !!to.whatif, actor = whatif ? state.actor : to.actor;
     if (whatif === state.whatif && actor === state.actor) return;
     state.whatif = whatif; state.actor = actor;
     syncComposer();
     const node = state.snap && state.snap.node;
     if (node) renderCast(node.cast, node.speaker);
-    state.threadKey = `${state.nodeId}|${state.actor}|${state.whatif}`;  // this conversation: no reload mid-reply
-    $("thread").replaceChildren(...(whatif ? [] : leadItems(false)));
+    state.threadKey = `${state.nodeId}|${state.actor}|${state.whatif}`;
+    await loadThread();
   }
 
   // ------------------------------------------------------------ polling
@@ -341,7 +351,7 @@
       return;
     }
     if (!state.actor) { renderThreadEmpty(state.snap); return; }
-    if (state.actor === GROUP) { loadGroupThread(); return; }
+    if (state.actor === GROUP) { await loadGroupThread(); return; }
     const key = state.threadKey;
     const chats = await api.chats(state.nodeId, state.actor);
     if (key !== state.threadKey) return;  // the scene, person or mode changed while loading
@@ -436,10 +446,11 @@
   // ------------------------------------------------------------ sending
   async function send(text) {
     text = (text ?? $("input").value).trim();
-    if (!text || state.request || !state.nodeId) return;
+    if (!text || state.request || state.aiming || !state.nodeId) return;
     const to = route(text);
     if (!to.whatif && !to.actor) { flash("这一刻还没有可以对话的人物。想改写剧情，可以写「如果……」。"); return; }
-    aim(to);
+    state.aiming = true;  // loading the earlier conversation: a second Enter must not send twice
+    try { await aim(to); } finally { state.aiming = false; }
     const whatif = state.whatif, actor = state.actor, nodeId = state.nodeId, group = !whatif && actor === GROUP;
     // The page names the request: its first events can arrive before the call below returns.
     const request = `r${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;

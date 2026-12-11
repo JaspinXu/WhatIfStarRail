@@ -358,6 +358,19 @@ def test_the_panel_never_keeps_the_keyboard_from_the_game(tmp_path, offline, mon
     api.release_focus()  # already back in the game: nothing to do
     api.collapse()  # stepping aside while the player plays
     assert focused == [222, 222]
+    # Opened over the browser, then the player went back to the game: sending a message
+    # hands the keyboard to the game, not to the browser that was in front an hour ago.
+    front["hwnd"] = 333
+    api.toggle_panel()
+    front["hwnd"] = 222
+    api.snapshot(brief=True)
+    front["hwnd"] = 111
+    api.release_focus()
+    assert focused[-1] == 222
+    front["hwnd"] = None  # the UAC desktop: no foreground window, and nothing says it is ours
+    api._own = None
+    monkeypatch.setattr("astral_agents.overlay._hwnd", lambda window: None)
+    assert api.snapshot(brief=True)["focused"] is False
 
 
 def test_the_player_resizes_the_panel_and_it_stays_that_size(tmp_path, offline, monkeypatch):
