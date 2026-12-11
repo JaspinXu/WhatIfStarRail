@@ -29,6 +29,45 @@
   };
   const scrollThread = () => { const t = $("thread"); t.scrollTop = t.scrollHeight; };
 
+  // ------------------------------------------------------------ faces
+  const PATHS = { preservation: "存护", destruction: "毁灭", "the-hunt": "巡猎", erudition: "智识", harmony: "同谐",
+                  nihility: "虚无", abundance: "丰饶", remembrance: "记忆", elation: "欢愉", trailblaze: "开拓" };
+  const SVG = "http://www.w3.org/2000/svg";
+  function glyph(path) {
+    const svg = document.createElementNS(SVG, "svg"), use = document.createElementNS(SVG, "use");
+    svg.setAttribute("class", "glyph");
+    svg.setAttribute("aria-hidden", "true");
+    use.setAttribute("href", `#path-${path}`);
+    svg.append(use);
+    return svg;
+  }
+  const faceOf = (name) => ((state.snap && state.snap.node && state.snap.node.faces) || {})[name] || {};
+  // The official avatar with the path as a small badge; no avatar: the path glyph; neither: the first character.
+  function face(name) {
+    const info = faceOf(name), path = PATHS[info.path] ? info.path : "";
+    const b = el("b", "face");
+    b.style.setProperty("--hue", hue(name));
+    if (info.avatar) {
+      const img = el("img");
+      img.src = info.avatar; img.alt = ""; img.decoding = "async";
+      b.classList.add("has-avatar");
+      b.append(img);
+      if (path) { const badge = el("i", "badge"); badge.append(glyph(path)); b.append(badge); }
+    } else if (path) {
+      b.classList.add("has-glyph");
+      b.append(glyph(path));
+    } else {
+      b.textContent = [...name.replace(/^@/, "")][0] || "?";
+    }
+    return b;
+  }
+  // A name with the face in front, when there is a picture to show.
+  function nameTag(node, name) {
+    const info = faceOf(name);
+    if (name && (info.avatar || PATHS[info.path])) node.replaceChildren(face(name), el("span", "", name));
+    else node.textContent = name;
+  }
+
   // ------------------------------------------------------------ orb
   function setupOrb() {
     const orb = $("orb");
@@ -188,7 +227,8 @@
     $("prev").disabled = !node.prev;
     $("next").disabled = !node.next;
     state.nodeId = node.id;
-    $("speaker").textContent = node.kind === "capture" ? node.speaker : node.title;
+    if (node.kind === "capture") nameTag($("speaker"), node.speaker);
+    else $("speaker").textContent = node.title;
     $("line").textContent = node.line;
     const keep = state.actor === GROUP ? node.cast.length > 1 : node.cast.includes(state.actor);
     if (!keep) state.actor = node.cast[0] || null;
@@ -263,7 +303,9 @@
       b.type = "button";
       b.style.setProperty("--hue", hue(name));
       b.setAttribute("aria-pressed", String(name === state.actor));
-      b.append(el("b", "", [...name.replace(/^@/, "")][0] || "?"), el("span", "", name));
+      b.append(face(name), el("span", "", name));
+      const path = PATHS[faceOf(name).path];
+      if (path) b.title = `${name} · 命途「${path}」`;
       b.addEventListener("click", () => { state.actor = name; state.whatif = false; syncComposer(); refresh(); });
       return b;
     }));
@@ -272,7 +314,7 @@
       all.type = "button";
       all.title = `对在场的人一起说，最多 3 人轮流回应：${names.slice(0, 3).join("、")}`;
       all.setAttribute("aria-pressed", String(state.actor === GROUP));
-      all.append(el("b", "", "众"), el("span", "", GROUP));
+      all.append(el("b", "face", "众"), el("span", "", GROUP));
       all.addEventListener("click", () => { state.actor = GROUP; state.whatif = false; syncComposer(); refresh(); });
       nav.append(all);
     }
@@ -381,7 +423,8 @@
     const m = el("div", `msg ${who}` + (earlier ? " is-earlier" : ""));
     if (who === "them") {
       const person = speaker ?? (state.actor === GROUP ? "" : state.actor || "");
-      const name = el("span", "who-name", person), body = el("span", "body", text);
+      const name = el("span", "who-name"), body = el("span", "body", text);
+      nameTag(name, person);
       m.dataset.who = person;
       m.append(name, body);
     } else {
@@ -561,7 +604,7 @@
     }
     const m = body.parentElement;
     m.dataset.who = name;
-    m.querySelector(".who-name").textContent = name;
+    nameTag(m.querySelector(".who-name"), name);
     waitFor(body, `${name}在想`);
     scrollThread();
   }

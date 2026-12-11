@@ -20,6 +20,7 @@ import sys
 import threading
 import time
 import webbrowser
+from functools import lru_cache
 from pathlib import Path
 from uuid import uuid4
 
@@ -42,7 +43,7 @@ from astral_agents.companion import (
     tidy,
 )
 from astral_agents.companion_models import CaptureProfile, IngestEvent
-from astral_agents.lore import glossary
+from astral_agents.lore import branch_progress, default_lore, glossary, path_of
 from astral_agents.screen_owner import covering_program, friendly_name
 from astral_agents.subtitles import grab, ocr_engine, screen_lines
 
@@ -63,6 +64,7 @@ READ_HOTKEY = "Ctrl+Shift+Z"
 SCREEN_LIMIT = 2000
 STUDIO_PORT = 8501
 UI_DIR = Path(__file__).with_name("overlay_ui")
+AVATARS = UI_DIR / "avatars"  # <lore id>.webp, refreshed by scripts/avatars.py
 STREAM_FLUSH = 0.05  # seconds; batch tokens so the page is not flooded with tiny updates
 _REQUEST_ID = re.compile(r"[A-Za-z0-9_-]{6,40}")
 
@@ -150,22 +152,28 @@ class OverlayApi:
         else:  # a fork or continuation: the premise on top, the story readable in the thread
             speaker, line, story = "", *_premise(node["content"])
         lineage = self._path(node["id"])
+        cast = scene_cast(lineage)
+        terms, faces = self._lore_view(node, lineage, [speaker, *cast])
         # Stepping only walks the captured timeline: back to the parent, forward to the next captured line.
         following = (c["id"] for c in self._store.children(node["id"]) if c["kind"] == node["kind"] == "capture")
         return {"id": node["id"], "title": node["title"], "kind": node["kind"],
-                "speaker": speaker, "line": line, "story": story[:STORY_LIMIT], "cast": scene_cast(lineage),
+                "speaker": speaker, "line": line, "story": story[:STORY_LIMIT], "cast": cast, "faces": faces,
                 # A captured choice: the replies not taken are ready-made "what if"s.
                 "options": self._store.capture_options(node["id"]) if node["kind"] == "capture" else [],
-                "terms": self._glossary(node, lineage), "recap": context_window(self._store, lineage)[0],
+                "terms": terms, "recap": context_window(self._store, lineage)[0],
                 "prev": node["parent"], "next": next(following, None)}
 
-    def _glossary(self, node, lineage):
-        key = (node["id"], self._store.setting("lore_progress", ""))
-        terms = self._terms.get(key)
-        if terms is None:  # nodes never change, so one entry per node is enough
-            terms = glossary(lineage, node["content"], setting=key[1])
-            self._terms = {key: terms}  # snapshot() runs on several pywebview threads: return the local
-        return terms
+    def _lore_view(self, node, lineage, names):
+        """(智库 notes, faces) for a node: both need the branch's spoiler progress, computed once."""
+        key = (node["id"], self._store.setting("lore_progress", ""), tuple(names))
+        view = self._terms.get(key)
+        if view is None:  # nodes never change, so one entry per node is enough
+            lore = default_lore()
+            progress = branch_progress(lore, lineage, key[1])
+            view = (glossary(lineage, node["content"], lore=lore, progress=progress),
+                    {name: face(lore, name, progress) for name in names if name})
+            self._terms = {key: view}  # snapshot() runs on several pywebview threads: return the local
+        return view
 
     def chats(self, node_id, actor):
         """This character's conversation along the branch, as the model will see it."""
@@ -531,6 +539,17 @@ class OverlayApi:
         self._service.stop()
         if self._window:
             self._window.destroy()
+
+
+@lru_cache(maxsize=1)
+def _avatars():
+    return frozenset(p.stem for p in AVATARS.glob("*.webp"))
+
+
+def face(lore, name, progress):
+    """What a name chip shows: the official avatar if there is one, and the person's path once revealed."""
+    entity_id, path = path_of(lore, name, progress)
+    return {"avatar": f"avatars/{entity_id}.webp" if entity_id in _avatars() else "", "path": path}
 
 
 def _as_premise(change):

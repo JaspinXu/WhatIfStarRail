@@ -10,6 +10,7 @@ from astral_agents.lore import (
     Relation,
     default_lore,
     infer_progress,
+    path_of,
     world_context,
 )
 
@@ -117,3 +118,13 @@ def test_neighbors_go_both_ways_and_respect_progress(lore):
     assert lore.neighbors(dan_heng, "1.0") == [("follows", hunt, True)]
     late = Lore([entity("a", "甲", relations=(Relation("ally", "b", "2.0"),)), entity("b", "乙")])
     assert late.neighbors(late.entities["a"], "1.0") == []
+
+
+def test_a_path_shows_only_once_the_story_has_revealed_it():
+    lore = Lore([entity("march", "三月七", relations=(Relation("follows", "path-preservation", "1.0"),
+                                                     Relation("follows", "path-the-hunt", "2.6"))),
+                 entity("pom", "帕姆"), entity("xianzhou", "仙舟", type="world")])
+    assert path_of(lore, "三月七", "1.0") == ("march", "preservation")
+    assert path_of(lore, "三月七", "3.0") == ("march", "the-hunt")  # the newest revealed path
+    assert path_of(lore, "帕姆", "3.0") == ("pom", "")
+    assert path_of(lore, "仙舟", "3.0") == ("", "") and path_of(lore, "路人", "3.0") == ("", "")

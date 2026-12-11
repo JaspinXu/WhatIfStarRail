@@ -25,6 +25,8 @@
   --serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STZhongsong", "SimSun", serif;
   /* A rule fading in towards a four-point star, the orb's own star. Used as a mask so
      it takes the colour of whatever it decorates. */
+  /* Faint stars and one star rail behind the moment card (generated: 38 dots, fixed seed). */
+  --stars: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 200' preserveAspectRatio='xMidYMin slice'%3E%3Cg fill='%23e8ecff'%3E%3Ccircle cx='181' cy='112' r='0.9' fill-opacity='0.21'/%3E%3Ccircle cx='342' cy='38' r='1.2' fill-opacity='0.32'/%3E%3Ccircle cx='246' cy='37' r='0.9' fill-opacity='0.26'/%3E%3Ccircle cx='36' cy='162' r='0.5' fill-opacity='0.16'/%3E%3Ccircle cx='158' cy='91' r='1.2' fill-opacity='0.3'/%3E%3Ccircle cx='249' cy='166' r='0.5' fill-opacity='0.07'/%3E%3Ccircle cx='76' cy='48' r='0.5' fill-opacity='0.41'/%3E%3Ccircle cx='131' cy='118' r='0.6' fill-opacity='0.22'/%3E%3Ccircle cx='256' cy='100' r='0.5' fill-opacity='0.23'/%3E%3Ccircle cx='111' cy='200' r='0.5' fill-opacity='0.11'/%3E%3Ccircle cx='126' cy='46' r='0.7' fill-opacity='0.16'/%3E%3Ccircle cx='225' cy='22' r='0.5' fill-opacity='0.49'/%3E%3Ccircle cx='155' cy='192' r='0.5' fill-opacity='0.07'/%3E%3Ccircle cx='371' cy='10' r='0.9' fill-opacity='0.57'/%3E%3Ccircle cx='159' cy='15' r='0.6' fill-opacity='0.48'/%3E%3Ccircle cx='108' cy='17' r='0.7' fill-opacity='0.17'/%3E%3Ccircle cx='164' cy='185' r='0.6' fill-opacity='0.08'/%3E%3Ccircle cx='40' cy='12' r='0.9' fill-opacity='0.24'/%3E%3Ccircle cx='224' cy='89' r='0.6' fill-opacity='0.39'/%3E%3Ccircle cx='308' cy='84' r='0.9' fill-opacity='0.16'/%3E%3Ccircle cx='168' cy='43' r='0.7' fill-opacity='0.45'/%3E%3Ccircle cx='390' cy='119' r='0.5' fill-opacity='0.15'/%3E%3Ccircle cx='158' cy='171' r='1.2' fill-opacity='0.08'/%3E%3Ccircle cx='396' cy='43' r='0.7' fill-opacity='0.15'/%3E%3Ccircle cx='244' cy='166' r='0.9' fill-opacity='0.08'/%3E%3Ccircle cx='36' cy='117' r='0.6' fill-opacity='0.1'/%3E%3Ccircle cx='147' cy='124' r='0.6' fill-opacity='0.3'/%3E%3Ccircle cx='193' cy='115' r='0.9' fill-opacity='0.14'/%3E%3Ccircle cx='62' cy='182' r='1.2' fill-opacity='0.09'/%3E%3Ccircle cx='76' cy='148' r='1.2' fill-opacity='0.11'/%3E%3Ccircle cx='380' cy='176' r='1.2' fill-opacity='0.07'/%3E%3Ccircle cx='19' cy='22' r='1.2' fill-opacity='0.54'/%3E%3Ccircle cx='95' cy='141' r='0.7' fill-opacity='0.16'/%3E%3Ccircle cx='362' cy='98' r='1.2' fill-opacity='0.16'/%3E%3Ccircle cx='288' cy='14' r='0.6' fill-opacity='0.36'/%3E%3Ccircle cx='261' cy='123' r='0.5' fill-opacity='0.16'/%3E%3Ccircle cx='367' cy='41' r='0.5' fill-opacity='0.18'/%3E%3Ccircle cx='165' cy='50' r='0.5' fill-opacity='0.21'/%3E%3C/g%3E%3Cpath d='M-20 150 C 90 70 250 40 420 58' fill='none' stroke='%23dcc293' stroke-opacity='.16' stroke-width='1'/%3E%3Cpath d='M-20 156 C 90 76 250 46 420 64' fill='none' stroke='%23dcc293' stroke-opacity='.07' stroke-width='1'/%3E%3C/svg%3E");
   --flourish: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 10'%3E%3ClinearGradient id='g'%3E%3Cstop offset='0' stop-opacity='0'/%3E%3Cstop offset='1' stop-opacity='.75'/%3E%3C/linearGradient%3E%3Crect y='4.5' width='53' height='1' fill='url(%23g)'/%3E%3Cpath d='M59 .5l1.3 3.2 3.2 1.3-3.2 1.3L59 9.5l-1.3-3.2L54.5 5l3.2-1.3z'/%3E%3C/svg%3E");
   color-scheme: dark;
   font-family: var(--sans);
@@ -70,6 +72,7 @@ button { cursor: pointer; border: 0; background: none; }
   position: relative; display: grid; grid-template-rows: auto auto auto minmax(0, 1fr) auto; height: 100%;
   border: 1px solid var(--rule); border-radius: 12px; overflow: hidden;
   background:
+    var(--stars) no-repeat center top / 100% 220px,
     radial-gradient(130% 260px at 50% 0, rgba(220, 194, 147, .07), transparent 70%),
     linear-gradient(180deg, var(--deck) 0, var(--night) 240px);
 }
@@ -123,6 +126,10 @@ button { cursor: pointer; border: 0; background: none; }
 }
 .moment-speaker::after { transform: scaleX(-1); }
 .moment-speaker:empty { display: none; }
+.moment-speaker .face { width: 30px; height: 30px; font-size: 13px; margin-right: -2px; }
+.moment-speaker .face.has-avatar { box-shadow: 0 0 0 1px var(--night), 0 0 0 2px var(--accent); }
+.moment-speaker .face .badge { width: 14px; height: 14px; }
+.moment-speaker .face .badge .glyph { width: 10px; height: 10px; }
 .moment-line {
   margin: 0 auto; max-width: 28em; font-size: 15px; line-height: 1.75; letter-spacing: .02em; color: var(--text);
   max-height: 7.2em; overflow-y: auto; white-space: pre-wrap; text-wrap: balance;
@@ -177,14 +184,28 @@ button { cursor: pointer; border: 0; background: none; }
   background: var(--deck-2); color: var(--muted); font-size: 12.5px; border: 1px solid transparent;
 }
 .who:hover { color: var(--text); }
-.who b {
-  width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-weight: 600;
-  font-size: 11.5px; color: var(--night); background: hsl(var(--hue) 42% 74%);
+/* A face: the official avatar, else the path glyph, else the first character on the person's own hue. */
+.face {
+  position: relative; width: 24px; height: 24px; flex: none; border-radius: 50%; display: grid; place-items: center;
+  font-weight: 600; font-size: 11.5px; color: var(--night); background: hsl(var(--hue) 42% 74%);
 }
+.face img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
+.face.has-avatar { background: var(--deck); box-shadow: inset 0 0 0 1px rgba(220, 194, 147, .35); }
+.face.has-avatar img { box-shadow: 0 0 0 1px rgba(220, 194, 147, .35); }
+.face.has-glyph { background: var(--deck); color: var(--gold); box-shadow: inset 0 0 0 1px rgba(220, 194, 147, .45); }
+.glyph { width: 64%; height: 64%; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+/* The path as a small medallion on the avatar's rim. */
+.face .badge {
+  position: absolute; right: -3px; bottom: -3px; width: 12px; height: 12px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--night); color: var(--gold); box-shadow: 0 0 0 1px rgba(220, 194, 147, .55);
+}
+.face .badge .glyph { width: 9px; height: 9px; stroke-width: 2.2; }
+.glyphs { position: absolute; width: 0; height: 0; overflow: hidden; }
+.who { padding: 3px 11px 3px 3px; }
 .who[aria-pressed="true"] { color: var(--text); border-color: rgba(220, 194, 147, .7); background: rgba(220, 194, 147, .1); }
-.who.is-speaking b { box-shadow: 0 0 0 2px var(--night), 0 0 0 3px var(--gold); }
+.who.is-speaking .face { box-shadow: 0 0 0 2px var(--night), 0 0 0 3px var(--gold); }
 /* Everyone at once: no hue of its own, a ring instead of a filled initial. */
-.who.is-group b { background: none; color: var(--soft); box-shadow: inset 0 0 0 1px var(--rule-hover); }
+.who.is-group .face { background: none; color: var(--soft); box-shadow: inset 0 0 0 1px var(--rule-hover); }
 
 /* ---------------------------------------------------------- conversation */
 .thread { overflow-y: auto; padding: 8px 12px 14px; display: flex; flex-direction: column; gap: 10px; }
@@ -192,7 +213,9 @@ button { cursor: pointer; border: 0; background: none; }
 .msg.me { align-self: flex-end; background: #222d50; padding: 7px 11px; border-radius: 12px 12px 4px 12px; }
 .msg.me.is-whatif { background: rgba(184, 166, 240, .16); color: var(--lilac-2); }
 .msg.them { align-self: flex-start; }
-.msg.them .who-name { display: block; color: var(--gold); font-size: 12px; margin: 0 0 3px 2px; }
+.msg.them .who-name { display: flex; align-items: center; gap: 6px; color: var(--gold); font-size: 12px; margin: 0 0 4px 2px; }
+.msg.them .who-name .face { width: 20px; height: 20px; font-size: 10px; }
+.msg.them .who-name .face .badge { display: none; }
 .msg.them .body { background: var(--deck-2); padding: 7px 11px; border-radius: 4px 12px 12px 12px; display: block; }
 .msg.is-earlier { opacity: .6; }
 .msg.is-streaming .body::after { content: "▍"; color: var(--gold); animation: blink 1s steps(2) infinite; }

@@ -265,11 +265,24 @@ def branch_progress(lore: Lore, branch, setting: str = "") -> str:
     return infer_progress(lore, texts, setting, names=names)
 
 
-def glossary(branch, text, *, setting="", lore: Lore | None = None, limit=6) -> list[dict]:
+def glossary(branch, text, *, setting="", lore: Lore | None = None, limit=6, progress=None) -> list[dict]:
     """In-game 智库: notes on what ``text`` names, for a player who has seen ``branch``."""
     lore = lore if lore is not None else default_lore()
-    progress = branch_progress(lore, branch, setting)
+    progress = progress or branch_progress(lore, branch, setting)
     return [lore.note(e, progress) for e in lore.link(text) if e.known(progress)][:limit]
+
+
+def path_of(lore: Lore, name: str, progress: str) -> tuple[str, str]:
+    """(entity id, path without the ``path-`` prefix) of a person or an Aeon.
+
+    The path only once the story has revealed it: some people change paths later on.
+    """
+    entity = lore.find(name)
+    if not entity or entity.type not in ("character", "aeon"):
+        return "", ""
+    walked = [r for r in entity.relations if r.type in ("follows", "aeon_of") and r.target.startswith("path-")
+              and version_key(r.since) <= version_key(progress)]
+    return entity.id, (max(walked, key=lambda r: version_key(r.since)).target.removeprefix("path-") if walked else "")
 
 
 def world_context(branch, *, actor=None, setting="", lore: Lore | None = None,

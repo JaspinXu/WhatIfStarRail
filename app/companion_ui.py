@@ -31,7 +31,8 @@ from astral_agents.companion import (
     tidy,
 )
 from astral_agents.companion_models import CaptureProfile, CharacterCard, StoryArchive
-from astral_agents.lore import RELATION_NAMES, TYPE_LABELS, branch_progress, default_lore
+from astral_agents.lore import RELATION_NAMES, TYPE_LABELS, branch_progress, default_lore, path_of
+from astral_agents.overlay import AVATARS
 from astral_agents.screen_owner import covering_program, friendly_name
 from astral_agents.sillytavern import character_card, world_info
 from astral_agents.subtitles import screen
@@ -99,6 +100,24 @@ def portrait_path(name):
     slug = PORTRAITS.get(name)
     path = ROOT / "app/assets/characters" / f"{slug}.png" if slug else None
     return path if path and path.exists() else None
+
+
+def avatar_path(name):
+    """The official avatar the overlay shows for anyone in the lore (no full portrait needed)."""
+    entity = default_lore().find(name)
+    path = AVATARS / f"{entity.id}.webp" if entity else None
+    return path if path and path.exists() else None
+
+
+def picture(name, side):
+    """A full portrait if there is one, else the round avatar, else the first character."""
+    portrait = portrait_path(name)
+    if portrait:
+        return f'<img src="{media(str(portrait), side)}" alt="{esc(name)}">'
+    avatar = avatar_path(name)
+    if avatar:
+        return f'<img class="face" src="{media(str(avatar), 96)}" alt="{esc(name)}">'
+    return f'<div class="initial">{esc(name[:1])}</div>'
 
 
 def voice_path(name):
@@ -266,7 +285,7 @@ def sidebar(store, nodes, by_id):
 
 
 def hero():
-    art = media(str(ROOT / "app/assets/ui/march-comm-hero-v1.png"), 1280, 78)
+    art = media(str(ROOT / "app/assets/ui/star-rail-paths.webp"), 1280, 80)
     st.markdown("<style>.workbench-hero:before{background-image:linear-gradient(90deg,#10172b 0%,#121a2fee 38%,"
                 "#121a2f55 70%,#121a2f10 100%),url('" + art + "')}</style>", unsafe_allow_html=True)
     st.markdown('<div class="workbench-hero">'
@@ -688,7 +707,7 @@ def character_chat(store, node, live):
         card = store.card(actor)
         section("CROSS-SCREEN / 跨屏通讯", "与 " + actor + " 的对话",
                 card["voice"][:120] if card and card["voice"] else "")
-        avatar = portrait_path(actor)
+        avatar = portrait_path(actor) or avatar_path(actor)
         avatar_uri = media(str(avatar), 96) if avatar else "✦"
         history = store.chats(node["id"], actor)
         empty = st.empty()
@@ -732,8 +751,7 @@ def character_chat(store, node, live):
 
 
 def persona_card(store, actor, card, live):
-    portrait = portrait_path(actor)
-    img = f'<img src="{media(str(portrait), 420)}" alt="{esc(actor)}">' if portrait else ""
+    img = picture(actor, 420) if portrait_path(actor) or avatar_path(actor) else ""
     identity = card["identity"][:160] if card else "尚未建立角色卡，可在「角色档案」补充。"
     st.markdown(f'<div class="persona tall">{img}<div class="persona-name">{esc(actor)}</div><p>{esc(identity)}</p>'
                 f'<span class="tag">{"在线模型" if live else "离线预演"}</span></div>', unsafe_allow_html=True)
@@ -750,9 +768,7 @@ def character_editor(store):
     cards = store.cards()
     cols = st.columns(4 if len(cards) >= 4 else max(len(cards), 1))
     for index, card in enumerate(cards):
-        portrait = portrait_path(card["name"])
-        img = f'<img src="{media(str(portrait), 300)}" alt="{esc(card["name"])}">' if portrait else \
-            f'<div class="initial">{esc(card["name"][:1])}</div>'
+        img = picture(card["name"], 300)
         with cols[index % len(cols)]:
             st.markdown(f'<div class="persona">{img}<div class="persona-name">{esc(card["name"])}</div>'
                         f'<p>{esc(card["identity"][:110])}</p><span class="tag">可编辑角色卡</span></div>',
@@ -822,7 +838,13 @@ def lore_atlas(store, node):
     left, right = st.columns([2, 3], gap="large")
     note = lore.note(entity, progress, voice=True)
     with left, st.container(border=True):
-        st.markdown(f"**{esc(entity.name)}** · {note['kind']} · {entity.since} 起" + (f" · {esc(entity.en)}" if entity.en else ""))
+        _, path = path_of(lore, entity.id, progress)
+        walks = f" · 命途「{lore.find('path-' + path).name}」" if path else ""
+        avatar = avatar_path(entity.id)
+        face = f'<img class="atlas-face" src="{media(str(avatar), 96)}" alt="">' if avatar else ""
+        st.markdown(f'<div class="atlas-head">{face}<div><b>{esc(entity.name)}</b> · {note["kind"]}{walks}'
+                    f' · {entity.since} 起' + (f" · {esc(entity.en)}" if entity.en else "") + "</div></div>",
+                    unsafe_allow_html=True)
         st.write(note["note"])
         if note.get("voice"):
             st.caption("说话方式：" + note["voice"])

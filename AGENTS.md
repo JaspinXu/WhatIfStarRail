@@ -45,7 +45,7 @@ src/astral_agents/
   companion_models.py       节点、归档、角色卡、接入契约（Pydantic）
   capture_service.py        采样线程（遮挡检查 → 截图 → 掩码门控 → 选项检测）+ 识别线程（队列 → OCR → 提交）；ProcessLock 保证每个故事库只有一个采集器
   overlay.py                悬浮助手：OverlayApi（页面可调用的方法）、pywebview 窗口、截屏排除、RegisterHotKey
-  overlay_ui/               悬浮助手页面（index.html / style.css / app.js），作为 package-data 打包
+  overlay_ui/               悬浮助手页面（index.html / style.css / app.js，命途徽记的 SVG 精灵在 index.html）与 avatars/（<设定库 id>.webp），作为 package-data 打包
   lore.py                   设定库：载入与校验、实体链接、按版本防剧透、world_notes 与智库条
   sillytavern.py            设定库按进度导出 SillyTavern 世界书 / Character Card V2
   lore/                     设定库数据（约 250 条 YAML，格式见 lore/SCHEMA.md），作为 package-data 打包
@@ -58,6 +58,8 @@ evals/companion_cases.yaml  伴游评测用例
 prompts/character_decision/ 模拟器角色决策提示词（按版本号存文件）
 scenarios/sealed_transport/ 内置原创场景
 tests/unit|integration|ui   pytest；ui 用 streamlit AppTest
+scripts/avatars.py          从官方角色页接口刷新头像（新版本加了人物后重跑）
+docs/assets/readme/src/     README 配图的生成脚本（hero / paths / overlay，共用 render.py：真实数据 + 无头 Edge）
 .github/workflows/ci.yml    CI：ruff + pytest，Windows/Linux × 3.11/3.15，另加 Windows 3.13 装全部 extras
 docs/                       使用指南、架构、评测、版本记录
 ```
@@ -113,7 +115,8 @@ docs/                       使用指南、架构、评测、版本记录
 - **消息自己决定去向**（`route`）：以「如果 / 假如 / 要是 / 假设 / 倘若 / 万一」开头且引号外没有「你」→ 写分支，写完回到聊天；提到一个场景人物 → 和 TA 说；提到两个以上或「大家 / 你们 / 各位」→ 群聊；否则不变。只看字面，不调用模型；点名牌和「如果」开关照样能手动选。
 - 面板大小：右下角 `.grip` 拖动调用 `resize_start` / `resize_by` / `resize_end`，宽 `MIN_PANEL_WIDTH`–`MAX_PANEL_WIDTH`，存进 `overlay_panel` 设置；存过高度时不再用字幕区上沿限高（玩家主动选的）。
 - 朗读和分享卡在 v0.8.0 按试玩意见删掉了（系统语音难听、逐人配音工作量太大；分享卡没人用），不要加回来。
-- README 的悬浮助手配图由 `python docs/assets/readme/src/overlay.py` 生成（真实页面 + 演示数据 + 无头 Edge），界面改了就重新生成；演示台词是原创的，不要换成游戏台词。
+- README 的悬浮助手配图由 `python docs/assets/readme/src/overlay.py` 生成（真实页面 + 演示数据 + 无头 Edge），界面改了就重新生成；演示台词是原创的，不要换成游戏台词。头图（`hero.py`）和命途星图（`paths.py`）同样由脚本生成：头像或设定库变了就重跑。
+- 人物的面孔（`face`）：头像来自官方角色页的公开接口（`scripts/avatars.py`，只收设定库里有的人，同一人只取最早的形态，联动角色不收），来源与非商业说明写在 `app/assets/README.md`，新增素材要同步写进去。命途徽记是原创线稿，不要换成游戏图标。命途由 `lore.path_of` 按进度揭示（`follows` 的 `since`），和智库条共用一次 `branch_progress`（`_lore_view` 按节点缓存）。命途只用徽记形状表达，不给命途配颜色。
 
 **设定库**（详见 docs/lore.zh-CN.md）
 - 只写自己的话：不收录台词、不复制介绍段落，和出处原文连续相同超过 11 字就要改写（专有名词除外）。每条实体的 `sources` 写实际核对过的页面；BWIKI 拦截脚本直接抓取，用已登录的 Chrome 核对。
@@ -148,9 +151,9 @@ docs/                       使用指南、架构、评测、版本记录
 - 仓库保持干净：不提交临时脚本、评测原始输出、数据库、截图等过程文件；`runs/`、`exports/` 只保留 `.gitkeep`。
 - 根目录 `CLAUDE.md` 只有一行 `@AGENTS.md`，规则都写在本文件。会话结束前更新本文件的「当前状态」，较长的历史写进 `docs/changelog.zh-CN.md`。
 
-## 当前状态（v0.8.0）
+## 当前状态（v0.9.0）
 
-- 已发 GitHub Release v0.8.0「专注主线」：按第一次星铁实机试玩（[docs/playtest.zh-CN.md](docs/playtest.zh-CN.md)）的意见改焦点、注意力、大小、自动分流、「……」、读画面版面、截屏失败重试，删掉朗读和分享卡。上一版 v0.7.0「大家一起聊」加了群聊（提示词 v8）。版本号只有 `pyproject.toml` 和 `astral_agents.__version__` 两处，`test_version_matches_pyproject` 保证一致，工作室侧栏从 `__version__` 读取。之后的改动记在 changelog 的「未发布」一节，升版本号时一起发版（tag + 中文发版说明，格式照 v0.4.0 / v0.6.0）。
+- 已发 GitHub Release v0.9.0「群星」：人物头像与命途徽记（悬浮助手、工作室）、星轨插画、README 头图与命途星图。上一版 v0.8.0「专注主线」：按第一次星铁实机试玩（[docs/playtest.zh-CN.md](docs/playtest.zh-CN.md)）的意见改焦点、注意力、大小、自动分流、「……」、读画面版面、截屏失败重试，删掉朗读和分享卡。版本号只有 `pyproject.toml` 和 `astral_agents.__version__` 两处，`test_version_matches_pyproject` 保证一致，工作室侧栏从 `__version__` 读取。之后的改动记在 changelog 的「未发布」一节，升版本号时一起发版（tag + 中文发版说明，格式照 v0.4.0 / v0.6.0）。
 
 - 悬浮助手：悬浮球 + 侧边面板（左侧、字幕上方，可调大小）、跟随字幕、‹ › / ← → 翻看前几句、场景人物、流式对话、「大家」群聊、消息自动分流、一键「如果」（分支故事在对话区完整显示，没选的选项是快捷按钮）、读一下画面（可撤销）、智库条、前情提要、截屏排除、两个热键、进程锁、不拿键盘、剧情走几句自动收起。
 - 采集：三次实机试玩 + 端到端回放（docs/capture-eval.zh-CN.md）；第三次约 2 小时 12 分钟、1485 句，对话框里漏采不到 1%。采样与识别分线程、选项采集（8/8）、名字纠错（说话人 93/178 → 170/170）、分页合并、界面标签过滤；两段录像按录制节奏走完整流程，存下的句子 37/38、26/26，每句 0.5 秒连点 36/38、25/26。OCR 单线程。

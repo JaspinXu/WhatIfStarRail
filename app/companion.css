@@ -41,7 +41,7 @@ h1,h2,h3 {letter-spacing:.01em}
  border-radius:20px;min-height:150px;padding:22px 32px;background:#172039;margin-bottom:14px;
  box-shadow:0 18px 50px #0006}
 .workbench-hero:before {content:'';position:absolute;z-index:-1;inset:0;
- background-color:#172039;background-size:cover;background-position:right 30%}
+ background-color:#172039;background-size:cover;background-position:right 42%}
 .workbench-hero:after {content:'';position:absolute;z-index:-1;left:0;right:0;bottom:0;height:2px;
  background:linear-gradient(90deg,var(--wf-gold),var(--wf-cyan) 40%,transparent 75%)}
 .workbench-hero .kicker {color:var(--wf-gold);font-size:.7rem;letter-spacing:.2em;font-weight:700}
@@ -141,6 +141,9 @@ div[data-testid=stGraphVizChart] {display:flex;justify-content:center;overflow-x
 .persona img, .persona .initial {float:right;height:120px;width:84px;object-fit:cover;object-position:top;border-radius:10px;margin-left:12px}
 .persona .initial {display:flex;align-items:center;justify-content:center;font-size:2rem;color:var(--wf-gold);background:#0e1528}
 .persona.tall img {height:170px;width:120px}
+.persona img.face, .persona.tall img.face {height:84px;width:84px;border-radius:50%;box-shadow:0 0 0 2px #0e1528,0 0 0 3px var(--wf-gold)}
+.atlas-head {display:flex;align-items:center;gap:12px;margin-bottom:6px}
+.atlas-head img {width:52px;height:52px;border-radius:50%;box-shadow:0 0 0 2px #0e1528,0 0 0 3px var(--wf-gold)}
 .persona-name {font-size:1.02rem;font-weight:720;color:var(--wf-text);margin:0 0 6px}
 .persona p {color:#aebdd4!important;font-size:.78rem;line-height:1.7}
 .pill {display:inline-block;font-size:.66rem;padding:1px 8px;border-radius:10px;margin-left:6px;vertical-align:middle}
