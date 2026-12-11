@@ -175,7 +175,9 @@ class Screen:
         return frame(self.script.pop(0) if len(self.script) > 1 else self.script[0])
 
 
-def wait_until(condition, timeout=6):
+def wait_until(condition, timeout=30):
+    """Generous on purpose: it returns as soon as the condition holds (a few seconds here), but a
+    busy CI runner has stalled for over 6 s. 150 runs under 48-way load never lost a line."""
     import time
 
     deadline = time.monotonic() + timeout
@@ -201,7 +203,7 @@ def test_worker_reads_each_line_once_and_saves_it(tmp_path, monkeypatch):
     service = CaptureService(tmp_path / "lines.sqlite", Screen(1, 1, 1, 1, 2, 2, 2, 0, 0, 3), read)
     try:
         service.start(fast_profile())
-        assert wait_until(lambda: service.status()["saved"] == 3)
+        assert wait_until(lambda: service.status()["saved"] == 3), [n["content"] for n in service.store.nodes()]
         nodes = service.store.nodes()
         assert [n["content"] for n in nodes] == [LINES[1].text, LINES[2].text, LINES[3].text]
         assert "三月七" in nodes[0]["cast"] and "丹恒" in nodes[1]["cast"]
@@ -249,7 +251,7 @@ def test_a_screen_grab_that_fails_for_a_moment_does_not_stop_capture(tmp_path, m
     service = CaptureService(tmp_path / "flaky.sqlite", flaky, lambda image: LINES[int(image[0, 0, 0])])
     try:
         service.start(fast_profile())
-        assert wait_until(lambda: service.status()["saved"] == 2, timeout=8)
+        assert wait_until(lambda: service.status()["saved"] == 2)
         assert service.status()["state"] == "running" and not service.status()["error"]
     finally:
         service.close()
@@ -266,7 +268,7 @@ def test_lines_clicked_through_faster_than_ocr_are_all_saved(tmp_path, monkeypat
     service = CaptureService(tmp_path / "fast.sqlite", Clock(.75, 1, 2, 3, 0), read)
     try:
         service.start(fast_profile())
-        assert wait_until(lambda: service.status()["saved"] == 3, timeout=12)
+        assert wait_until(lambda: service.status()["saved"] == 3)
         assert [n["content"] for n in service.store.nodes()] == [LINES[n].text for n in (1, 2, 3)]
     finally:
         service.close()
@@ -299,7 +301,7 @@ def test_a_fuller_frame_replaces_its_half_line_while_it_waits_for_ocr(tmp_path, 
     service = CaptureService(tmp_path / "typed.sqlite", Player(), read)
     try:
         service.start(fast_profile())
-        assert wait_until(lambda: service.status()["saved"] == 3, timeout=12)
+        assert wait_until(lambda: service.status()["saved"] == 3), [n["content"] for n in service.store.nodes()]
         assert [n["content"] for n in service.store.nodes()] == [said[n].text for n in (1, 5, 2)]
     finally:
         service.close()
@@ -327,7 +329,7 @@ def test_a_line_whose_first_frame_read_empty_is_read_again(tmp_path, monkeypatch
     service = CaptureService(tmp_path / "faded.sqlite", Player(), read)
     try:
         service.start(fast_profile())
-        assert wait_until(lambda: service.status()["saved"] == 3, timeout=8)
+        assert wait_until(lambda: service.status()["saved"] == 3), [n["content"] for n in service.store.nodes()]
         assert [n["content"] for n in service.store.nodes()] == [said[n].text for n in (1, 5, 2)]
     finally:
         service.close()
@@ -349,7 +351,7 @@ def test_shimmer_on_a_line_read_in_full_costs_no_ocr(tmp_path, monkeypatch):
     service = CaptureService(tmp_path / "shimmer.sqlite", Player(), read)
     try:
         service.start(fast_profile())
-        assert wait_until(lambda: service.status()["saved"] == 2, timeout=8)
+        assert wait_until(lambda: service.status()["saved"] == 2)
         assert reads == [1, 2]
     finally:
         service.close()
@@ -374,7 +376,7 @@ def test_lines_on_screen_for_one_sample_each_are_still_saved(tmp_path, monkeypat
     service = CaptureService(tmp_path / "quick.sqlite", Player(), lambda image: said[int(image[0, 0, 0])])
     try:
         service.start(fast_profile())
-        assert wait_until(lambda: service.status()["saved"] == 4, timeout=8)
+        assert wait_until(lambda: service.status()["saved"] == 4)
         assert [n["content"] for n in service.store.nodes()] == [said[n].text for n in (1, 2, 4, 5)]
     finally:
         service.close()

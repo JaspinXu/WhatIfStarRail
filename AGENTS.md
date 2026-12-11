@@ -157,6 +157,7 @@ docs/                       使用指南、架构、评测、版本记录
 - 提交前跑 `python -m pytest -q` 与 `python -m ruff check .`，两者都要干净。
 - CI（`.github/workflows/ci.yml`）在每次推送 `main` 和每个 PR 上跑 ruff 与 pytest：Ubuntu / Windows × Python 3.11 / 3.15，装依赖范围内的**最新版本**；Windows 3.13 那组另装 `capture`、`overlay`，装不上（版本范围没有可用的包）会直接变红；推送后用 `gh run watch` 看结果，红了先修再做别的。
 - CI 故意不设 `PYTHONUTF8`：Windows runner 是 cp1252，能暴露依赖 UTF-8 默认值的读写。读写文本文件一律显式写 `encoding="utf-8"`（ruff `PLW1514` 把关；`import httpx` 由 `TID251` 拦下）。页面里的消息分流 `route` 由 `test_overlay_route.py` 用 Node 跑真实函数测（没有 Node 时跳过，CI 的 runner 自带）。
+- 采集测试用 `wait_until` 等后台线程（默认 30 秒，满足就返回）：GitHub 的 Windows runner 偶尔卡住 6 秒以上，不要再给单个测试设短超时；断言信息带上已存的台词，真漏句时一眼能看出。
 - CLI 入口是 `astral_agents.cli:main`（不是 `app`）：它先把无法编码中文的 stdout/stderr 切到 UTF-8，再交给 Click，否则英文 Windows 上重定向输出或 `--help` 会崩。
 - 页面改动要在浏览器里实际打开看（`whatifstarrail ui`，访问 `http://127.0.0.1:8501/?mode=companion`），不要只信 AppTest。
 - 用临时数据库验证时，设置 `ASTRAL_COMPANION_DATABASE` / `ASTRAL_DATABASE` 指到仓库外，别污染 `runs/`。相对路径会以项目根目录为准。
