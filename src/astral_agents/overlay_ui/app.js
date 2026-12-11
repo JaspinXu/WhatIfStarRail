@@ -742,6 +742,7 @@
             again.addEventListener("click", openSetup);
             body.append(again);
           }
+          scrollThread();  // the reason and its button in view
         } else flash(payload);
       }
     },

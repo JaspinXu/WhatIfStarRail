@@ -814,7 +814,7 @@ def character_chat(store, node, live):
                         answer = write_stream(stream_generate(store, node["id"], question, actor=actor, live=live),
                                               actor + " 正在回应…")
                     except Exception as exc:
-                        st.error(describe_error(exc) + " 记录未写入。")
+                        st.error(describe_error(exc) + " 这次没有保存任何内容。")
                     else:
                         store.chat(node["id"], actor, question, tidy(answer))
     with right:

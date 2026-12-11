@@ -246,7 +246,7 @@ class OverlayApi:
             try:
                 target(request, *args)
             except Exception as exc:
-                self._emit("error", request, describe_error(exc) + " 记录未写入。")
+                self._emit("error", request, describe_error(exc) + " 这次没有保存任何内容。")
             finally:
                 self._busy.release()
 

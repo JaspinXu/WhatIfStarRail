@@ -190,7 +190,7 @@ def test_generation_errors_are_reported_not_saved(tmp_path, offline, monkeypatch
     monkeypatch.setattr("astral_agents.overlay.stream_generate", broken)
     assert api.ask(second, "蒂玛·声波", "在吗？")["ok"]
     assert recorder.finished.wait(5)
-    assert recorder.events[-1][0] == "error" and "记录未写入" in recorder.events[-1][2]
+    assert recorder.events[-1][0] == "error" and "没有保存" in recorder.events[-1][2]
     assert api.chats(second, "蒂玛·声波") == []
 
 
