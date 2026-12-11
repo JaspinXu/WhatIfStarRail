@@ -6,11 +6,11 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 import pytest
 
-from astral_agents.capture_service import CaptureService, _revealing
+from astral_agents.capture_service import CaptureService, replay_session
 from astral_agents.companion import StoryStore
 from astral_agents.companion_models import CaptureProfile, CharacterCard, IngestEvent
 from astral_agents.screen_owner import covering_program, probe_points, region_owners
-from astral_agents.subtitles import Subtitle
+from astral_agents.subtitles import Subtitle, extends
 
 
 def event(**overrides):
@@ -221,6 +221,122 @@ def test_lines_clicked_through_faster_than_ocr_are_all_saved(tmp_path, monkeypat
         service.close()
 
 
+def typed(marker, width):
+    image = np.zeros((40, 100, 3), np.uint8)
+    image[10:30, :width] = 255
+    image[0, 0] = marker
+    return image
+
+
+def test_a_fuller_frame_replaces_its_half_line_while_it_waits_for_ocr(tmp_path, monkeypatch):
+    import time
+
+    monkeypatch.setattr("astral_agents.subtitles.HOLD", .3)
+    said = {1: LINES[1], 4: Subtitle("三月七", "我们去"), 5: Subtitle("三月七", "我们去观景车厢吧。"), 2: LINES[2]}
+    # The typewriter paused on "我们去" and then printed two more characters: the mask moved
+    # by less than NEW. OCR is busy with the line before, so the half line is still queued.
+    script = [typed(1, 24)] * 2 + [typed(4, 50)] * 2 + [typed(5, 52)] * 2 + [typed(2, 90)]
+
+    class Player:
+        def __call__(self):
+            return script.pop(0) if len(script) > 1 else script[0]
+
+    def read(image):
+        time.sleep(1.2)
+        return said[int(image[0, 0, 0])]
+
+    service = CaptureService(tmp_path / "typed.sqlite", Player(), read)
+    try:
+        service.start(fast_profile())
+        assert wait_until(lambda: service.status()["saved"] == 3, timeout=12)
+        assert [n["content"] for n in service.store.nodes()] == [said[n].text for n in (1, 5, 2)]
+    finally:
+        service.close()
+
+
+def test_a_line_whose_first_frame_read_empty_is_read_again(tmp_path, monkeypatch):
+    # The box fades in: its first still frame already holds most of the text pixels, but OCR
+    # reads nothing in it; the clear frame after it differs by less than NEW, and it is gone
+    # before that OCR finishes. Seen in both recordings, where whole lines were lost this way.
+    import time
+
+    monkeypatch.setattr("astral_agents.subtitles.HOLD", .3)
+    said = {1: LINES[1], 4: Subtitle("", ""), 5: Subtitle("三月七", "我们去观景车厢吧。"), 2: LINES[2]}
+    script = [typed(1, 24)] * 2 + [typed(4, 50)] * 2 + [typed(5, 52)] * 2 + [typed(2, 90)]
+
+    class Player:
+        def __call__(self):
+            return script.pop(0) if len(script) > 1 else script[0]
+
+    def read(image):
+        marker = int(image[0, 0, 0])
+        time.sleep(.8 if marker == 4 else 0)
+        return said[marker]
+
+    service = CaptureService(tmp_path / "faded.sqlite", Player(), read)
+    try:
+        service.start(fast_profile())
+        assert wait_until(lambda: service.status()["saved"] == 3, timeout=8)
+        assert [n["content"] for n in service.store.nodes()] == [said[n].text for n in (1, 5, 2)]
+    finally:
+        service.close()
+
+
+def test_shimmer_on_a_line_read_in_full_costs_no_ocr(tmp_path, monkeypatch):
+    monkeypatch.setattr("astral_agents.subtitles.HOLD", .3)
+    script = [typed(1, 24)] * 2 + [typed(1, 26)] * 3 + [typed(2, 90)] * 2
+    reads = []
+
+    class Player:
+        def __call__(self):
+            return script.pop(0) if len(script) > 1 else script[0]
+
+    def read(image):
+        reads.append(int(image[0, 0, 0]))
+        return LINES[reads[-1]]
+
+    service = CaptureService(tmp_path / "shimmer.sqlite", Player(), read)
+    try:
+        service.start(fast_profile())
+        assert wait_until(lambda: service.status()["saved"] == 2, timeout=8)
+        assert reads == [1, 2]
+    finally:
+        service.close()
+
+
+def spot(marker, start):
+    image = np.zeros((40, 100, 3), np.uint8)
+    image[10:30, start:start + 24] = 255
+    image[0, 0] = marker
+    return image
+
+
+def test_lines_on_screen_for_one_sample_each_are_still_saved(tmp_path, monkeypatch):
+    monkeypatch.setattr("astral_agents.subtitles.HOLD", .3)
+    said = {1: LINES[1], 2: LINES[2], 4: Subtitle("三月七", "走吧，去观景车厢。"), 5: LINES[3]}
+    script = [spot(1, 0)] * 2 + [spot(2, 30), spot(4, 60)] + [spot(5, 10)] * 3
+
+    class Player:
+        def __call__(self):
+            return script.pop(0) if len(script) > 1 else script[0]
+
+    service = CaptureService(tmp_path / "quick.sqlite", Player(), lambda image: said[int(image[0, 0, 0])])
+    try:
+        service.start(fast_profile())
+        assert wait_until(lambda: service.status()["saved"] == 4, timeout=8)
+        assert [n["content"] for n in service.store.nodes()] == [said[n].text for n in (1, 2, 4, 5)]
+    finally:
+        service.close()
+
+
+def test_a_recorded_session_replays_through_the_whole_pipeline():
+    script = [1, 1, 2, 2, 3, 3]
+    lines, status, peak = replay_session([i * .3 for i in range(len(script))], lambda i: frame(script[i]),
+                                         read_frame=lambda image: LINES[int(image[0, 0, 0])], tail=.5)
+    assert lines == [LINES[n].text for n in (1, 2, 3)]
+    assert status["state"] == "stopped" and peak >= 0
+
+
 def test_a_frame_the_typewriter_is_still_printing_is_skipped_when_a_fuller_one_waits():
     line = np.zeros((10, 40), bool)
     line[2:8, :10] = True
@@ -228,11 +344,21 @@ def test_a_frame_the_typewriter_is_still_printing_is_skipped_when_a_fuller_one_w
     more[2:8, 10:20] = True
     other = np.zeros((10, 40), bool)
     other[2:8, 22:30] = True
-    assert _revealing(line, more)
-    assert not _revealing(more, line) and not _revealing(line, other) and not _revealing(line, line)
+    assert extends(line, more)
+    assert not extends(more, line) and not extends(line, other) and not extends(line, line)
+    # Seen in a full-screen recording: scenery lit above the box in both frames, and a
+    # longer next line whose glyphs overlap the short one at half resolution.
+    band = np.zeros((10, 40), bool)
+    band[0, :] = True
+    short, longer = band.copy(), band.copy()
+    short[4:8, 2:12:2] = True
+    longer[4:8, 3:30:2] = True
+    longer[4:8, 2:10:2] = True
+    assert (short & ~longer).sum() <= 0.1 * short.sum()  # the old containment test was fooled
+    assert not extends(short, longer)
 
 
-def test_worker_never_saves_a_frame_read_after_stop(tmp_path):
+def test_frames_seen_before_stop_are_still_read(tmp_path):
     entered, release = threading.Event(), threading.Event()
 
     def read(image):
@@ -250,11 +376,66 @@ def test_worker_never_saves_a_frame_read_after_stop(tmp_path):
         release.set()
         service.close()
         assert service.status()["state"] == "stopped"
-        # Line 1 was fully on screen before Stop and is kept; the in-flight read is not.
-        assert [n["content"] for n in service.store.nodes()] == [LINES[1].text]
+        # Both lines were on screen before Stop: the read in flight finishes and is kept.
+        assert [n["content"] for n in service.store.nodes()] == [LINES[1].text, LINES[2].text]
     finally:
         release.set()
         service.close()
+
+
+class BrokenChoices:
+    """The options grab fails (a display change, a lost device context)."""
+
+    def __init__(self):
+        from astral_agents.choices import Layout
+
+        self.layout = Layout({"left": 0, "top": 0, "width": 1920, "height": 1080})
+
+    def grab(self):
+        raise OSError("display changed")
+
+    def pointer(self):
+        return None
+
+
+def test_a_failing_options_grab_leaves_subtitle_capture_running(tmp_path, monkeypatch):
+    monkeypatch.setattr("astral_agents.subtitles.HOLD", .3)
+    service = CaptureService(tmp_path / "options.sqlite", Screen(1), lambda image: LINES[1], choices=BrokenChoices())
+    try:
+        service.start(fast_profile())
+        assert wait_until(lambda: service.status()["saved"] == 1)
+        assert service.status()["state"] == "running"
+    finally:
+        service.close()
+
+
+def test_flush_saves_the_held_line_now(tmp_path):
+    service = CaptureService(tmp_path / "flush.sqlite", Screen(1), lambda image: LINES[1])
+    try:
+        service.start(fast_profile())
+        assert wait_until(lambda: service.status()["reads"] == 1)
+        assert service.store.nodes() == []  # held: it might still grow
+        service.flush()
+        assert [n["content"] for n in service.store.nodes()] == [LINES[1].text]
+    finally:
+        service.close()
+    assert len(service.store.nodes()) == 1  # and not saved again at Stop
+
+
+def test_a_failure_while_saving_at_stop_ends_in_error_and_frees_the_lock(tmp_path, monkeypatch):
+    service = CaptureService(tmp_path / "stopping.sqlite", Screen(1), lambda image: LINES[1])
+    service.start(fast_profile())
+    assert wait_until(lambda: service.status()["reads"] == 1)
+
+    def locked(event):
+        raise RuntimeError("database is locked")
+
+    monkeypatch.setattr(service.store, "ingest", locked)
+    service.close()
+    assert service.status()["state"] == "error"
+    monkeypatch.undo()
+    service.start(fast_profile())  # the process lock was released
+    service.close()
 
 
 def test_worker_errors_are_observable(tmp_path):

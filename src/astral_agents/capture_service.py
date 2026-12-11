@@ -15,8 +15,11 @@ from astral_agents.companion import StoryStore, refresh_recaps
 from astral_agents.companion_models import CaptureProfile, IngestEvent
 from astral_agents.screen_owner import covering_program
 from astral_agents.subtitles import (
+    RECHECKS,
     FrameGate,
     LineCommitter,
+    cut_off,
+    extends,
     grab,
     ocr_engine,
     read_subtitle,
@@ -28,6 +31,11 @@ LOCK_RETRIES, LOCK_RETRY_WAIT = 5, 0.1
 # player clicking through lines quickly gets ahead of it; the sampler keeps looking and
 # the reader catches up when they slow down. A full queue makes the sampler wait.
 BACKLOG = 48
+# After Stop, frames already seen are still read for this long: they are lines the player
+# saw. Clicking through twice a second on a busy scene can queue 40 frames at about 0.8 s
+# of single-thread OCR each. Stop does not block the page (it shows the frames left);
+# close() (quitting) waits 5 s and drops what is left.
+DRAIN = 30.0
 
 
 def _people():
@@ -39,11 +47,15 @@ def _people():
         return set()
 
 
-def _revealing(older, newer):
-    """True if ``newer`` only adds text pixels to ``older``: the typewriter was still
-    printing that line, so reading ``older`` would be wasted on half a sentence."""
-    ink = older.sum()
-    return bool(ink) and newer.sum() > ink and (older & ~newer).sum() <= 0.1 * ink
+def _refresh(frames, frame, mask, serial):
+    """Swap the newest queued frame for a fuller one of the same line, if OCR has not
+    taken it yet: while the reader is behind, a reveal's last characters cost nothing."""
+    with frames.mutex:
+        if frames.queue and frames.queue[-1][0] in ("read", "maybe") and frames.queue[-1][4] == serial:
+            last = frames.queue[-1]
+            frames.queue[-1] = (last[0], frame, mask, last[3], serial)
+            return True
+    return False
 
 
 class ProcessLock:
@@ -119,6 +131,7 @@ class CaptureService:
         self._lock = threading.RLock()
         self._stop = threading.Event()
         self._thread = None
+        self._live = None  # (committer, profile, timeline) while capturing, for flush()
         self._status = {"state": "stopped", "frames": 0, "reads": 0, "saved": 0,
                         "last_text": "", "last_node": None, "last_seen": None,
                         "latency_ms": 0, "error": "", "timeline": "", "blocker": "", "backlog": 0}
@@ -179,6 +192,16 @@ class CaptureService:
         if self._thread:
             self._thread.join(timeout=5)
 
+    def flush(self):
+        """Save the line the reader is holding back now, so a note added to the story
+        (a screen read) lands after it rather than before it."""
+        with self._lock:
+            if self._live:
+                committer, profile, timeline = self._live
+                done = committer.flush()
+                if done:
+                    self._commit(done, profile, timeline)
+
     def _run(self, profile, timeline):
         committer = None
         failed = []
@@ -203,6 +226,7 @@ class CaptureService:
                 choices = ScreenChoices(region, engine)
             watch = ChoiceWatch(choices.layout) if choices else None
             with self._lock:
+                self._live = (committer, profile, timeline)
                 if not self._stop.is_set():
                     self._status["state"] = "running"
             games = profile.game_processes()
@@ -210,6 +234,7 @@ class CaptureService:
                                       args=(frames, read, committer, profile, timeline, failed, choices),
                                       name="whatif-ocr", daemon=True)
             reader.start()
+            last = None  # the previous sample: a line seen only there is read from it
             while not self._stop.is_set():
                 started = time.monotonic()
                 # Single-screen play: when the browser covers the subtitles, OCR would
@@ -221,6 +246,7 @@ class CaptureService:
                     self._status.update(state="paused" if blocker else "running", blocker=blocker or "")
                 if blocker:
                     gate.reset()
+                    last = None
                     if watch:
                         watch.reset()
                     self._stop.wait(profile.interval)
@@ -229,18 +255,32 @@ class CaptureService:
                 mask = text_mask(frame)
                 decision = gate.check(mask)
                 seen = time.monotonic()
+                shown = (frame, mask, seen)
+                if decision == "glimpse":  # the previous sample's line is gone: read that sample
+                    decision, (frame, mask, seen) = "read", last
+                if decision == "refresh":
+                    # Swap it for the line's frame still waiting for OCR (free), or queue it
+                    # for the reader to read only if that frame read cut off or empty.
+                    decision = None if _refresh(frames, frame, mask, gate.serial) else "maybe"
+                    gate.refreshed(mask)
                 with self._lock:
                     self._status["frames"] += 1
                 # A reply the player just picked comes before the line answering it.
-                ended = watch.check(choices.grab(), choices.pointer()) if watch else None
-                for item in ((("choice", ended, None, seen),) if ended else ()) + (
-                        ((decision, frame, mask, seen),) if decision else ()):
+                ended = None
+                if watch:
+                    try:
+                        ended = watch.check(choices.grab(), choices.pointer())
+                    except Exception:  # options are extra: a failing grab must not stop the subtitles
+                        watch = None
+                for item in ((("choice", ended, None, seen, None),) if ended else ()) + (
+                        ((decision, frame, mask, seen, gate.serial),) if decision else ()):
                     while not self._stop.is_set():
                         try:
                             frames.put(item, timeout=0.2)
                             break
                         except queue.Full:
                             continue
+                last = shown
                 with self._lock:
                     self._status["backlog"] = frames.qsize()
                 self._stop.wait(max(0.0, profile.interval - (time.monotonic() - started)))
@@ -251,32 +291,41 @@ class CaptureService:
             if reader:
                 reader.join()
             with self._lock:
+                self._live = None
                 try:
+                    # The line on screen when Stop was pressed (or before a failure) was read: keep it.
+                    done = committer.flush() if committer else None
+                    if done:
+                        self._commit(done, profile, timeline)
+                except Exception as exc:
+                    failed.append(exc)
+                finally:
                     if failed:
                         self._status.update(state="error", backlog=0, error=f"{type(failed[0]).__name__}："
                                             "采集已停止，请检查依赖与字幕区域后重试")
-                    elif committer:
-                        # The line on screen when Stop was pressed was seen in full: keep it.
-                        done = committer.flush()
-                        if done:
-                            self._commit(done, profile, timeline)
+                    else:
                         self._status.update(state="stopped", backlog=0)
-                finally:
                     self._process_lock.release()
 
     def _read_loop(self, frames, read, committer, profile, timeline, failed, choices=None):
-        """OCR queued frames in order; save lines as the committer releases them."""
+        """OCR queued frames in order; save lines as the committer releases them. After
+        Stop, the frames already seen are still read, for up to ``DRAIN`` seconds."""
+        deadline = None
+        unsettled = {"serial": None, "left": 0}  # the line last read cut off or empty
         try:
-            while not self._stop.is_set():
+            while True:
+                if self._stop.is_set():
+                    deadline = deadline or time.monotonic() + DRAIN
+                    if failed or frames.empty() or time.monotonic() > deadline:
+                        break
                 try:
                     item = frames.get(timeout=profile.interval)
                 except queue.Empty:
                     item = None
-                # _read_one decides under the lock, before Stop: what it returns was seen in time.
                 if item and item[0] == "choice":
                     self._read_choice(item[1], choices, committer, profile, timeline)
                     item = None
-                done = self._read_one(item, frames, read, committer) if item else None
+                done = self._read_one(item, frames, read, committer, unsettled) if item else None
                 with self._lock:
                     if done is None and frames.empty() and not self._stop.is_set():
                         done = committer.due(time.monotonic())  # nothing newer was seen
@@ -292,7 +341,7 @@ class CaptureService:
         last, rows, pointer = ended
         choice = pick(choices.layout, choices.read(last), rows, last, pointer)
         with self._lock:
-            if self._stop.is_set() or not choice:
+            if not choice:
                 return
             done = committer.flush()
             if done:
@@ -305,21 +354,30 @@ class CaptureService:
             refresh_recaps(self.store, node_id)
             self._status.update(saved=self._status["saved"] + 1, last_node=node_id, last_text=event.text)
 
-    def _read_one(self, item, frames, read, committer):
-        decision, frame, mask, seen = item
+    def _read_one(self, item, frames, read, committer, unsettled):
+        decision, frame, mask, seen, serial = item
         if decision == "clear":
             with self._lock:  # no text pixels: the box is really gone
-                return None if self._stop.is_set() else committer.clear()
+                return committer.clear()
+        if decision == "maybe":  # a small settled change: worth OCR only if the line was not read in full
+            if unsettled["serial"] != serial or unsettled["left"] <= 0:
+                return None
+            unsettled["left"] -= 1
         with frames.mutex:
             following = frames.queue[0] if frames.queue else None
-        if following and following[0] == "read" and _revealing(mask, following[2]):
-            return None  # a later frame shows more of the same line
+        if following and following[0] == "read" and extends(mask, following[2]):
+            return None  # a later frame shows more of the same line: this one is half of it
         began = time.perf_counter()
         subtitle = read(frame)
         latency = round((time.perf_counter() - began) * 1000)
+        if not subtitle.line or cut_off(subtitle.line):
+            # A paused reveal (its last characters may follow), or a box still fading in
+            # (text pixels there, nothing readable yet): read what settles next, a few times.
+            if unsettled["serial"] != serial:
+                unsettled.update(serial=serial, left=RECHECKS)
+        else:
+            unsettled.update(serial=serial, left=0)
         with self._lock:
-            if self._stop.is_set():
-                return None  # a frame read after Stop is never saved
             self._status.update(reads=self._status["reads"] + 1, last_text=subtitle.text,
                                 last_seen=datetime.now(UTC).isoformat(), latency_ms=latency)
             return committer.offer(subtitle, seen)  # an empty read keeps the dedup state
@@ -335,3 +393,43 @@ class CaptureService:
         self.store.save_setting("capture_last", {"timeline": timeline, "text": subtitle.text})
         refresh_recaps(self.store, node_id)  # long live scenes stay summarised for chat
         self._status.update(saved=self._status["saved"] + 1, last_node=node_id)
+
+
+def replay_session(times, frame_at, read_frame=None, tail=2.0):
+    """Play recorded subtitle frames through the real capture service, frame ``i`` on
+    "screen" from ``times[i]`` seconds, then press Stop the way a player would; return
+    ``(saved lines, status, peak backlog)``.
+
+    A frame-by-frame replay checks layout rules; this checks what only shows when the
+    gate, the reader queue and the committer run together at the player's pace (a half
+    line saved because its last characters were never read, two lines glued together).
+    """
+    import bisect
+    import tempfile
+
+    clock = {}
+
+    def grab():  # the frame on "screen" now; the first sample starts the playback
+        start = clock.setdefault("start", time.monotonic())
+        return frame_at(max(0, bisect.bisect_right(times, time.monotonic() - start) - 1))
+
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+        service = CaptureService(Path(folder) / "replay.sqlite", grab_frame=grab, read_frame=read_frame)
+        peak = 0
+
+        def watch(until):
+            nonlocal peak
+            while until():
+                peak = max(peak, service.status()["backlog"])
+                time.sleep(0.1)
+
+        try:
+            service.start(CaptureProfile(cast="开拓者", interval=0.25))
+            watch(lambda: "start" not in clock or time.monotonic() - clock["start"] < times[-1] + tail)
+            service.stop()
+            deadline = time.monotonic() + DRAIN + 5
+            watch(lambda: service.running and time.monotonic() < deadline)  # what is queued is still read
+        finally:
+            service.close()
+        lines = [node["content"] for node in service.store.nodes()]
+        return lines, service.status(), peak

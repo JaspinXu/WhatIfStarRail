@@ -7,7 +7,7 @@ import pytest
 from astral_agents.capture_service import CaptureService, ProcessLock
 from astral_agents.companion import StoryStore
 from astral_agents.companion_models import CaptureProfile, IngestEvent
-from astral_agents.overlay import OverlayApi, parse_hotkey
+from astral_agents.overlay import OverlayApi, _premise, parse_hotkey
 
 
 def capture(store, text, n, cast="开拓者"):
@@ -118,11 +118,21 @@ def test_whatif_creates_a_fork_and_leaves_the_original(tmp_path, offline):
     fork = recorder.events[-1][2]["node"]
     node = store.node(fork)
     assert node["kind"] == "fork" and node["parent"] == second
-    assert node["content"].startswith("如果：如果苏鲁支没有离开")
+    assert node["content"].startswith("如果苏鲁支没有离开\n")  # the player's own 如果, not "如果：如果…"
     assert store.node(second)["content"] == before
     view = api.snapshot(fork)["node"]
-    assert view["kind"] == "fork" and view["line"] == "如果：如果苏鲁支没有离开"
+    assert view["kind"] == "fork" and view["line"] == "如果苏鲁支没有离开"
     assert view["story"] and not view["story"].startswith("如果")  # the story is read in the thread
+    recorder.finished.clear()
+    assert api.whatif(second, "苏鲁支留下了")["ok"]
+    assert recorder.finished.wait(5)
+    assert store.node(recorder.events[-1][2]["node"])["content"].startswith("如果：苏鲁支留下了\n")
+
+
+def test_forks_saved_with_a_doubled_premise_read_cleanly():
+    assert _premise("如果：如果苏鲁支没有离开\n\n故事") == ("如果苏鲁支没有离开", "故事")
+    assert _premise("如果：他留下了\n\n故事") == ("如果：他留下了", "故事")
+    assert _premise("只是续写") == ("", "只是续写")
 
 
 def test_generation_errors_are_reported_not_saved(tmp_path, offline, monkeypatch):
@@ -212,7 +222,8 @@ def test_hotkey_listener_calls_back_on_wm_hotkey():
     from astral_agents.overlay import _listen_hotkeys
 
     first, second, stop = threading.Event(), threading.Event(), threading.Event()
-    bindings = {"Ctrl+Alt+Shift+F24": first.set, "Ctrl+Alt+Shift+F23": second.set}
+    # A key that does not parse is skipped; the others still work (ids follow the order).
+    bindings = {"Ctrl+Alt+Shift+F24": first.set, "Ctrl+Alt+Shift+F23": second.set, "Ctrl+Nope": first.set}
     thread = threading.Thread(target=_listen_hotkeys, args=(bindings, stop))
     thread.start()
     try:
@@ -318,6 +329,7 @@ def test_reading_the_screen_saves_a_note_that_can_be_taken_back(tmp_path, offlin
     assert node["parent"] == narration and node["content"].startswith("【画面】")
     view = api.snapshot()["node"]
     assert view["speaker"] == "画面文字" and view["line"].startswith("#27鲁珀特")
+    assert "【画面】" not in view["cast"] and view["cast"][0] == "蒂玛·声波"  # a note is nobody to talk to
     assert api.undo_read(read["node"])["ok"] and store.latest("capture")["id"] == narration
     assert not api.undo_read(narration)["ok"]  # only this session's reads
 

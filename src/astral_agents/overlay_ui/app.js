@@ -5,6 +5,7 @@
   const $ = (id) => document.getElementById(id);
   const QUICK = ["你在想什么？", "怎么看刚才的事？", "我站你这边呢？"];
   const WHATIF_QUICK = ["如果我当场拦住了TA", "如果这句话没说出口", "如果我们晚到一步"];
+  const SCREEN = "画面文字";  // overlay.py names screen reads this way
   const state = {
     snap: null, follow: true, nodeId: null, actor: null, whatif: false,
     request: null, streamBody: null, threadKey: "", lastLatest: undefined, expanded: false,
@@ -83,17 +84,24 @@
     let text;
     if (c.elsewhere) text = `${c.elsewhere}正在采集`;
     else if (!c.running) text = c.error ? "采集出错，点此重试" : (c.configured ? "未采集，点此开始" : "先设置字幕区域");
-    else if (c.state === "paused") text = `已暂停：画面被「${c.blocker}」挡住`;
+    else if (c.state === "paused") text = `已暂停：被「${c.blocker}」挡住`;
+    else if (c.state === "stopping") text = "正在收尾" + (c.backlog ? `，还有 ${c.backlog} 帧在识别` : "…");
     else text = `采集中，已存 ${c.saved} 句` + (c.backlog > 1 ? `，还有 ${c.backlog} 帧在识别` : "");
     button.querySelector("span").textContent = text;
-    button.title = c.error || (c.running ? "点击停止采集" : "点击开始采集游戏字幕");
+    button.title = c.error || (c.state === "paused" && c.running
+      ? `字幕区域被「${c.blocker}」挡住，切回游戏后会自动继续。点击停止采集`
+      : (c.running ? "点击停止采集" : "点击开始采集游戏字幕"));
   }
 
   function renderPanel(snap) {
     const node = snap.node;
     const moment = $("moment");
+    const options = (node && node.options) || [];
     moment.classList.toggle("is-empty", !node);
     moment.classList.toggle("is-fork", !!node && node.kind !== "capture");
+    moment.classList.toggle("is-screen", !!node && node.kind === "capture" && node.speaker === SCREEN);
+    moment.classList.toggle("is-choice", options.length > 0);
+    renderUntaken(options);
     $("follow").setAttribute("aria-pressed", String(state.follow));
     $("follow").textContent = state.follow ? "跟随游戏" : "回到游戏进度";
     if (!node) {
@@ -117,12 +125,33 @@
     if (!state.actor || !node.cast.includes(state.actor)) state.actor = node.cast[0] || null;
     renderCast(node.cast, node.speaker);
     renderTerms(node.terms || []);
-    const options = (node.options || []).join("|");
-    if (options !== state.optionsKey) { state.optionsKey = options; syncComposer(); }
+    if (options.join("|") !== state.optionsKey) { state.optionsKey = options.join("|"); syncComposer(); }
     const key = `${node.id}|${state.actor}|${state.whatif}`;
     if (key !== state.threadKey && !state.request) { state.threadKey = key; loadThread(); }
     $("input").placeholder = state.whatif ? "如果……写下这一刻不一样的地方" :
       (state.actor ? `想对${state.actor}说什么？` : "这一刻还没有可以对话的人物");
+  }
+
+  // At a captured choice, the replies not taken: one click turns one into a "what if".
+  function renderUntaken(options) {
+    const key = options.join("|");
+    if (key === state.untakenKey) return;
+    state.untakenKey = key;
+    const box = $("untaken");
+    box.hidden = !options.length;
+    box.replaceChildren(...(options.length ? [el("small", "", "没选的回答，点一下看看会怎样")] : []), ...options.map((o) => {
+      const b = el("button", "", o);
+      b.type = "button";
+      b.title = `写成「如果」：如果我当时回答「${o}」`;
+      b.addEventListener("click", () => startWhatif(`如果我当时回答「${o}」`));
+      return b;
+    }));
+  }
+
+  function startWhatif(text) {
+    if (!state.whatif) { state.whatif = true; syncComposer(); state.threadKey = ""; refresh(); }
+    $("input").value = state.prefill = text;
+    $("input").focus();
   }
 
   // 智库: names and terms in this line, already filtered to the player's progress.
@@ -142,13 +171,19 @@
     }));
   }
 
+  function closeTerm() {
+    state.term = null;
+    $("term-note").hidden = true;
+    for (const b of $("terms").children) b.setAttribute("aria-expanded", "false");
+  }
+
   function toggleTerm(t, button) {
     const note = $("term-note");
     const open = state.term !== t.name;
     state.term = open ? t.name : null;
     for (const b of $("terms").children) b.setAttribute("aria-expanded", String(open && b === button));
     note.hidden = !open;
-    if (open) note.replaceChildren(el("b", "", `${t.name} · ${t.kind}`), document.createTextNode(t.note));
+    if (open) note.replaceChildren(el("b", "", t.name), el("small", "", t.kind), el("span", "", t.note));
   }
 
   function renderCast(names, speaker) {
@@ -197,9 +232,7 @@
     if (card) items.push(card);
     const recap = state.snap && state.snap.node && state.snap.node.recap;
     if (!chats.length && recap && !card) {
-      const card = el("section", "recap");
-      card.append(el("b", "", "前情提要"), el("p", "", recap));
-      items.push(card);
+      items.push(recapCard(recap));
     }
     if (!chats.length) items.push(el("p", "hint", `和${state.actor}聊聊这一刻吧。TA 只知道这条分支里已经发生的事。`));
     for (const c of chats) {
@@ -207,8 +240,26 @@
       items.push(bubble("them", c.a, !c.here));
     }
     thread.replaceChildren(...items);
-    if (card && !chats.length) thread.scrollTop = 0;  // a fresh story is read from its start
+    if (!chats.length) thread.scrollTop = 0;  // a story or recap is read from its start
     else scrollThread();
+  }
+
+  // The recap is read in place: four lines, then "展开" rather than a box that scrolls inside the panel.
+  function recapCard(text) {
+    const card = el("section", "recap");
+    card.append(el("b", "", "前情提要"), el("p", "", text));
+    if (text.length > 110) {
+      const more = el("button", "", "展开全文");
+      more.type = "button";
+      more.setAttribute("aria-expanded", "false");
+      more.addEventListener("click", () => {
+        const open = card.classList.toggle("is-open");
+        more.textContent = open ? "收起" : "展开全文";
+        more.setAttribute("aria-expanded", String(open));
+      });
+      card.append(more);
+    }
+    return card;
   }
 
   function renderThreadEmpty(snap) {
@@ -244,7 +295,9 @@
     state.request = request;
     const thread = $("thread");
     thread.querySelectorAll(".hint").forEach((n) => n.remove());
-    const mine = bubble("me", whatif ? `如果：${text}` : text);
+    if (state.term) closeTerm();  // give the reply the room
+    const mine = bubble("me", whatif && !text.startsWith("如果") ? `如果：${text}` : text);
+    mine.classList.toggle("is-whatif", whatif);
     const reply = bubble("them", "");
     if (whatif) reply.querySelector(".who-name").textContent = "改写中的分支";
     reply.classList.add("is-streaming");
@@ -302,18 +355,23 @@
   }
 
   // ------------------------------------------------------------ screen reads
-  function toast(text, undoNode) {
+  // A sticky toast stays until the next one (a read in progress has no fixed length).
+  function toast(text, undoNode, sticky) {
     clearTimeout(state.toastTimer);
     $("toast-text").textContent = text;
     $("toast-undo").hidden = !undoNode;
     state.toastNode = undoNode || null;
     $("toast").hidden = false;
-    state.toastTimer = setTimeout(() => { $("toast").hidden = true; }, undoNode ? 12000 : 6000);
+    if (!sticky) state.toastTimer = setTimeout(() => { $("toast").hidden = true; }, undoNode ? 12000 : 6000);
+  }
+
+  function setReading(busy) {
+    state.reading = busy;
+    $("read").disabled = busy;
+    $("read").classList.toggle("is-busy", busy);
   }
 
   function showRead(result) {
-    $("read").disabled = false;
-    $("read").classList.remove("is-busy");
     if (!result.ok) { toast(result.error); return; }
     const lines = result.text.split("\n").length;
     toast(`读到 ${lines} 行画面文字，已存入剧情`, result.node);
@@ -322,11 +380,18 @@
   }
 
   async function readScreen() {
-    if ($("read").disabled) return;
-    $("read").disabled = true;
-    $("read").classList.add("is-busy");
-    toast("正在读取画面…");
-    showRead(await api.read_screen());
+    if (state.reading) return;
+    setReading(true);
+    toast("正在读取画面…", null, true);
+    let result;
+    try {
+      result = await api.read_screen();
+    } catch (err) {
+      result = { ok: false, error: "悬浮助手没有响应，请重试。" };
+    } finally {
+      setReading(false);
+    }
+    showRead(result);
   }
 
   async function undoRead() {
@@ -363,6 +428,9 @@
   };
 
   function syncComposer() {
+    // Leaving "what if": a suggestion we typed must not go out as a chat message.
+    if (!state.whatif && state.prefill && $("input").value === state.prefill) $("input").value = "";
+    if (!state.whatif) state.prefill = null;
     $("whatif-toggle").setAttribute("aria-pressed", String(state.whatif));
     $("composer").classList.toggle("is-whatif", state.whatif);
     $("send").textContent = state.whatif ? "写下这个如果" : "发送";
@@ -374,7 +442,7 @@
       const b = el("button", "", q);
       b.type = "button";
       b.addEventListener("click", () => {
-        if (state.whatif) { $("input").value = q; $("input").focus(); } else send(q);
+        if (state.whatif) startWhatif(q); else send(q);
       });
       return b;
     }));

@@ -19,14 +19,24 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+# One thread: onnxruntime's default uses every core and spin-waits on them. Measured on a
+# 20-thread CPU, a subtitle took 705 ms and 13.6 s of CPU time that way, 433 ms and 0.43 s
+# with one thread; the game needs those cores more than OCR saves with a few more.
 OCR_OPTIONS = {"det_limit_type": "max", "det_limit_side_len": 1500,
-               "det_box_thresh": 0.3, "use_cls": False}
+               "det_box_thresh": 0.3, "use_cls": False,
+               "intra_op_num_threads": 1, "inter_op_num_threads": 1}
 CENTRE_TOLERANCE = 0.12   # of the region width
 NAME_HEIGHT_RATIO = 1.1   # the name is set in a larger font than the line below it
 NAME_ZONE = 0.36          # names sit in the upper third; lines start near the middle
 RELAXED = 0.5             # confidence floor for the line under a confidently read name
 FAINT_NAME = 0.6          # names are set in a stylised gold face that OCR scores ~0.7
 STILL, NEW, INK = 0.004, 0.01, 0.002
+# A paused typewriter reveal is often read before its last few characters, which change
+# the mask by only 0.3-0.8% (below NEW); a box still fading in reads as nothing. A settled
+# change above RECHECK is queued as "maybe", and the reader OCRs it (at most RECHECKS
+# times a line) only if the line's last read stopped mid-sentence or came back empty:
+# shimmer behind the translucent box moves the mask as much, and OCR costs CPU in game.
+RECHECK, RECHECKS = 0.002, 2
 
 _CJK = "\\u3400-\\u9fff"  # CJK unified ideographs incl. extension A, as a regex range
 _DOTS = re.compile(rf"(?<=[{_CJK}])\s*[·•・‧.．]+\s*(?=[{_CJK}])")
@@ -63,35 +73,79 @@ def change(a, b):
     return 1.0 if a is None or b is None or a.shape != b.shape else float((a != b).mean())
 
 
+def extends(older, newer):
+    """True if ``newer`` shows ``older`` plus more text: the typewriter still printing the
+    same line. Compared inside ``older``'s ink box only: at half resolution Chinese glyphs
+    overlap a lot, and a bright band of scenery lit in both frames would make a different,
+    longer line look like ``older`` plus more."""
+    if older is None or newer is None or older.shape != newer.shape:
+        return False
+    ink = older.sum()
+    if not ink or newer.sum() <= ink:
+        return False
+    rows, cols = older.any(1).nonzero()[0], older.any(0).nonzero()[0]
+    box = (slice(rows[0], rows[-1] + 1), slice(cols[0], cols[-1] + 1))
+    return (older[box] ^ newer[box]).sum() <= 0.1 * ink
+
+
 class FrameGate:
     """Decide which samples deserve OCR.
 
     A frame is read once its text pixels held still since the previous sample
-    (typewriter reveals keep changing) and differ from the frame read last.
+    (typewriter reveals keep changing) and differ from the frame read last. Each new
+    line gets a ``serial``. Smaller settled changes are offered as "refresh" (see
+    ``RECHECK``). A line replaced before it ever held still is read from the one sample
+    that showed it.
     """
 
     def __init__(self):
         self.previous = None
         self.read = None
+        self.glimpse = None
+        self.serial = 0
 
     def reset(self):
         """Forget motion history, e.g. after the game was covered."""
-        self.previous = None
+        self.previous = self.glimpse = None
 
     def check(self, mask):
-        """Return "read", "clear" (the text box is gone) or None."""
+        """Return "read", "clear" (the text box is gone), "refresh" (the same line settled a
+        little differently: a fuller frame for a read that may still wait in the queue),
+        "glimpse" (read the previous sample: its line was replaced before it held still)
+        or None."""
         still = change(mask, self.previous) < STILL
         self.previous = mask
         if not still:
-            return None
+            return self._moving(mask)
+        self.glimpse = None
         if mask.mean() <= INK:
             cleared = self.read is not None
             self.read = None
             return "clear" if cleared else None
-        if change(mask, self.read) > NEW:
-            self.read = mask
+        moved = change(mask, self.read)
+        if moved > NEW:
+            self.serial, self.read = self.serial + 1, mask
             return "read"
+        if moved > RECHECK and mask.sum() >= self.read.sum():  # settling or fading in, not fading out
+            return "refresh"  # offered until refreshed() takes it
         return None
+
+    def _moving(self, mask):
+        """A sample still changing. A player clicking twice a second can replace a line
+        after a single sample; a typewriter adding to its own line, or the line just read
+        fading out, is not a replacement."""
+        seen, self.glimpse = self.glimpse, None
+        decision = None
+        if seen is not None and change(mask, seen) > NEW and not extends(seen, mask):
+            self.serial, self.read = self.serial + 1, seen
+            decision = "glimpse"
+        if mask.mean() > INK and change(mask, self.read) > NEW and not extends(mask, self.read):
+            self.glimpse = mask  # new text, not yet read
+        return decision
+
+    def refreshed(self, mask):
+        """The sampler queued ``mask`` for the current line (swapped in or as "maybe")."""
+        self.read = mask
 
 
 @dataclass(frozen=True)
@@ -303,8 +357,15 @@ def screen_lines(results, width, height, skip=None, confidence=0.75):
 
 HOLD = 1.5  # seconds a line must stay unextended before it is saved
 CONTINUE_HOLD = 6.0  # a page that stops mid-sentence waits this long for its second page
+MIN_PAGE = 16  # pages break long lines; a shorter unpunctuated line is a whole line
 _FINAL = "。！？!?.…~～♪」』”\"）)】"
 _PARTICLES = "吧呢吗啊呀哦嘛啦哈哇呗噢喔咯哟啵了"
+
+
+def cut_off(line):
+    """Ends without final punctuation: a typewriter pause or a page break, maybe more to come.
+    Unlike ``_unfinished`` a closing particle does not count (帕姆's "…呢" + "帕～")."""
+    return bool(line) and line[-1] not in _FINAL
 
 
 def _unfinished(line):
@@ -320,8 +381,14 @@ def _extends(new, old):
     from difflib import SequenceMatcher
 
     stem = old.line.rstrip(".。…，,、 ")
-    return (new.speaker == old.speaker and len(new.line) > len(old.line) and bool(stem)
-            and SequenceMatcher(None, new.line[:len(stem)], stem).ratio() >= 0.8)
+    if new.speaker != old.speaker or len(new.line) <= len(old.line) or not stem:
+        return False
+    if SequenceMatcher(None, new.line[:len(stem)], stem).ratio() >= 0.8:
+        return True
+    # A frame caught while the box redrew can read a jumbled middle of the line; a read
+    # holding most of it is the same line read better, not its second page.
+    common = SequenceMatcher(None, new.line, stem).find_longest_match(0, len(new.line), 0, len(stem)).size
+    return len(stem) >= 6 and common >= 0.6 * len(stem)
 
 
 class LineCommitter:
@@ -368,7 +435,8 @@ class LineCommitter:
                 return None
             if _similar(subtitle.text, self.page.text) or _similar(subtitle.text, self.pending.text):
                 return None
-            if name == self.pending.speaker and _unfinished(self.pending.line):
+            if (name == self.pending.speaker and _unfinished(self.pending.line)
+                    and len(self.page.line) >= MIN_PAGE and now - self.since <= CONTINUE_HOLD):
                 self.pending = Subtitle(name, self.pending.line + subtitle.line)
                 self.page, self.since = subtitle, now
                 return None
@@ -381,7 +449,7 @@ class LineCommitter:
         """Save the pending line once it has held still long enough."""
         if not self.pending:
             return None
-        hold = CONTINUE_HOLD if _unfinished(self.pending.line) else HOLD
+        hold = CONTINUE_HOLD if _unfinished(self.pending.line) and len(self.page.line) >= MIN_PAGE else HOLD
         return self.flush() if now - self.since >= hold else None
 
     def flush(self):

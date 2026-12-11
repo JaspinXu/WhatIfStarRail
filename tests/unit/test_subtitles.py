@@ -115,6 +115,60 @@ def test_frame_gate_reads_settled_new_text_once():
     assert gate.check(strip(20)) == "read"  # the same line again after the box cleared
 
 
+def block(start, width):
+    image = np.zeros((40, 100, 3), np.uint8)
+    image[10:30, start:start + width] = 255
+    return text_mask(image)
+
+
+def test_frame_gate_reads_a_line_replaced_before_it_held_still():
+    # Clicking twice a second, a line can be on screen for a single sample. The gate waits
+    # for text to hold still (a typewriter keeps changing), so that line was never read:
+    # once another line replaces it, its one sample is read ("glimpse").
+    gate = FrameGate()
+    assert gate.check(block(0, 30)) is None
+    assert gate.check(block(0, 30)) == "read"
+    first = gate.serial
+    assert gate.check(block(50, 30)) is None  # B, seen once
+    assert gate.check(block(10, 30)) == "glimpse" and gate.serial == first + 1  # C replaced B
+    assert gate.check(block(10, 30)) == "read" and gate.serial == first + 2
+    # A typewriter adding to its own line is not a replacement.
+    assert gate.check(block(60, 6)) is None
+    assert gate.check(block(60, 20)) is None
+    assert gate.check(block(60, 34)) is None
+    assert gate.check(block(60, 34)) == "read"
+    # Nor is the line just read fading out before the next one types in.
+    assert gate.check(block(60, 16)) is None
+    assert gate.check(block(0, 8)) is None
+    assert gate.check(block(0, 20)) is None
+    assert gate.check(block(0, 20)) == "read"
+    # A line seen once before the box closes is read before the box counts as gone.
+    assert gate.check(block(40, 30)) is None
+    assert gate.check(block(0, 0)) == "glimpse"
+    assert gate.check(block(0, 0)) == "clear"
+
+
+def test_frame_gate_offers_small_settled_changes_as_refresh():
+    # The last few characters of a paused reveal change the mask by less than NEW
+    # ("…陪你漫游宇宙的" → "…的好伙伴～"), and so does shimmer behind the box. The gate
+    # offers such a change as "refresh"; whether it is worth OCR is up to the reader, which
+    # by then knows whether the line it read stopped mid-sentence.
+    gate = FrameGate()
+    assert gate.check(strip(20)) is None
+    assert gate.check(strip(20)) == "read"
+    line = gate.serial
+    assert gate.check(strip(21)) is None
+    assert gate.check(strip(21)) == "refresh"
+    assert gate.check(strip(21)) == "refresh"  # offered until the sampler takes it
+    gate.refreshed(strip(21))
+    assert gate.check(strip(21)) is None
+    # Losing ink is the line fading out, not settling: never swap it for a queued frame
+    # (seen in a full-screen recording, where a whole line was replaced by its fade-out).
+    assert gate.check(strip(20)) is None
+    assert gate.check(strip(20)) is None
+    assert gate.check(strip(60)) is None
+    assert gate.check(strip(60)) == "read" and gate.serial == line + 1
+
 def test_committer_merges_typewriter_pauses_and_drops_rereads():
     committer = LineCommitter()
     assert committer.offer(Subtitle("暗布雷拉", "说到评理……或"), 0) is None
@@ -185,6 +239,29 @@ def test_a_line_split_over_two_pages_is_saved_once():
     assert committer.offer(Subtitle("幻太子", "咱们速速签字拿走"), 12) is None
     assert committer.offer(Subtitle("绯英", "不行。"), 13) == Subtitle("幻太子", "咱们速速签字拿走")
     assert committer.due(20) == Subtitle("绯英", "不行。")
+
+
+def test_a_better_read_of_the_held_page_replaces_it_instead_of_continuing_it():
+    # A frame caught while the box redrew reads a jumbled middle of the line; the next
+    # read holds most of it: the same line read better, not its second page.
+    committer = LineCommitter()
+    assert committer.offer(Subtitle("帕姆", "星际幻宠，的线下快闪活动帕。除了当期限定的"), 0) is None
+    full = Subtitle("帕姆", "公司在千星城的生研院举办了「星际幻宠」的线下快闪活动帕。除了当期限定的星际幻宠，还有活动呢。")
+    assert committer.offer(full, 1) is None
+    assert committer.flush() == full
+
+
+def test_short_or_late_lines_are_not_glued_as_pages():
+    # Two complete lines without punctuation: a short first line is not a page break.
+    committer = LineCommitter()
+    assert committer.offer(Subtitle("三月七", "这个我可不知道"), 0) is None
+    assert committer.offer(Subtitle("三月七", "那我们快走吧"), 2) == Subtitle("三月七", "这个我可不知道")
+    # A long page counts only while its wait lasts, even if no `due` ran in between
+    # (the reader skips `due` while frames are queued).
+    committer = LineCommitter()
+    first = Subtitle("绯英", "重要的是，要经营好这家「神的甜品店」，咱们至少")
+    assert committer.offer(first, 0) is None
+    assert committer.offer(Subtitle("绯英", "得先让这个没有人烟的小店重新开张。"), 7) == first
 
 
 def test_ocr_dots_and_ui_labels():

@@ -235,7 +235,8 @@ class OverlayApi:
         if not text:
             raise ValueError("模型未返回正文，请重试。")
         title, body = split_title(text)
-        fork = self._store.add(title or "如果 · " + change[:14], f"如果：{change}\n\n{tidy(body) or tidy(text)}",
+        premise = _as_premise(change)
+        fork = self._store.add(title or premise[:16], f"{premise}\n\n{tidy(body) or tidy(text)}",
                                node["cast"], "fork", node_id)
         self._emit("done", request, {"node": fork, "offline": not live})
 
@@ -291,6 +292,7 @@ class OverlayApi:
             if not lines:
                 return {"ok": False, "error": "画面上没有读到字幕以外的文字"}
             text = "\n".join(lines)[:SCREEN_LIMIT]
+            self._service.flush()  # the line capture is holding back came first
             timeline = self._store.setting("capture_timeline")
             if not timeline:
                 timeline = uuid4().hex
@@ -446,11 +448,17 @@ class OverlayApi:
             self._window.destroy()
 
 
+def _as_premise(change):
+    """Players often start with 如果 themselves; don't save "如果：如果…"."""
+    change = change.strip()
+    return change if change.startswith("如果") else f"如果：{change}"
+
+
 def _premise(content):
     """A fork is saved as "如果：…" then the story; a continuation is all story."""
     head, _, rest = content.strip().partition("\n")
     if head.startswith("如果") and rest.strip():
-        return head.strip(), rest.strip()
+        return _as_premise(head.removeprefix("如果：")), rest.strip()
     return "", content.strip()
 
 
@@ -458,6 +466,8 @@ def _speaker_of(node):
     """Captured lines are saved as "speaker\nline" with the speaker added to the cast. Trust that
     layout first: names such as ？？？ or @欢笑！怜悯！ carry punctuation parse_speaker rejects."""
     first, _, rest = node["content"].partition("\n")
+    if first.strip() == SCREEN_MARK:  # a screen read is a note, not somebody speaking
+        return "", rest.strip()
     if rest.strip() and first.strip() in split_cast(node["cast"]):
         return first.strip(), rest.strip()
     return parse_speaker(node["content"])
@@ -590,7 +600,11 @@ def _listen_hotkeys(bindings, stop):
     user32 = ctypes.windll.user32
     registered = {}
     for number, (hotkey, callback) in enumerate(bindings.items(), start=1):
-        if hotkey and user32.RegisterHotKey(None, number, *parse_hotkey(hotkey)):
+        try:
+            keys = parse_hotkey(hotkey) if hotkey else None
+        except ValueError:
+            keys = None  # a bad key only loses that hotkey; the buttons do the same
+        if keys and user32.RegisterHotKey(None, number, *keys):
             registered[number] = callback
     if not registered:
         return  # the orb and its buttons still work with the mouse

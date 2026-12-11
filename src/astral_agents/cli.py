@@ -497,6 +497,11 @@ def capture_replay(
     frames: Annotated[Path, typer.Argument(help="评测帧目录（按文件名排序的 .jpg / .png，只放本机，不进仓库）。")],
     baseline: Annotated[Path | None, typer.Option(help="上一次回放保存的 JSON，用来逐帧对比。")] = None,
     out: Annotated[Path | None, typer.Option(help="保存这次回放的 JSON，作为下次的基线。")] = None,
+    pipeline: Annotated[bool, typer.Option(
+        "--pipeline", help="按玩家节奏把帧送进完整的采集流程（门控、识别队列、提交器），对比最后存下的台词。")] = False,
+    hold: Annotated[float, typer.Option(min=0.1, help=(
+        "--pipeline 时没有时间戳的帧每帧停留的秒数（调小就是快速点击）；"
+        "文件名带录制时间（序号-时间戳.jpg）时按录制节奏回放。"))] = 0.5,
 ) -> None:
     """离线回放录下的游戏画面：改字幕版面规则后，先和上一次的识别结果逐帧对比。"""
     import numpy as np
@@ -507,7 +512,14 @@ def capture_replay(
     paths = sorted(p for p in frames.iterdir() if p.suffix.lower() in {".jpg", ".jpeg", ".png"})
     if not paths:
         raise typer.BadParameter(f"{frames} 里没有 .jpg / .png 帧。")
-    images = (np.ascontiguousarray(np.asarray(Image.open(p).convert("RGB"))[:, :, ::-1]) for p in paths)
+
+    def load(path):
+        return np.ascontiguousarray(np.asarray(Image.open(path).convert("RGB"))[:, :, ::-1])
+
+    if pipeline:
+        _replay_pipeline(paths, load, hold, baseline, out)
+        return
+    images = (load(p) for p in paths)
     results, seconds = replay(images, ocr_engine())
     lines = [r for r in results if r["line"]]
     console.print(f"{len(paths)} 帧：{len(lines)} 帧读出台词，其中 {sum(1 for r in lines if r['speaker'])} 帧有说话人；"
@@ -523,6 +535,40 @@ def capture_replay(
             console.print(f"  {paths[i].name}  {a['speaker']}「{a['line'][:40]}」→ {b['speaker']}「{b['line'][:40]}」")
     if out:
         out.write_text(json.dumps(results, ensure_ascii=False, indent=1), encoding="utf-8")
+        console.print(f"已保存：{out}")
+
+
+def _replay_pipeline(paths, load, hold, baseline, out):
+    import difflib
+    from functools import lru_cache
+
+    from astral_agents.capture_service import replay_session
+
+    before = json.loads(baseline.read_text(encoding="utf-8")) if baseline else None
+    if before is not None and not all(isinstance(line, str) for line in before):
+        raise typer.BadParameter(f"{baseline} 是逐帧回放的基线；--pipeline 要用上一次 --pipeline --out 保存的文件。")
+    frame_at = lru_cache(maxsize=2)(lambda i: load(paths[i]))
+    stamps = [re.fullmatch(r"\d+-(\d+(?:\.\d+)?)", p.stem) for p in paths]
+    if all(stamps):
+        times = [float(m[1]) - float(stamps[0][1]) for m in stamps]
+        console.print(f"按录制时的节奏回放 {len(paths)} 帧，约 {times[-1]:.0f} 秒……")
+    else:
+        times = [i * hold for i in range(len(paths))]
+        console.print(f"按每帧 {hold} 秒回放 {len(paths)} 帧，约 {times[-1]:.0f} 秒……")
+    lines, status, peak = replay_session(times, frame_at)
+    console.print(f"存下 {len(lines)} 句；OCR {status['reads']} 次，识别队列最长 {peak} 帧，状态 {status['state']}"
+                  + (f"（{status['error']}）" if status["error"] else "") + "。")
+    if before is not None:
+        diff = [d for d in difflib.unified_diff(before, lines, "基线", "这次", n=0, lineterm="")
+                if not d.startswith("@@")]
+        console.print("和基线相同。" if not diff else "和基线不同：")
+        for row in diff[2:42]:
+            console.print("  " + row.replace("\n", " | "))
+    else:
+        for line in lines:
+            console.print("  " + line.replace("\n", " | "))
+    if out:
+        out.write_text(json.dumps(lines, ensure_ascii=False, indent=1), encoding="utf-8")
         console.print(f"已保存：{out}")
 
 

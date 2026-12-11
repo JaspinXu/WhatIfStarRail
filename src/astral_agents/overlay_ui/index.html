@@ -42,13 +42,14 @@
   <section id="moment" class="moment" aria-live="polite">
     <p class="moment-speaker" id="speaker"></p>
     <p class="moment-line" id="line"></p>
+    <div id="untaken" class="untaken" aria-label="这次对话里没选的回答" hidden></div>
     <div id="terms" class="terms" aria-label="台词里提到的设定"></div>
     <p id="term-note" class="term-note" hidden></p>
     <div class="moment-tools">
       <button id="prev" class="step" type="button" title="上一句（←）" aria-label="上一句">‹</button>
       <button id="follow" class="follow" type="button" aria-pressed="true">跟随游戏</button>
       <button id="next" class="step" type="button" title="下一句（→）" aria-label="下一句">›</button>
-      <button id="whatif-toggle" class="whatif-toggle" type="button">⑂ 如果这一刻不一样</button>
+      <button id="whatif-toggle" class="whatif-toggle" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2v12M5 7c0-2 6-1 6-4.5M11 2.5v0"/><circle cx="11" cy="2.6" r="1.4"/></svg>如果这一刻不一样</button>
     </div>
   </section>
 

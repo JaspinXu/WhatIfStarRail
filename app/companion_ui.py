@@ -40,7 +40,7 @@ KINDS = {"manual": "自定义开局", "capture": "剧情实况", "fork": "改写
 KIND_ICONS = {"manual": "✦", "capture": "◉", "fork": "⑂", "continuation": "➝"}
 KIND_COLORS = {"manual": "#dcc293", "capture": "#58d6c7", "fork": "#b59aff", "continuation": "#7fb2ff"}
 STATES = {"stopped": "未运行", "starting": "初始化中", "running": "正在捕捉",
-          "paused": "等待游戏画面", "stopping": "正在停止", "error": "需要处理"}
+          "paused": "等待游戏画面", "stopping": "正在收尾", "error": "需要处理"}
 STATE_TONES = {"stopped": "idle", "starting": "busy", "running": "live", "paused": "busy",
                "stopping": "busy", "error": "error"}
 PREVIEW_WAIT = 5
