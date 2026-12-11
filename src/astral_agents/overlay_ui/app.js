@@ -22,6 +22,52 @@
   };
   const scrollThread = () => { const t = $("thread"); t.scrollTop = t.scrollHeight; };
 
+  // ------------------------------------------------------------ voice
+  // Replies read aloud by a system voice (Web Speech API: offline, nothing leaves the
+  // machine), so the eyes can stay on the game. A generic voice on purpose: cloning
+  // the cast's voice actors is not ours to do.
+  const speech = { voice: null, auto: localStorage.getItem("wf-voice-auto") === "1", button: null };
+
+  function pickVoice() {
+    const all = window.speechSynthesis ? speechSynthesis.getVoices() : [];
+    const zh = all.filter((v) => /^zh[-_](CN|Hans)/i.test(v.lang));
+    speech.voice = zh.find((v) => /Xiaoxiao|Xiaoyi|Natural/i.test(v.name)) || zh.find((v) => /Huihui|Yaoyao/i.test(v.name)) || zh[0] || null;
+    const toggle = $("voice");
+    toggle.hidden = !speech.voice;
+    toggle.setAttribute("aria-pressed", String(speech.auto));
+    if (speech.voice) toggle.title = `${speech.auto ? "自动朗读已开" : "自动朗读已关"}：新回复用系统语音读出来（${speech.voice.name.replace(/^Microsoft\s+/, "").replace(/\s+-.*$/, "")}）`;
+    document.querySelectorAll(".say").forEach((b) => { b.hidden = !speech.voice; });
+  }
+
+  // Stage directions in brackets are acted, not said.
+  const spoken = (text) => text.replace(/（[^）]*）|\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
+
+  function quiet() {
+    if (window.speechSynthesis) speechSynthesis.cancel();
+    if (speech.button) { speech.button.textContent = "朗读"; speech.button.classList.remove("is-on"); }
+    speech.button = null;
+  }
+
+  function say(text, button) {
+    const again = speech.button === button;
+    quiet();
+    const words = spoken(text);
+    if (again || !speech.voice || !words) return;  // a second press stops it
+    const u = new SpeechSynthesisUtterance(words);
+    u.voice = speech.voice; u.lang = speech.voice.lang; u.rate = 1.08;
+    u.onend = u.onerror = () => { if (speech.button === button) quiet(); };
+    speech.button = button;
+    button.textContent = "停止"; button.classList.add("is-on");
+    speechSynthesis.speak(u);
+  }
+
+  function sayButton(read) {
+    const b = el("button", "say", "朗读");
+    b.type = "button"; b.hidden = !speech.voice;
+    b.addEventListener("click", () => say(read(), b));
+    return b;
+  }
+
   // ------------------------------------------------------------ orb
   function setupOrb() {
     const orb = $("orb");
@@ -205,6 +251,7 @@
     const story = state.snap && state.snap.node && state.snap.node.story;
     if (!story) return null;
     const card = el("article", "story");
+    card.append(sayButton(() => story));
     for (const para of story.split(/\n+/)) if (para.trim()) card.append(el("p", "", para.trim()));
     return card;
   }
@@ -278,7 +325,9 @@
   function bubble(who, text, earlier) {
     const m = el("div", `msg ${who}` + (earlier ? " is-earlier" : ""));
     if (who === "them") {
-      m.append(el("span", "who-name", state.actor || ""), el("span", "body", text));
+      const name = el("span", "who-name", state.actor || ""), body = el("span", "body", text);
+      if (text) name.append(sayButton(() => body.textContent));
+      m.append(name, body);
     } else {
       m.textContent = text;
     }
@@ -298,6 +347,7 @@
     if (state.term) closeTerm();  // give the reply the room
     const mine = bubble("me", whatif && !text.startsWith("如果") ? `如果：${text}` : text);
     mine.classList.toggle("is-whatif", whatif);
+    quiet();  // a new question: the last answer has had its turn
     const reply = bubble("them", "");
     if (whatif) reply.querySelector(".who-name").textContent = "改写中的分支";
     reply.classList.add("is-streaming");
@@ -419,6 +469,9 @@
           refresh();
         } else if (body) {
           body.textContent = payload.answer;
+          const say = sayButton(() => body.textContent);
+          body.parentElement.querySelector(".who-name").append(say);
+          if (speech.auto && speech.voice) say.click();
         }
       } else if (kind === "error") {
         const body = finish();
@@ -463,6 +516,14 @@
     $("collapse").addEventListener("click", () => api.collapse());
     $("studio").addEventListener("click", () => api.open_studio());
     $("read").addEventListener("click", readScreen);
+    $("voice").addEventListener("click", () => {
+      speech.auto = !speech.auto;
+      localStorage.setItem("wf-voice-auto", speech.auto ? "1" : "0");
+      if (!speech.auto) quiet();
+      pickVoice();
+    });
+    if (window.speechSynthesis) speechSynthesis.addEventListener("voiceschanged", pickVoice);  // voices load late
+    pickVoice();
     $("toast-undo").addEventListener("click", undoRead);
     let armed = null;
     $("quit").addEventListener("click", () => {

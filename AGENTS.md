@@ -17,7 +17,7 @@
 - 本机是 Windows，使用现有 conda 环境 `pytorch_env`（Miniforge、Python 3.13，2026-12-11 从 Anaconda / 3.11 迁移，包都是最新版），**不要新建环境**。共享环境里安装用 `pip install -e . --no-deps`，避免升级其他项目依赖的包；缺依赖时只装缺的那个。
 - 依赖：`streamlit>=1.50,<2`（本机 1.68）、`openai>=1.109,<4`（本机 3.x）、PyYAML、Pydantic、Typer、Rich；可选 `capture`（mss、rapidocr 3.x、onnxruntime）、`overlay`（pywebview）、`bridge`（fastapi、uvicorn）。上限只挡下一个大版本，新大版本出来后实测再放开。
 - openai 3 的 HTTP 库从 httpx 换成了 httpx2，也不再自动装 httpx：传给 `OpenAI(timeout=...)` 的超时对象用 `openai.Timeout`，不要 `import httpx`（`test_real_client_gets_a_short_connect_timeout`）。
-- OCR 用 `rapidocr` 3.x，固定 PP-OCRv4 mobile 模型（和旧包 `rapidocr_onnxruntime` 同一套文件，两段录像的逐帧回放结果逐字节一致）；旧包只支持到 Python 3.12，`ocr_engine()` 在没装新包时回退到它。新包第一次创建引擎时下载模型（约 16 MB）。onnxruntime 还没有 Python 3.15 的包，所以 CI 只在 Windows 3.13 那组装 `capture`。
+- OCR 用 `rapidocr` 3.x，固定 PP-OCRv4 mobile 模型（和旧包 `rapidocr_onnxruntime` 同一套文件，两段录像的逐帧回放结果逐字节一致）；旧包只支持到 Python 3.12，`ocr_engine()` 在没装新包时回退到它。新包第一次创建引擎时下载模型（约 16 MB）。onnxruntime 还没有 Python 3.15 的包，所以 CI 只在 Windows 3.13 那组装 `capture`。Windows 自带 OCR 实测过，快 20 倍但台词逐字一致只有 13–22%，没有采用（docs/capture-eval.zh-CN.md），别再当成「顺手的优化」接进来。截屏统一走 `subtitles.screen()`（mss 10.2 起 `mss.mss` 已弃用）。
 
 ```bash
 whatifstarrail ui                      # 或 python -m astral_agents.cli ui；只监听 127.0.0.1
@@ -38,7 +38,7 @@ app/streamlit_app.py        入口：品牌、侧栏工作台切换、多人物�
 app/companion_ui.py         工作室五个工作区（控制台/故事档案/跨屏对话/角色档案/连接与设置）
 app/companion.css           伴游样式
 src/astral_agents/
-  companion.py              StoryStore（SQLite WAL 故事图）、提示词、流式生成（过滤 <think>）
+  companion.py              StoryStore（SQLite WAL 故事图）、提示词、台词记忆（voice_lines，BM25）、流式生成（过滤 <think>）
   subtitles.py              画面变化门控（FrameGate）、OCR 参数、版面拼句、LineCommitter 挂起去重与分页合并、读画面过滤
   choices.py                对话选项：图标列检测（ChoiceWatch）、选项解析、高亮框 / 鼠标判断选中项
   companion_eval.py         伴游评测：确定性检查 + 跨模型评审
@@ -47,6 +47,7 @@ src/astral_agents/
   overlay.py                悬浮助手：OverlayApi（页面可调用的方法）、pywebview 窗口、截屏排除、RegisterHotKey
   overlay_ui/               悬浮助手页面（index.html / style.css / app.js），作为 package-data 打包
   lore.py                   设定库：载入与校验、实体链接、按版本防剧透、world_notes 与智库条
+  sillytavern.py            设定库按进度导出 SillyTavern 世界书 / Character Card V2
   lore/                     设定库数据（约 250 条 YAML，格式见 lore/SCHEMA.md），作为 package-data 打包
   screen_owner.py           Win32 探测字幕区域的最上层窗口属于哪个进程，非游戏则暂停识别
   bridge_api.py             FastAPI 本地接入，Bearer 认证、原子去重
@@ -82,6 +83,7 @@ docs/                       使用指南、架构、评测、版本记录
 - 改动 `_RULES` / `_MODES` 时递增 `PROMPT_VERSION`，并用 `eval-companion` 与上一版对比（生成模型和评审模型要不同）。
 - 离线模式输出必须明确标注为示意；在线生成失败只显示 `describe_error` 的可操作提示，不写入任何节点或对话。
 - 推理型模型会先消耗 token 再输出正文，`_MAX_TOKENS` 不要调小。
+- 台词记忆（提示词 v7）：`voice_lines` 只从 `lineage` 上的 capture 节点取（玩家看过的，不剧透、不跨分支），跳过最近窗口里已经在上下文的节点，按「玩家这句话 + 当前场景」的字符二元组 BM25 取前几句再按剧情顺序排。`_VOICE_RULE` 只在有 `voice_lines` 时才拼进系统提示，保证短分支的提示词和 v5 完全相同；改这里要跑 `chat-voice-memory`、`whatif-voice-cast`，并和关掉它的消融对比。v6（给每个人物附 voice 描述）试过无效，不要再加回去。
 - 前情提要（`story_recaps`）每 `RECAP_EVERY` 个节点一段，按节点缓存（节点的祖先链永不改变，所以兄弟分支共享前缀的提要），由 `refresh_recaps` 在后台线程补齐；失败只记 `recap_error`，绝不阻塞或打断回复。生成时用「最新一段提要 + 其后的节点」，没有提要就退回最近 16 个节点。
 
 **安全**
@@ -98,16 +100,18 @@ docs/                       使用指南、架构、评测、版本记录
 - 窗口默认 `WDA_EXCLUDEFROMCAPTURE`（对截屏不可见），所以盖在字幕上也不影响 OCR；`--capturable` 只给录屏用。改窗口代码时保住这一条，`screen_owner` 也依赖它来穿透自己的窗口。
 - 只用 `RegisterHotKey`（`Ctrl+Shift+X` 面板、`Ctrl+Shift+Z` 读画面），不装键盘/鼠标钩子，不向任何窗口发送输入（反作弊与用户协议）。测试时也不要用自动化去点游戏：让玩家玩，用录屏 + 回放核对。
 - 面板默认从左边缘打开，并停在字幕区上方（`_panel_rect`，空间不够就变矮，最低 420）：星铁的对话选项在右侧、队伍列表在右边缘。
-- 配色各管一件事：金色是游戏原剧情（名字、主按钮），淡紫是「如果」分支（分支标题、如果模式、没选的回答），青色只表示采集在运行。分支故事和前情提要用衬线体（`--serif`），是读的不是聊的。不要再加第四种强调色。画面笔记（`【画面】`）不是人物：`_speaker_of` 要先排除它。
+- 配色各管一件事：金色是游戏原剧情（名字、主按钮），淡紫是「如果」分支（分支标题、如果模式、没选的回答），青色只表示采集在运行。分支故事和前情提要用衬线体（`--serif`），是读的不是聊的。不要再加第四种强调色。画面笔记（`【画面】`）不是人物：`companion.node_speaker` 要先排除它。
 - `OverlayApi` 的公开属性都会被 pywebview 暴露给页面：内部状态一律下划线开头，`test_public_surface_hides_internals` 锁定公开方法清单，新增方法要同步改测试。
 - 页面只通过 `pywebview.api` 取数据，流式回复走 `window.overlay.receive(kind, request, payload)`；Python 侧每 50 ms 批量推送一次。请求编号由页面生成并传给 `ask` / `whatif`：离线回复几毫秒就结束，事件会先于调用返回到达。面板收起时轮询 `snapshot(brief=True)`，不构建场景。
 - 改界面后跑一遍真实窗口截图（`--capturable` + 页面 JS 驱动，脚本放仓库外），不要只看浏览器预览：WebView2 的字体和 DPI 与 Chrome 不完全一样。
+- 朗读只用 Web Speech API 的系统语音（离线，文字不出本机），不接模仿配音演员的语音模型；括号里的动作不读；没有中文语音时按钮隐藏。自动朗读的开关存在页面 `localStorage`。
 - README 的悬浮助手配图由 `python docs/assets/readme/src/overlay.py` 生成（真实页面 + 演示数据 + 无头 Edge），界面改了就重新生成；演示台词是原创的，不要换成游戏台词。
 
 **设定库**（详见 docs/lore.zh-CN.md）
 - 只写自己的话：不收录台词、不复制介绍段落，和出处原文连续相同超过 11 字就要改写（专有名词除外）。每条实体的 `sources` 写实际核对过的页面；BWIKI 拦截脚本直接抓取，用已登录的 Chrome 核对。
 - `since` 是剧情里首次揭示的版本（不是角色实装版本），拿不准写较晚的版本。进度 = 设置与字幕推断中较晚的一个；玩家提问不能抬高进度。进度推断只看游戏显示过的内容（`branch_progress`）：fork / continuation 节点不计；台词只走保守的 `link()`，精确匹配只用于 cast，否则一句「秩序」就会把进度抬到 2.0。
 - 改数据后跑 `whatifstarrail lore` 和 `tests/unit/test_lore.py`（id 唯一、关系目标存在、版本格式、名字不冲突）。
+- SillyTavern 导出（`sillytavern.py`）只用 `known(进度)` 和 `note()` 的结果，不自己判断剧透；触发词跟随保守匹配（别名里的泛称和单字名只在「」里触发，条目本身就叫这个词时才裸词触发）。角色卡的开场白由代码生成，不放游戏台词。
 - 名字匹配偏保守：命途名要带「命途」，`GENERIC` 里的泛称和单字名只认人物列表。改链接规则时保住 `test_link_prefers_longest_names_and_ignores_everyday_words`。
 
 ## Streamlit 的坑（UI 改动前先读；声明下限 1.50，本机 1.68）
@@ -136,17 +140,17 @@ docs/                       使用指南、架构、评测、版本记录
 - 仓库保持干净：不提交临时脚本、评测原始输出、数据库、截图等过程文件；`runs/`、`exports/` 只保留 `.gitkeep`。
 - 根目录 `CLAUDE.md` 只有一行 `@AGENTS.md`，规则都写在本文件。会话结束前更新本文件的「当前状态」，较长的历史写进 `docs/changelog.zh-CN.md`。
 
-## 当前状态（v0.5.1）
+## 当前状态（v0.6.0）
 
-- 已发 GitHub Release v0.5.1（适配 Python 3.13 与最新依赖；功能同 v0.5.0「真人试玩打磨」）。版本号只有 `pyproject.toml` 和 `astral_agents.__version__` 两处，`test_version_matches_pyproject` 保证一致，工作室侧栏从 `__version__` 读取。之后的改动记在 changelog 的「未发布」一节，升版本号时一起发版（tag + 中文发版说明，格式照 v0.4.0 / v0.5.0）。
+- 已发 GitHub Release v0.6.0「取长补短」：对照同类项目（docs/ecosystem-review.zh-CN.md 第二轮）加了台词记忆、朗读、SillyTavern 导出，Windows OCR 实测后不采用。版本号只有 `pyproject.toml` 和 `astral_agents.__version__` 两处，`test_version_matches_pyproject` 保证一致，工作室侧栏从 `__version__` 读取。之后的改动记在 changelog 的「未发布」一节，升版本号时一起发版（tag + 中文发版说明，格式照 v0.4.0 / v0.6.0）。
 
-- 悬浮助手：悬浮球 + 侧边面板（左侧、字幕上方）、跟随字幕、‹ › / ← → 翻看前几句、场景人物、流式对话、一键「如果」（分支故事在对话区完整显示，没选的选项是快捷按钮）、读一下画面（可撤销）、智库条、前情提要、截屏排除、两个热键、进程锁。
+- 悬浮助手：悬浮球 + 侧边面板（左侧、字幕上方）、跟随字幕、‹ › / ← → 翻看前几句、场景人物、流式对话、朗读、一键「如果」（分支故事在对话区完整显示，没选的选项是快捷按钮）、读一下画面（可撤销）、智库条、前情提要、截屏排除、两个热键、进程锁。
 - 采集：两次实机试玩 + 端到端回放（docs/capture-eval.zh-CN.md）。采样与识别分线程、选项采集（8/8）、名字纠错（说话人 93/178 → 170/170）、分页合并、界面标签过滤；两段录像按录制节奏走完整流程，存下的句子 37/38、26/26，每句 0.5 秒连点 36/38、25/26。OCR 单线程。
 - 悬浮助手界面：「此刻」名牌、三色分工（金 = 原剧情、淡紫 = 如果、青 = 采集）、没选的回答一键进入如果、分支故事与前情提要用衬线体、前情提要折叠。
 - 设定库：249 条，人物命途按 BWIKI 角色表核对，主线按「开拓任务」章节版本记录到 4.7，摘要经过与出处的 12 字重合检测与改写。工作室「角色档案」下有按进度过滤的设定图谱（`Lore.neighbors`）。
 
 - 伴游：五个工作区、受控导航、「如果，这一次不一样」改写主线、流式对话与续演、分支地图、模型标题、说话人识别、模糊稳帧、协议自动识别与测试连接、`.env` 配置、仅本机监听。
-- 评测：18 个用例，DeepSeek / Qwen 交叉评审，评审看得到同一份 `world_notes`；提示词 v5，确定性检查 100%，改写的「扎根」仍是最弱项。各版本的数据和取舍见 [docs/eval-companion.zh-CN.md](docs/eval-companion.zh-CN.md)。
+- 评测：20 个用例，DeepSeek / Qwen 交叉评审，评审看得到同一份 `world_notes`；提示词 v7（v5 + 台词记忆），确定性检查 100%，改写的「扎根」仍是最弱项。各版本的数据和取舍见 [docs/eval-companion.zh-CN.md](docs/eval-companion.zh-CN.md)。
 - 多人物模拟：证据可引用「可见事件 + 自己记忆的来源」；观察包泄漏阻断整轮，普通规则错误只让角色等待；LLM 策略 JSON 模式 + `DecisionDraft` 校验，12 类回退原因；`heuristic` 的种子影响对白与提问对象，`scripted` 固定不受种子影响。细节见 changelog。
 
 **已知缺口 / 下一步**

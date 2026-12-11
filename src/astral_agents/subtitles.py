@@ -82,14 +82,19 @@ def ocr_engine():
 _LEGACY_PREFIX = re.compile(r"^(?:Det\.|Global\.|EngineConfig\.onnxruntime\.)")
 
 
+def screen():
+    """An mss screen grabber: ``mss.MSS`` since 10.2 (``mss.mss`` is deprecated there), ``mss.mss`` before."""
+    import mss
+
+    return (getattr(mss, "MSS", None) or mss.mss)()
+
+
 def grab(region):
     """BGR pixels of the region; images never leave this process."""
-    import mss
     import numpy as np
 
-    factory = getattr(mss, "MSS", None) or mss.mss
-    with factory() as screen:
-        return np.array(screen.grab(region))[:, :, :3]
+    with screen() as shooter:
+        return np.array(shooter.grab(region))[:, :, :3]
 
 
 def text_mask(frame):

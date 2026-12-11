@@ -170,7 +170,7 @@ class Lore:
         text = entity.summary
         facts = entity.facts_at(progress)[-MAX_FACTS:]
         if facts:
-            text += "后来知道：" + "；".join(facts) + "。"
+            text += "后来知道：" + "；".join(f.rstrip("。；") for f in facts) + "。"
         links = [f"{_RELATION_LABELS[r.type]}{self.entities[r.target].name}" for r in entity.relations
                  if r.target in self.entities and version_key(r.since) <= version_key(progress)
                  and self.entities[r.target].known(progress) and r.type in _RELATION_LABELS]

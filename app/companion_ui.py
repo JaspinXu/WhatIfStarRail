@@ -33,6 +33,8 @@ from astral_agents.companion import (
 from astral_agents.companion_models import CaptureProfile, CharacterCard, StoryArchive
 from astral_agents.lore import RELATION_NAMES, TYPE_LABELS, branch_progress, default_lore
 from astral_agents.screen_owner import covering_program, friendly_name
+from astral_agents.sillytavern import character_card, world_info
+from astral_agents.subtitles import screen
 
 ROOT = Path(__file__).resolve().parents[1]
 MAX_ARCHIVE = 8 * 1024 * 1024
@@ -348,9 +350,8 @@ def capture_settings(store, service):
         region = saved.region()
         if preset in PRESETS:
             try:
-                import mss
-                with mss.mss() as screen:
-                    monitor = screen.monitors[1]
+                with screen() as shooter:
+                    monitor = shooter.monitors[1]
                 region = {"left": monitor["left"] + int(monitor["width"] * .12),
                           "top": monitor["top"] + int(monitor["height"] * PRESETS[preset]),
                           "width": int(monitor["width"] * .76), "height": int(monitor["height"] * .24)}
@@ -404,7 +405,6 @@ def capture_settings(store, service):
             st.rerun()
         if c.button("◎ 预览区域", width="stretch"):
             try:
-                import mss
                 from PIL import Image
                 profile = CaptureProfile.model_validate(store.setting("capture_profile", {}))
                 blocker = wait_for_game(profile)
@@ -412,8 +412,8 @@ def capture_settings(store, service):
                     st.warning(f"字幕区域现在显示的是「{friendly_name(blocker)}」，不是游戏。单屏时点「预览区域」后 "
                                f"{PREVIEW_WAIT} 秒内切回游戏，游戏画面一出现就会自动截取。")
                 else:
-                    with mss.mss() as screen:
-                        shot = screen.grab(profile.region())
+                    with screen() as shooter:
+                        shot = shooter.grab(profile.region())
                     st.image(Image.frombytes("RGB", shot.size, shot.rgb), caption="已保存的字幕区域")
             except Exception:
                 st.error('无法截取区域，请安装 pip install -e ".[capture]" 并检查屏幕坐标。')
@@ -788,6 +788,21 @@ _ATLAS = {"character": "#dcc293", "faction": "#58d6c7", "world": "#7aa2ff", "loc
           "aeon": "#c49bff", "path": "#c49bff", "term": "#9aa6c2", "arc": "#f5c86a"}
 
 
+def lore_export(lore, entity, progress):
+    """导出到 SillyTavern：同一个防剧透进度下的世界书与当前人物的角色卡。"""
+    def dump(data):
+        return json.dumps(data, ensure_ascii=False, indent=2).encode("utf-8")
+
+    row = st.container(horizontal=True)  # buttons at their own width, side by side
+    row.download_button("导出世界书（SillyTavern）", dump(world_info(lore, progress)),
+                        file_name=f"whatifstarrail-worldinfo-{progress}.json", mime="application/json",
+                        key="export_worldinfo", help="非官方同人整理，只含当前进度已知的内容。")
+    if entity.type in ("character", "aeon"):
+        row.download_button(f"导出{entity.name}的角色卡", dump(character_card(lore, entity.id, progress)),
+                            file_name=f"{entity.id}-card-{progress}.json", mime="application/json",
+                            key="export_card", help="Character Card V2，内嵌同一份防剧透世界书。")
+
+
 def lore_atlas(store, node):
     """设定图谱: one entity, what the player knows about it, and its known relations."""
     lore = default_lore()
@@ -803,6 +818,7 @@ def lore_atlas(store, node):
     chosen = st.selectbox("查看", names, index=default, key="atlas_entity",
                           format_func=lambda i: f"{lore.entities[i].name}（{TYPE_LABELS[lore.entities[i].type]}）")
     entity = lore.entities[chosen]
+    lore_export(lore, entity, progress)
     left, right = st.columns([2, 3], gap="large")
     note = lore.note(entity, progress, voice=True)
     with left, st.container(border=True):

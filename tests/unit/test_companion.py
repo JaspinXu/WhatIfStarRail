@@ -324,3 +324,56 @@ def test_an_empty_answer_is_retried_once(tmp_path, monkeypatch):
     replies = iter([[], []])
     with pytest.raises(ValueError, match="未返回正文"):
         list(companion.stream_generate(store, node, "你好", actor="三月七", live=True))
+
+
+def _scene(store, lines, parent=None, cast="三月七，丹恒"):
+    """Captured lines in the "speaker\\nline" layout, each speaker joining the cast."""
+    for speaker, line in lines:
+        parent = store.add(f"{speaker}：{line[:10]}", f"{speaker}\n{line}", f"{cast}，{speaker}", "capture", parent)
+    return parent
+
+
+def test_voice_lines_bring_back_what_a_character_said_before_the_window(tmp_path):
+    from astral_agents.companion import _VOICE_RULE, CONTEXT_NODES
+
+    store = StoryStore(tmp_path / "voice.sqlite")
+    early = _scene(store, [("帕姆", "观景车厢的地毯又被人踩脏了，帕姆要贴新的告示！"),
+                           ("帕姆", "嗯。"),  # too short to carry a voice
+                           ("帕姆", "列车规章第一条：上车前要把鞋底擦干净！"),
+                           ("帕姆", "观景车厢的地毯又被人踩脏了，帕姆要贴新的告示！")])  # saved twice, kept once
+    store.add("如果", "帕姆\n这条分支里帕姆说了秘密口令。", "帕姆", "capture", early)  # a sibling never leaks
+    leaf = _scene(store, [("三月七" if i % 2 else "丹恒", f"第{i}句，我们聊聊别的事情吧") for i in range(CONTEXT_NODES)],
+                  early)
+
+    _, system, payload = build_request(store, leaf, "你刚才说观景车厢怎么了？", actor="帕姆")
+    voices = json.loads(payload)["voice_lines"]
+    assert voices == {"帕姆": ["观景车厢的地毯又被人踩脏了，帕姆要贴新的告示！", "列车规章第一条：上车前要把鞋底擦干净！"]}
+    assert _VOICE_RULE in system and "秘密口令" not in payload
+
+    # Everything 三月七 said is still in the recent window: nothing to add, the v5 prompt is unchanged.
+    _, system, payload = build_request(store, leaf, "你怎么看？", actor="三月七")
+    assert "voice_lines" not in json.loads(payload) and _VOICE_RULE not in system
+
+
+def test_voice_lines_keep_the_best_matches_in_story_order():
+    from astral_agents.companion import voice_lines
+
+    branch = [{"id": str(i), "kind": "capture", "cast": "丹恒", "content": f"丹恒\n{line}"} for i, line in enumerate([
+        "星核的事情我会查清楚，不必担心。", "我在资料室整理档案。", "列车的护卫是我的职责。", "资料室的档案不要乱翻。"])]
+    branch.append({"id": "9", "kind": "capture", "cast": "", "content": "【画面】\n丹恒\n资料室开放时间"})
+    assert voice_lines(branch, ["丹恒"], "资料室里有什么？", limit=2) == {"丹恒": ["我在资料室整理档案。", "资料室的档案不要乱翻。"]}
+    # Nothing matches: the latest lines win; skipped nodes (the recent window) never come back.
+    assert voice_lines(branch, ["丹恒"], "天气", limit=2, skip={"3"}) == {"丹恒": ["我在资料室整理档案。", "列车的护卫是我的职责。"]}
+    assert voice_lines(branch, ["三月七"], "资料室") == {}
+
+
+def test_a_what_if_hears_the_people_it_names(tmp_path):
+    from astral_agents.companion import CONTEXT_NODES
+
+    store = StoryStore(tmp_path / "voice.sqlite")
+    early = _scene(store, [("帕姆", "发车时间到了还不回来的乘客，帕姆可不等！")])
+    leaf = _scene(store, [("丹恒", f"第{i}句，站台上的风很大") for i in range(CONTEXT_NODES)], early)
+    _, _, payload = build_request(store, leaf, "帕姆拒绝发车", mode="whatif")
+    assert json.loads(payload)["voice_lines"] == {"帕姆": ["发车时间到了还不回来的乘客，帕姆可不等！"]}
+    _, _, payload = build_request(store, leaf, "丹恒决定留下", mode="whatif")
+    assert "voice_lines" not in json.loads(payload)  # 帕姆 is not in this scene; 丹恒's lines are all in view

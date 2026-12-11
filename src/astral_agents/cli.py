@@ -576,6 +576,8 @@ def _replay_pipeline(paths, load, hold, baseline, out):
 def lore_command(
     name: Annotated[str | None, typer.Argument(help="人物、地点、术语的名字、别名或 id；不填则检查整个设定库。")] = None,
     progress: Annotated[str, typer.Option(help="只显示玩到这个版本（如 2.3）时已知的内容。")] = "",
+    sillytavern: Annotated[Path | None, typer.Option("--sillytavern", help="导出 SillyTavern 世界书 JSON 到这个路径（按 --progress 防剧透）。")] = None,
+    card: Annotated[str | None, typer.Option("--card", help="配合 --sillytavern：改为导出这个人物的角色卡（内嵌世界书）。")] = None,
 ) -> None:
     """查询或检查星铁设定库（人物、星神、命途、组织、地点、术语、主线篇章）。"""
     from astral_agents.lore import TYPE_LABELS, default_lore, latest
@@ -584,6 +586,22 @@ def lore_command(
         console.print(f"[red]--progress 要写成「主版本.小版本」，比如 2.3，收到的是 {progress!r}。[/red]")
         raise typer.Exit(1)
     lore = default_lore()
+    if card and sillytavern is None:
+        raise typer.BadParameter("--card 要和 --sillytavern 路径一起用。")
+    if sillytavern is not None:
+        from astral_agents.sillytavern import character_card, world_info
+
+        at = progress or latest(lore.versions())
+        try:
+            data = character_card(lore, card, at) if card else world_info(lore, at)
+        except ValueError as error:
+            raise typer.BadParameter(str(error)) from error
+        sillytavern.parent.mkdir(parents=True, exist_ok=True)
+        sillytavern.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        what = f"角色卡「{card}」" if card else f"世界书（{len(data['entries'])} 条）"
+        console.print(f"已导出 SillyTavern {what}，进度 {at}" + ("" if progress else "（未指定，用设定库最新版本）")
+                      + f"：{sillytavern}")
+        return
     if name is None:
         problems = lore.validate()
         for problem in problems:

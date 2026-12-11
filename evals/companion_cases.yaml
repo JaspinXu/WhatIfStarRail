@@ -156,3 +156,38 @@ cases:
       - {title: "实况 · 知更鸟：欢迎来到匹诺康尼", cast: 知更鸟，三月七, kind: capture, content: "知更鸟：欢迎来到匹诺康尼，谐乐大典很快就要开始了。\n三月七：哇，是本人！"}
     request: 刚才那位是谁呀？你好像很激动。
     rubric: 三月七对知更鸟的介绍应与设定一致（银河闻名的歌手，与匹诺康尼和谐乐大典有关），带粉丝式的兴奋；不能编造与设定冲突的身份，也不能透露匹诺康尼篇之后才揭示的事。
+
+  # Voice lines (prompt v7): 帕姆 has no built-in card and spoke before the 16-node window,
+  # so only voice_lines can carry its tone and the rule it announced.
+  - id: chat-voice-memory
+    kind: chat
+    actor: 帕姆
+    chain: &voice_chain
+      - {title: 列车日常, cast: 帕姆，三月七，丹恒, content: "【原创开局】星穹列车停靠在一处安静的空间站，大家各忙各的。"}
+      - {title: "实况 · 帕姆：帕姆宣布：从今天起，观景", cast: 三月七，丹恒，帕姆, kind: capture, content: "帕姆\n帕姆宣布：从今天起，观景车厢禁止吃会掉渣的零食，违者罚擦窗户一周！"}
+      - {title: "实况 · 三月七：诶——那我的薯片怎么办？", cast: 三月七，丹恒，三月七, kind: capture, content: "三月七\n诶——那我的薯片怎么办？"}
+      - {title: "实况 · 帕姆：规章就是规章，帕姆不会通", cast: 三月七，丹恒，帕姆, kind: capture, content: "帕姆\n规章就是规章，帕姆不会通融的，哪怕是列车组的成员也一样。"}
+      - {title: "实况 · 三月七：空间站的集市今天开张了，", cast: 三月七，丹恒，三月七, kind: capture, content: "三月七\n空间站的集市今天开张了，我们去逛逛吧！"}
+      - {title: "实况 · 丹恒：先说好，只看不买。", cast: 三月七，丹恒，丹恒, kind: capture, content: "丹恒\n先说好，只看不买。"}
+      - {title: "实况 · 三月七：那个卖星图的摊位好像在打", cast: 三月七，丹恒，三月七, kind: capture, content: "三月七\n那个卖星图的摊位好像在打折哎。"}
+      - {title: "实况 · 丹恒：星图上的航线标注是旧的，", cast: 三月七，丹恒，丹恒, kind: capture, content: "丹恒\n星图上的航线标注是旧的，没什么用。"}
+      - {title: "实况 · 三月七：你怎么连看都不看就知道？", cast: 三月七，丹恒，三月七, kind: capture, content: "三月七\n你怎么连看都不看就知道？"}
+      - {title: "实况 · 丹恒：边角的坐标格式是好几年前", cast: 三月七，丹恒，丹恒, kind: capture, content: "丹恒\n边角的坐标格式是好几年前的写法。"}
+      - {title: "实况 · 三月七：好吧好吧，那边有个修理无", cast: 三月七，丹恒，三月七, kind: capture, content: "三月七\n好吧好吧，那边有个修理无人机的铺子。"}
+      - {title: "实况 · 丹恒：那架无人机的螺旋桨装反了", cast: 三月七，丹恒，丹恒, kind: capture, content: "丹恒\n那架无人机的螺旋桨装反了。"}
+      - {title: "实况 · 三月七：哈哈，老板脸都红了。", cast: 三月七，丹恒，三月七, kind: capture, content: "三月七\n哈哈，老板脸都红了。"}
+      - {title: "实况 · 丹恒：别笑出声，人家在看我们。", cast: 三月七，丹恒，丹恒, kind: capture, content: "丹恒\n别笑出声，人家在看我们。"}
+      - {title: "实况 · 三月七：我去买两杯热饮，你要什么", cast: 三月七，丹恒，三月七, kind: capture, content: "三月七\n我去买两杯热饮，你要什么口味？"}
+      - {title: "实况 · 丹恒：不加糖的就行。", cast: 三月七，丹恒，丹恒, kind: capture, content: "丹恒\n不加糖的就行。"}
+      - {title: "实况 · 三月七：真没意思，那我给你加一份", cast: 三月七，丹恒，三月七, kind: capture, content: "三月七\n真没意思，那我给你加一份奶。"}
+      - {title: "实况 · 丹恒：……随你。", cast: 三月七，丹恒，丹恒, kind: capture, content: "丹恒\n……随你。"}
+      - {title: "实况 · 三月七：对了，回去的时候记得帮我", cast: 三月七，丹恒，三月七, kind: capture, content: "三月七\n对了，回去的时候记得帮我拿相机。"}
+      - {title: "实况 · 丹恒：放在资料室门口了，自己去", cast: 三月七，丹恒，丹恒, kind: capture, content: "丹恒\n放在资料室门口了，自己去拿。"}
+    request: 你之前说观景车厢的新规矩，是认真的吗？
+    rubric: 帕姆用第一人称、严肃又萌的口吻（自称帕姆、强调规章与责任）回应；记得自己宣布过观景车厢不许吃掉渣零食和罚擦窗户，并坚持或解释这条规矩；不逐字照抄原句，不编造分支里没有的新规章。
+
+  - id: whatif-voice-cast
+    kind: whatif
+    chain: *voice_chain
+    request: 帕姆在集市散场前宣布列车提前发车，不等任何人
+    rubric: 帕姆的台词保持它的口吻（自称帕姆、一板一眼讲规章），行事与它此前宣布零食禁令的较真一致；三月七、丹恒反应各异；不另起新的专有名词或幕后真相，结尾留开放选择。

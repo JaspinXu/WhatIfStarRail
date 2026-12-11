@@ -67,3 +67,14 @@
 1. 新版本上线后，先补主线篇章的事实（每个版本 1–3 条），再补新人物、新地点；`since` 以剧情中首次登场的版本为准，不是角色实装版本。
 2. 新增或修改后运行 `whatifstarrail lore` 与 `python -m pytest -q tests/unit/test_lore.py`：检查 id 唯一、关系目标存在、版本号格式、事实不早于实体本身、名字不冲突、篇幅上限。
 3. 一个名字指向两个实体时，要么合并，要么把不常用的那个从别名里去掉；称号类泛称加进 `lore.py` 的 `GENERIC`。
+
+## 导出到 SillyTavern
+
+设定库可以按剧情进度导出成 SillyTavern 能导入的格式：世界书（World Info）JSON，或带内嵌世界书的人物角色卡（Character Card V2）。只包含 `known(进度)` 的条目和 `note()` 在该进度下给出的内容，不会超前剧透；触发词沿用上面的保守匹配规则（命途要带「命途」，泛称与单字名只在「」里触发）。内容是自行改写的摘要，不含游戏台词，属于非官方同人整理。
+
+```bash
+whatifstarrail lore --progress 2.3 --sillytavern 世界书.json              # 世界书
+whatifstarrail lore --progress 2.3 --sillytavern 姬子.json --card 姬子   # 角色卡
+```
+
+不写 `--progress` 时用设定库最新版本。工作室「角色档案」里也有对应的下载按钮。

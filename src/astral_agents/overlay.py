@@ -26,13 +26,15 @@ from uuid import uuid4
 from astral_agents.capture_service import CaptureService
 from astral_agents.companion import (
     CONTEXT_NODES,
+    PLAYER,
+    SCREEN_MARK,
     StoryStore,
     clean_reply,
     configured_model,
     context_window,
     describe_error,
     model_ready,
-    parse_speaker,
+    node_speaker,
     seed_default_cards,
     split_cast,
     split_title,
@@ -54,11 +56,9 @@ MARGIN = 12
 ORB_HOME = (MARGIN, 0.5)
 HOTKEY = "Ctrl+Shift+X"
 READ_HOTKEY = "Ctrl+Shift+Z"
-SCREEN_MARK = "【画面】"  # a saved screen read: text the game showed outside the subtitles
 SCREEN_LIMIT = 2000
 STUDIO_PORT = 8501
 UI_DIR = Path(__file__).with_name("overlay_ui")
-PLAYER = {"开拓者", "星", "穹", "玩家"}
 STREAM_FLUSH = 0.05  # seconds; batch tokens so the page is not flooded with tiny updates
 _REQUEST_ID = re.compile(r"[A-Za-z0-9_-]{6,40}")
 
@@ -137,7 +137,7 @@ class OverlayApi:
         if node["kind"] == "capture" and node["content"].startswith(SCREEN_MARK):
             speaker, line, story = "画面文字", node["content"][len(SCREEN_MARK):].strip()[:600], ""
         elif node["kind"] == "capture":
-            (speaker, line), story = _speaker_of(node), ""
+            (speaker, line), story = node_speaker(node), ""
             line = line or node["content"][:600]
         else:  # a fork or continuation: the premise on top, the story readable in the thread
             speaker, line, story = "", *_premise(node["content"])
@@ -167,7 +167,7 @@ class OverlayApi:
         someone else speaks next.
         """
         recent = list(reversed(lineage[-CONTEXT_NODES:]))
-        speakers = [_speaker_of(step)[0] for step in recent if step["kind"] == "capture"]
+        speakers = [node_speaker(step)[0] for step in recent if step["kind"] == "capture"]
         listed = [name for step in recent for name in split_cast(step["cast"])]
         return [n for n in dict.fromkeys(speakers + listed) if n and n not in PLAYER][:12]
 
@@ -460,17 +460,6 @@ def _premise(content):
     if head.startswith("如果") and rest.strip():
         return _as_premise(head.removeprefix("如果：")), rest.strip()
     return "", content.strip()
-
-
-def _speaker_of(node):
-    """Captured lines are saved as "speaker\nline" with the speaker added to the cast. Trust that
-    layout first: names such as ？？？ or @欢笑！怜悯！ carry punctuation parse_speaker rejects."""
-    first, _, rest = node["content"].partition("\n")
-    if first.strip() == SCREEN_MARK:  # a screen read is a note, not somebody speaking
-        return "", rest.strip()
-    if rest.strip() and first.strip() in split_cast(node["cast"]):
-        return first.strip(), rest.strip()
-    return parse_speaker(node["content"])
 
 
 # ------------------------------------------------------------------ launching
