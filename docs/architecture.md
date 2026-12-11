@@ -1,4 +1,6 @@
-# Prototype Architecture
+# Prototype Architecture (multi-character simulation)
+
+> Scope: this page describes the **multi-character simulation** only (`domain/`, `simulation/`, `memory/`, `storage/`). The main product, the overlay and the companion studio, is described in [overlay.zh-CN.md](overlay.zh-CN.md), [companion.zh-CN.md](companion.zh-CN.md) and the code map in [AGENTS.md](../AGENTS.md). The optional local ingest API mentioned below as an extension point now exists as `bridge_api.py`.
 
 ## Design objective
 

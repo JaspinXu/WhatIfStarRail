@@ -8,6 +8,7 @@ import importlib.util
 import io
 import json
 import os
+import sys
 import time
 from pathlib import Path
 from urllib.parse import urlparse
@@ -295,7 +296,7 @@ def navigation():
 def sidebar(store, nodes, by_id):
     with st.sidebar:
         ready = model_ready(store)
-        live = st.toggle("使用模型生成", value=ready, key="use_live",
+        live = st.toggle("用 AI 模型生成", value=ready, key="use_live",
                          help="开启后把当前分支文本发送给已配置的模型；API 密钥只从本地环境或 .env 读取。")
         if live and not ready:
             st.warning("尚未配置模型，生成会失败。请在「连接与设置」中查看。", icon="⚠️")
@@ -322,7 +323,7 @@ def sidebar(store, nodes, by_id):
             st.rerun()
         st.markdown('<div class="side-links"><a href="https://github.com/JaspinXu/WhatIfStarRail/blob/main/docs/companion.zh-CN.md" target="_blank">使用指南</a>'
                     '<a href="https://github.com/JaspinXu/WhatIfStarRail" target="_blank">项目主页</a></div>'
-                    '<div class="side-foot">本地工作台 · v' + __version__.rsplit('.', 1)[0] + '<br>角色心境与改写内容为同人推演。</div>',
+                    '<div class="side-foot">本地工作台 · v' + __version__ + '<br>角色心境与改写内容为同人推演。</div>',
                     unsafe_allow_html=True)
     return live, node
 
@@ -347,7 +348,7 @@ def workbench_metrics(store, service, live, ready):
         ("故事档案", str(stats["nodes"]), f"{stats['forks']} 条改写分支 · {stats['chats']} 轮对话", "idle", "⑂",
          "var(--wf-gold)"),
         ("角色档案", str(stats["cards"]), "身份、语气与知识边界", "idle", "◇", "var(--wf-pink)"),
-        ("叙事引擎", "在线模型" if live else "离线预演", configured_model(store) or "未配置 · 见连接与设置",
+        ("AI 模型", "在线生成" if live else "离线预演", configured_model(store) or "还没接上 · 见连接与设置",
          engine, "✦", "var(--wf-violet)"),
     ]
     cells = "".join(
@@ -881,6 +882,17 @@ _ATLAS = {"character": "#ffad14", "faction": "#00b4ef", "world": "#3d7bff", "loc
           "aeon": "#7b5cff", "path": "#7b5cff", "term": "#a3a6bf", "arc": "#ff3d8b"}
 
 
+def progress_chapter(lore, store):
+    """The chapter the player picked; an older setting that only has a version shows as that version's last chapter."""
+    picked = lore.chapter(store.setting("lore_chapter", ""))
+    return picked or lore.chapter_at(store.setting("lore_progress", ""))
+
+
+def progress_text(lore, progress):
+    chapter = lore.chapter_at(progress)
+    return f"到「{chapter.title}」为止" if chapter else f"{progress} 版本"
+
+
 def lore_export(lore, entity, progress):
     """导出到 SillyTavern：同一个防剧透进度下的世界书与当前人物的角色卡。"""
     def dump(data):
@@ -903,7 +915,8 @@ def lore_atlas(store, node):
     setting = store.setting("lore_progress", "")
     progress = branch_progress(lore, branch, setting)
     section("WORLD / 设定图谱", "这个宇宙里，谁和谁有关",
-            f"按你的剧情进度（{progress}）显示，之后才揭晓的人物、事实和关系不会出现。进度可在「连接与设置」里调整。")
+            f"按你的剧情进度（{progress_text(lore, progress)}）显示，之后才揭晓的人物、事实和关系不会出现。"
+            "进度可在「连接与设置」里选章节。")
     known = sorted((e for e in lore.entities.values() if e.known(progress)),
                    key=lambda e: (list(TYPE_LABELS).index(e.type), e.since, e.name))
     names = [e.id for e in known]
@@ -946,12 +959,38 @@ def lore_atlas(store, node):
 
 # ----------------------------------------------------------- settings tab
 
+def shown_path(path):
+    """A path as the player would type it into Explorer: %LOCALAPPDATA% instead of the user name."""
+    text, local = str(path), os.getenv("LOCALAPPDATA", "")
+    return "%LOCALAPPDATA%" + text[len(local):] if local and text.lower().startswith(local.lower()) else text
+
+
+def library_card(store):
+    """Where the stories live, a copy on demand, and the folder: a returning player's worry."""
+    path = Path(store.path).resolve()
+    with st.container(border=True, key="box_library"):
+        nodes = store.nodes()
+        size = path.stat().st_size / 1e6 if path.exists() else 0
+        st.markdown("**故事库**")
+        for label, value in [("剧情", f"{sum(n['kind'] == 'capture' for n in nodes)} 句台词，"
+                                     f"{sum(n['kind'] != 'capture' for n in nodes)} 段分支与续写"),
+                             ("大小", f"{size:.1f} MB"), ("位置", shown_path(path.parent))]:
+            st.markdown(f'<div class="check ok">{esc(label)}<span>{esc(value)}</span></div>', unsafe_allow_html=True)
+        copy, folder = st.columns(2)
+        if copy.button("备份一份", width="stretch"):
+            st.success(f"已备份到 backups\\{store.backup().name}")
+        if folder.button("打开文件夹", width="stretch", disabled=sys.platform != "win32"):
+            os.startfile(path.parent)  # noqa: S606 - the player's own folder, on their own machine
+        st.caption("悬浮助手每天第一次打开时会自动备份一份，保留最近 5 份（backups 文件夹）。"
+                   "更新会保留故事和模型设置；卸载时故事库移到回收站，可以还原。")
+
+
 def connections(store, ready):
     section("SETTINGS / 连接与设置", "让工作区可以长期使用", "采集、故事数据和模型连接分开管理。")
     a, b = st.columns(2, gap="large")
     with a:
         with st.container(border=True, key="box_model"):
-            st.markdown("**叙事模型** " + ('<span class="pill ok">已配置</span>' if ready
+            st.markdown("**AI 模型** " + ('<span class="pill ok">已配置</span>' if ready
                                           else '<span class="pill warn">待配置</span>'), unsafe_allow_html=True)
             base_url = os.getenv("OPENAI_BASE_URL", "")
             if os.getenv("OPENAI_API_KEY"):
@@ -975,7 +1014,7 @@ def connections(store, ready):
             with st.form("model_connect"):
                 same = bool(os.getenv("OPENAI_API_KEY")) and provider == current
                 key = "" if preset.get("local") else st.text_input(
-                    "密钥", type="password", placeholder="已保存，留空就用原来的" if same else "粘贴这个服务的密钥")
+                    "密钥（API Key）", type="password", placeholder="已保存，留空就用原来的" if same else "粘贴这个服务的密钥")
                 base = st.text_input("接口地址", value=base_url if provider == "custom" else "",
                                      placeholder="https://…/v1") if provider == "custom" else ""
                 model = st.text_input("模型名称", value=configured_model(store) if same else "",
@@ -1012,25 +1051,31 @@ def connections(store, ready):
         with st.container(border=True, key="box_capture"):
             lore = default_lore()
             st.markdown("**剧情进度（防剧透）**")
-            versions = ["", *reversed(lore.versions())]
-            saved = store.setting("lore_progress", "")
-            choice = st.selectbox("我已经玩到", versions, index=versions.index(saved) if saved in versions else 0,
-                                  format_func=lambda v: f"{v} 版本的主线" if v else "自动：按字幕里出现过的人物推断")
-            if choice != saved:
-                store.save_setting("lore_progress", choice)
+            chapter = progress_chapter(lore, store)
+            titles = ["", *(c.title for c in lore.chapters)]
+            choice = st.selectbox(
+                "我已经玩到", titles, index=titles.index(chapter.title) if chapter else 0,
+                format_func=lambda t: lore.chapter(t).label if t else "自动：按字幕里出现过的人物推断",
+                help="游戏里「任务 → 开拓任务」显示的就是当前章节。")
+            if choice != (chapter.title if chapter else ""):
+                picked = lore.chapter(choice)
+                store.save_setting("lore_chapter", choice)
+                store.save_setting("lore_progress", picked.since if picked else "")
                 st.toast("已保存剧情进度")
             st.caption(f"设定库收录 {len(lore)} 条人物、星神、命途、组织、地点、设定与主线篇章。生成时只把你已经玩到的部分"
-                       "作为背景交给模型；实际进度取这里和字幕推断中较晚的一个，字幕里出现过的人物不会被当成剧透。")
+                       "作为背景交给模型；章节按它所在的版本算（同一版本的几章一起解锁），实际进度取这里和字幕推断中较晚的一个，"
+                       "字幕里出现过的人物不会被当成剧透。")
         with st.container(border=True, key="box_data"):
             st.markdown("**运行环境检查**")
-            for packages, label in [(["mss"], "屏幕采集"), (["rapidocr", "rapidocr_onnxruntime"], "本地 OCR"),
-                                    (["openai"], "模型 SDK"), (["fastapi"], "桥接 API")]:
+            for packages, label in [(["mss"], "截取游戏画面"), (["rapidocr", "rapidocr_onnxruntime"], "识别字幕文字"),
+                                    (["openai"], "连接 AI 模型"), (["webview"], "悬浮助手窗口")]:
                 ok = any(importlib.util.find_spec(package) is not None for package in packages)
                 st.markdown(f'<div class="check {"ok" if ok else ""}">{"✓" if ok else "○"} {label}'
-                            f'<span>{"已安装" if ok else "未安装"}</span></div>', unsafe_allow_html=True)
-            st.caption("依赖已安装不代表游戏已连接。请预览区域后再开始采集。")
-    with b, st.container(border=True, key="box_checks"):
-        st.markdown("**本地剧情接入 API**")
+                            f'<span>{"就绪" if ok else "缺少组件"}</span></div>', unsafe_allow_html=True)
+            st.caption("缺少组件时重新运行一次安装命令即可补上，故事不会丢。")
+    with b:
+        library_card(store)
+    with b, st.expander("开发者：本地剧情接入 API"):
         st.caption("把你自己的 OCR、字幕或其他工具接入故事时间线。不是游戏官方 API；不需要账号 Cookie 或 authKey。")
         st.code('python -m pip install -e ".[bridge]"\n# 设置至少 24 字符的 WHATIF_BRIDGE_TOKEN\nwhatifstarrail bridge', language="bash")
         st.write("接口文档：启动后访问 http://127.0.0.1:8502/docs")

@@ -1,0 +1,54 @@
+"""The overlay page decides who a message is for (``route`` in app.js). These cases pin the
+rules AGENTS.md describes; they run the real function in Node (skipped where Node is missing)."""
+import json
+import re
+import shutil
+import subprocess
+
+import pytest
+
+from astral_agents.overlay import UI_DIR
+
+NODE = shutil.which("node")
+pytestmark = pytest.mark.skipif(NODE is None, reason="needs Node.js to run the page's JavaScript")
+
+CAST = ["三月七", "丹恒", "刃", "开拓者"]
+CASES = [
+    # (message, actor in front of the player, expected)
+    ("如果我当时没有上车", "三月七", {"whatif": True}),
+    ("假如列车没有停下", "丹恒", {"whatif": True}),
+    ("如果是你，你会怎么办？", "三月七", {"actor": "三月七"}),        # a question to someone
+    ("如果「你」不在呢", "三月七", {"whatif": True}),                 # quoted words do not count
+    ("大家怎么看？", "三月七", {"actor": "大家"}),
+    ("丹恒和三月七怎么看", "三月七", {"actor": "大家"}),             # two names, nobody picked
+    ("丹恒，你还好吗？", "三月七", {"actor": "丹恒"}),               # called by name
+    ("你觉得丹恒怎么样", "三月七", {"actor": "三月七"}),             # talking about someone
+    ("丹恒在想什么", "三月七", {"actor": "丹恒"}),                   # one name mentioned
+    ("刃，你为什么在这里", "三月七", {"actor": "刃"}),               # one-character name at the start
+    ("这一刃很漂亮", "三月七", {"actor": "三月七"}),                 # ...but not inside a sentence
+    ("今天天气不错", "丹恒", {"actor": "丹恒"}),
+]
+
+
+def _route_source():
+    page = (UI_DIR / "app.js").read_text(encoding="utf-8")
+    start = page.index("  function route(text) {")
+    end = page.index("\n  }\n", start) + len("\n  }\n")
+    constants = [re.search(rf"const {name} = .*;", page)[0] for name in ("GROUP", "WHATIF_START")]
+    return "\n".join(constants) + "\n" + page[start:end]
+
+
+def test_messages_go_where_the_player_means():
+    script = _route_source() + f"""
+const results = [];
+for (const [text, actor] of {json.dumps([[t, a] for t, a, _ in CASES], ensure_ascii=False)}) {{
+  globalThis.state = {{ whatif: false, actor, snap: {{ node: {{ cast: {json.dumps(CAST, ensure_ascii=False)} }} }} }};
+  results.push(route(text));
+}}
+process.stdout.write(JSON.stringify(results));
+"""
+    done = subprocess.run([NODE, "-e", script],
+                          capture_output=True, text=True, encoding="utf-8", check=True)
+    got = json.loads(done.stdout)
+    for (text, _, expected), result in zip(CASES, got, strict=True):
+        assert result == expected, text

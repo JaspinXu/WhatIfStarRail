@@ -144,9 +144,10 @@ def test_protocol_auto_detection_and_error_messages(tmp_path, monkeypatch):
     store.save_setting("protocol", "responses")
     assert configured_protocol(store) == "responses"
     NotFoundError = type("NotFoundError", (Exception,), {})
-    assert "Chat Completions" in describe_error(NotFoundError())
+    assert "重新接一次模型" in describe_error(NotFoundError())
     assert describe_error(ValueError("父节点不存在")) == "父节点不存在"
-    assert "RuntimeError" in describe_error(RuntimeError("boom"))
+    unknown = describe_error(RuntimeError("boom"))  # the class name is for the log, not the player
+    assert "RuntimeError" not in unknown and "再试一次" in unknown
 
 
 def test_split_title_and_speaker_detection():

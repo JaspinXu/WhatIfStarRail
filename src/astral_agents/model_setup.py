@@ -21,14 +21,14 @@ from astral_agents.env import PROJECT_ROOT
 PROVIDERS = {
     "deepseek": {"name": "DeepSeek", "base_url": "https://api.deepseek.com",
                  "key_page": "https://platform.deepseek.com/api_keys", "prefer": ("flash", "chat", "pro"),
-                 "note": "DeepSeek 开放平台：注册、充值后创建密钥（sk- 开头）。国内直连。"},
+                 "note": "推荐。DeepSeek 开放平台：手机号注册，充值几块钱就能用很久，在「API keys」里创建密钥。国内直连。"},
     "qwen": {"name": "通义千问", "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
              "key_page": "https://help.aliyun.com/zh/model-studio/get-api-key",
              "prefer": ("qwen-plus", "qwen-flash", "qwen-turbo", "qwen"),
-             "note": "阿里云百炼：开通模型服务后创建密钥（sk- 开头）。国内直连。"},
+             "note": "阿里云百炼：用阿里云账号开通模型服务（新用户有免费额度），再创建密钥。国内直连。"},
     "ollama": {"name": "本机 Ollama", "base_url": "http://127.0.0.1:11434/v1", "key_page": "https://ollama.com/download",
                "prefer": ("qwen", "deepseek", "glm", "llama"), "local": True,
-               "note": "免费，在你自己的电脑上运行，不用密钥。先安装 Ollama 并下载一个模型（如 ollama pull qwen3）。"},
+               "note": "免费、不用密钥，模型在你自己的电脑上跑（电脑越好越快）。先装好 Ollama，在它的窗口里下载一个模型（比如 qwen3）。"},
     "custom": {"name": "其他服务", "base_url": "", "key_page": "", "prefer": (),
                "note": "任何 OpenAI 兼容接口：填接口地址（通常以 /v1 结尾）和这个服务的密钥。"},
 }
@@ -94,7 +94,7 @@ def find_models(provider: str, key: str, base_url: str = "") -> tuple[list[str],
     with _client(base, key.strip(), timeout=12) as client:
         models = sorted(chat_models([m.id for m in client.models.list()]))
     if not models:
-        raise ValueError("这个服务没有返回可用的对话模型" + ("：先运行 ollama pull qwen3 下载一个。" if preset.get("local") else "。"))
+        raise ValueError("这个服务没有返回可用的对话模型" + ("：先在 Ollama 的窗口里下载一个模型（比如 qwen3）。" if preset.get("local") else "。"))
     return models, pick_model(models, preset["prefer"])
 
 

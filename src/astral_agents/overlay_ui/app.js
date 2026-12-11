@@ -184,7 +184,16 @@
     // player off the story (first live playtest). The badge is only for a waiting reply.
     if (state.lastLatest !== undefined && latest && latest !== state.lastLatest) state.moved += 1;
     state.lastLatest = latest;
+    const taken = snap.hotkeys_taken || [];
+    if (taken.length && !state.hotkeysNoted) {
+      state.hotkeysNoted = true;
+      $("orb").title = `${taken.join("、")} 被别的程序占用了：点这个小圆球展开面板，拖动换位置`;
+    }
     if (state.expanded) {
+      if (taken.length && !state.hotkeysToasted) {
+        state.hotkeysToasted = true;
+        toast(`快捷键 ${taken.join("、")} 被别的程序占用了（可能是另一份星铁如果说开着），先用鼠标点悬浮球。`);
+      }
       renderPanel(snap);
       stepAside(snap);
       // The first time the panel opens without a model, offer to connect one.
@@ -228,16 +237,16 @@
     $("key-row").hidden = p.local;
     $("base-row").hidden = p.id !== "custom";
     $("key-page").hidden = !p.key_page;
-    $("key-page").textContent = p.local ? "还没装 Ollama？去下载" : "还没有密钥？去申请";
+    $("key-page").textContent = p.local ? "还没装 Ollama？去下载" : `还没有密钥？去 ${p.name} 申请`;
     const saved = setup.info.current;
-    $("api-key").placeholder = saved.has_key && saved.provider === p.id ? "已保存，留空就用原来的" : "粘贴 sk- 开头的密钥";
+    $("api-key").placeholder = saved.has_key && saved.provider === p.id ? "已保存，留空就用原来的" : "粘贴这家服务给你的密钥，通常是 sk- 开头";
     if (!keepModel) $("model-name").value = "";
     $("model-list").replaceChildren();
     setupStatus("");
     if (p.local) {
       const local = setup.info.ollama;
       if (local === null) setupStatus("没有检测到 Ollama：先安装并打开它，再点「连接」。", "error");
-      else if (!local.length) setupStatus("Ollama 里还没有模型：在终端运行 ollama pull qwen3。", "error");
+      else if (!local.length) setupStatus("Ollama 里还没有模型：打开 Ollama 的窗口，选一个模型（比如 qwen3）发一句话，它就会下载。", "error");
       else lookForModels();
     }
   }
@@ -306,12 +315,20 @@
     button.dataset.state = state_;
     let text;
     if (c.elsewhere) text = `${c.elsewhere}正在采集`;
-    else if (!c.running) text = c.error ? "采集出错，点此重试" : "未采集，点此开始";
+    else if (!c.running) text = c.error ? "采集停了，点此重试" : "未采集，点此开始";
     else if (c.state === "waiting") text = "等待游戏窗口…";
     else if (c.state === "paused") text = `已暂停：被「${c.blocker}」挡住`;
     else if (c.state === "stopping") text = "正在收尾" + (c.backlog ? `，还有 ${c.backlog} 帧在识别` : "…");
     else text = `采集中，已存 ${c.saved} 句` + (c.backlog > 1 ? `，还有 ${c.backlog} 帧在识别` : "");
     button.querySelector("span").textContent = text;
+    // Why it stopped belongs in view, not in a tooltip: once per reason, gone when capture runs again.
+    if (!c.running && c.error && state.expanded && state.captureError !== c.error) {
+      state.captureError = c.error;
+      toast(c.error, null, true);
+    } else if (c.running && state.captureError) {
+      state.captureError = null;
+      $("toast").hidden = true;
+    }
     button.title = c.error || (c.state === "paused" && c.running
       ? `字幕区域被「${c.blocker}」挡住，切回游戏后会自动继续。点击停止采集`
       : c.state === "waiting" && c.running
@@ -341,9 +358,11 @@
     if (!node) {
       $("speaker").textContent = "";
       showArt("");
-      $("line").textContent = snap.capture.running
-        ? "还没有捕捉到台词。推进游戏剧情，对白会出现在这里。"
-        : "还没有捕捉到台词。点左上角开始采集，游戏里的对白会出现在这里。";
+      $("line").textContent = !snap.capture.running
+        ? "还没有记下台词。点左上角开始记录，游戏里的对白会出现在这里。"
+        : snap.capture.state === "waiting"
+          ? "打开《崩坏：星穹铁道》，进入剧情后，对白会自动出现在这里。"
+          : "还没有记下台词。推进剧情，对白会出现在这里。";
       $("whatif-toggle").hidden = true;
       $("prev").disabled = $("next").disabled = true;
       renderCast([]);
@@ -572,7 +591,7 @@
     const request = `r${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
     state.request = request;
     const thread = $("thread");
-    thread.querySelectorAll(".hint").forEach((n) => n.remove());
+    thread.querySelectorAll(".hint, .msg.flash").forEach((n) => n.remove());
     if (state.term) closeTerm();  // give the reply the room
     const mine = bubble("me", whatif && !text.startsWith("如果") ? `如果：${text}` : text);
     mine.classList.toggle("is-whatif", whatif);
@@ -603,11 +622,13 @@
     }
   }
 
+  // A note under the conversation: it stays until the player sends the next message, so a
+  // reason that needs reading is not gone before it is read.
   function flash(message) {
-    const note = el("p", "msg system", message);
+    $("thread").querySelectorAll(".msg.flash").forEach((n) => n.remove());
+    const note = el("p", "msg system flash", message);
     $("thread").append(note);
     scrollThread();
-    setTimeout(() => note.remove(), 4000);
   }
 
   // Reasoning models think for 10-20 s before the first word; show that the wait is alive.
@@ -713,8 +734,15 @@
         // In a group round the failing reply may not have opened yet: keep the finished ones.
         const open = state.streamBody && state.streamBody.parentElement.classList.contains("is-streaming");
         const body = finish();
-        if (body && open) { body.parentElement.classList.add("is-error"); body.textContent = payload; }
-        else flash(payload);
+        if (body && open) {
+          body.parentElement.classList.add("is-error");
+          body.textContent = payload;
+          if (/密钥|模型（40[134]）|这个模型|接一次模型/.test(payload)) {  // the fix is in the setup sheet: offer it
+            const again = el("button", "error-action", "重新接模型");
+            again.addEventListener("click", openSetup);
+            body.append(again);
+          }
+        } else flash(payload);
       }
     },
   };

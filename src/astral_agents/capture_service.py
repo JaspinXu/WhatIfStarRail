@@ -111,6 +111,20 @@ class ProcessLock:
             handle.close()
 
 
+def capture_error(exc) -> str:
+    """Why capture stopped, as one sentence the player can act on; the exception goes to the log."""
+    if sys.stderr:
+        print(f"capture stopped: {type(exc).__name__}: {exc}", file=sys.stderr)
+    if isinstance(exc, ImportError):
+        return "缺少识别组件：重新运行一次安装命令就能补上，故事不会丢。"
+    text = f"{type(exc).__name__} {exc}".casefold()
+    if any(word in text for word in ("download", "urlopen", "connection", "timed out", "timeout", "http")):
+        return "文字识别模型还没下载下来：联网后点这里重试。"
+    if any(word in text for word in ("screenshot", "bitblt", "getdibits", "gdi")):
+        return "一直截不到游戏画面：切回游戏后点这里重试。"
+    return "采集意外停止了：点这里重试，一直不行就关掉悬浮助手再打开。"
+
+
 class CaptureService:
     """Sample the subtitle region cheaply and run OCR only when the text changed.
 
@@ -357,8 +371,7 @@ class CaptureService:
                     failed.append(exc)
                 finally:
                     if failed:
-                        self._status.update(state="error", backlog=0, error=f"{type(failed[0]).__name__}："
-                                            "采集已停止，请检查依赖与字幕区域后重试")
+                        self._status.update(state="error", backlog=0, error=capture_error(failed[0]))
                     else:
                         self._status.update(state="stopped", backlog=0)
                     self._process_lock.release()

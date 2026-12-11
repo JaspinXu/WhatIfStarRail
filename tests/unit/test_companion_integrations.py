@@ -496,7 +496,8 @@ def test_worker_errors_are_observable(tmp_path):
     service = CaptureService(tmp_path / "failure.sqlite", Screen(1), read)
     service.start(fast_profile())
     assert wait_until(lambda: service.status()["state"] == "error")
-    assert "RuntimeError" in service.status()["error"]
+    error = service.status()["error"]
+    assert "RuntimeError" not in error and "重试" in error  # a next step for the player; the class goes to the log
     assert service.store.nodes() == []
 
 
@@ -623,3 +624,11 @@ def test_capture_waits_for_the_game_window_and_follows_it(tmp_path):
     # A profile framed by hand never asks where the window is.
     manual = CaptureProfile(left=10, top=20, width=800, height=200, auto=False)
     assert service.where(manual) == (manual.region(), None)
+
+
+def test_capture_errors_tell_the_player_what_to_do():
+    from astral_agents.capture_service import capture_error
+
+    assert "安装命令" in capture_error(ModuleNotFoundError("No module named 'rapidocr'"))
+    assert "联网" in capture_error(OSError("urlopen error: connection refused"))
+    assert "切回游戏" in capture_error(Exception("ScreenShotError: gdi32.GetDIBits() failed"))

@@ -118,3 +118,12 @@ def test_cli_writes_valid_json(tmp_path):
     result = runner.invoke(app, ["lore", "--sillytavern", str(tmp_path / "x.json"), "--card", "不存在"])
     assert result.exit_code != 0 and not (tmp_path / "x.json").exists()
     assert runner.invoke(app, ["lore", "--card", "姬子"]).exit_code != 0
+
+
+def test_cli_progress_takes_a_chapter_name(tmp_path):
+    runner = CliRunner()
+    by_chapter, by_version = tmp_path / "a.json", tmp_path / "b.json"
+    assert runner.invoke(app, ["lore", "--progress", "再见，匹诺康尼", "--sillytavern", str(by_chapter)]).exit_code == 0
+    assert runner.invoke(app, ["lore", "--progress", "2.3", "--sillytavern", str(by_version)]).exit_code == 0
+    assert by_chapter.read_text(encoding="utf-8") == by_version.read_text(encoding="utf-8")
+    assert runner.invoke(app, ["lore", "--progress", "第三章"]).exit_code != 0

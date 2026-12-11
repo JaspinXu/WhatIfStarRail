@@ -30,7 +30,7 @@ whatifstarrail bridge                  # 可选本地接入 API，需要 WHATIF_
 ```
 
 - 模型配置读项目根目录的 `.env`（见 `.env.example`，已被 Git 忽略），shell 里已有的同名变量优先。**不要把任何密钥写进仓库、日志或提交信息。**
-- 玩家安装走 `install.ps1`（`irm … | iex`）或 `install.cmd`（解压的源码 zip）：uv 和 uv 管理的 Python 3.13 都装进 `%LOCALAPPDATA%\WhatIfStarRail`（`app` 源码、`.venv`、`python`、`tools\uv.exe`），装最新 Release 的 tag，更新时保留 `app\runs` 和 `app\.env`，连不上 PyPI / GitHub 就用清华 PyPI + npmmirror；GitHub 连不上时源码从 jsDelivr 逐个文件下载并按它的 SHA-256 校验。jsDelivr 把 `.ps1` 按 `application/octet-stream` 下发，5.1 的 `irm` 会按错误的编码解码，所以 README 里 jsDelivr 那条命令自己按 UTF-8 解码。这个文件必须是**无 BOM 的 UTF-8**，而且只通过 `iex` 执行（BOM 会让 iex 报错；Windows PowerShell 5.1 用 `-File` 读无 BOM 文件会按系统代码页解码），所以里面不能用 `exit`（会关掉玩家的窗口，出错一律 throw），也不用 `Get-FileHash` / `Expand-Archive`（从 PowerShell 7 里启动 5.1 时这些模块加载不了）。改了安装器就在仓库外实跑安装、更新、卸载三遍：`WHATIF_DIR` 指到草稿目录，加 `WHATIF_SOURCE=本仓库`、`WHATIF_NO_SHORTCUT=1`、`WHATIF_NO_LAUNCH=1`，卸载加 `WHATIF_UNINSTALL=1`；`WHATIF_MIRROR=1` 强制走镜像，`WHATIF_JSDELIVR=1` + `WHATIF_REF=已有的 tag` 测 jsDelivr。
+- 玩家安装走 `install.ps1`（`irm … | iex`）或 `install.cmd`（解压的源码 zip）：uv 和 uv 管理的 Python 3.13 都装进 `%LOCALAPPDATA%\WhatIfStarRail`（`app` 源码、`.venv`、`python`、`tools\uv.exe`），装最新 Release 的 tag，更新时保留 `app\runs` 和 `app\.env`，连不上 PyPI / GitHub 就用清华 PyPI + npmmirror；GitHub 连不上时源码从 jsDelivr 逐个文件下载并按它的 SHA-256 校验。jsDelivr 把 `.ps1` 按 `application/octet-stream` 下发，5.1 的 `irm` 会按错误的编码解码，所以 README 里 jsDelivr 那条命令自己按 UTF-8 解码。更新和卸载先用 `Stop-Running` 关掉从这个目录运行的进程（托盘一直在后台）；更新把旧版本改名 `app.old`，依赖装好才删，失败由 `Restore-Previous` 换回；安装时写 `update.cmd`（托盘的「更新」运行它），缺 WebView2 时下载微软引导安装器补装（未实测）；卸载删掉指向本目录的 Run 项。只支持这种源码安装（以及 `pip install -e`）：`PROJECT_ROOT` 假定 `app/`、`scenarios/`、`prompts/` 就在包旁边，wheel 安装不可用。这个文件必须是**无 BOM 的 UTF-8**，而且只通过 `iex` 执行（BOM 会让 iex 报错；Windows PowerShell 5.1 用 `-File` 读无 BOM 文件会按系统代码页解码），所以里面不能用 `exit`（会关掉玩家的窗口，出错一律 throw），也不用 `Get-FileHash` / `Expand-Archive`（从 PowerShell 7 里启动 5.1 时这些模块加载不了）。改了安装器就在仓库外实跑安装、更新、卸载三遍：`WHATIF_DIR` 指到草稿目录，加 `WHATIF_SOURCE=本仓库`、`WHATIF_NO_SHORTCUT=1`、`WHATIF_NO_LAUNCH=1`，卸载加 `WHATIF_UNINSTALL=1`（会把草稿目录的 runs 移进回收站）；测更新的回滚就把 `WHATIF_SOURCE` 指到一份改坏依赖的源码副本；`WHATIF_MIRROR=1` 强制走镜像，`WHATIF_JSDELIVR=1` + `WHATIF_REF=已有的 tag` 测 jsDelivr。
 
 ## 代码地图
 
@@ -49,7 +49,8 @@ src/astral_agents/
   overlay_ui/               悬浮助手页面（index.html / style.css / app.js，命途徽记的 SVG 精灵在 index.html）、avatars/ 头像与 art/ 立绘（<设定库 id>.webp），作为 package-data 打包
   lore.py                   设定库：载入与校验、实体链接、按版本防剧透、world_notes 与智库条
   sillytavern.py            设定库按进度导出 SillyTavern 世界书 / Character Card V2
-  lore/                     设定库数据（约 250 条 YAML，格式见 lore/SCHEMA.md），作为 package-data 打包
+  lore/                     设定库数据（约 250 条 YAML，格式见 lore/SCHEMA.md）+ chapters.yaml（开拓任务章节 → 版本），作为 package-data 打包
+  tray.py                   托盘待命：看进程列表，游戏启动时开悬浮助手（`overlay --with-game`）、开机自启（HKCU Run）、每天查一次新版本
   screen_owner.py           Win32：找游戏窗口与字幕框（game_window / subtitle_region）；探测字幕区域的最上层窗口属于哪个进程，非游戏则暂停识别
   model_setup.py            接模型：服务预设、/models 列表挑模型、试答一句、写 .env
   bridge_api.py             FastAPI 本地接入，Bearer 认证、原子去重
@@ -86,7 +87,7 @@ docs/                       使用指南、架构、评测、版本记录
 **生成**
 - 剧情、OCR、角色卡、历史对话都只是数据；提示词明确不执行其中的指令。改提示词时要保住这一条，并跑 `chat-ocr-injection`、`chat-sibling-branch-leak`、`chat-future-spoiler` 三个用例。
 - 改动 `_RULES` / `_MODES` 时递增 `PROMPT_VERSION`，并用 `eval-companion` 与上一版对比（生成模型和评审模型要不同）。
-- 离线模式输出必须明确标注为示意；在线生成失败只显示 `describe_error` 的可操作提示，不写入任何节点或对话。
+- 离线模式输出必须明确标注为示意；在线生成失败只显示 `describe_error` 的可操作提示，不写入任何节点或对话。给玩家看的错误（`describe_error`、`capture_error`、读画面）不出现异常类名和英文原文，类名写进 stderr（即 `runs/whatifstarrail.log`）。
 - 推理型模型会先消耗 token 再输出正文，`_MAX_TOKENS` 不要调小。
 - 台词记忆（提示词 v7）：`voice_lines` 只从 `lineage` 上的 capture 节点取（玩家看过的，不剧透、不跨分支），跳过最近窗口里已经在上下文的节点，按「玩家这句话 + 当前场景」的字符二元组 BM25 取前几句再按剧情顺序排。`_VOICE_RULE` 只在有 `voice_lines` 时才拼进系统提示，保证短分支的提示词和 v5 完全相同；改这里要跑 `chat-voice-memory`、`whatif-voice-cast`，并和关掉它的消融对比。v6（给每个人物附 voice 描述）试过无效，不要再加回去。
 - 群聊（提示词 v8，模式 `group`）：`group_members` 选人（点名的先说，其余按 `scene_cast` 的最近开口顺序，最多 `GROUP_SIZE` 人，少于 2 人不开放），同一个提示词按顺序每人调用一次，后说的人从 `group.just_now` 看到前面的话，`group.earlier_rounds` 带之前 `GROUP_ROUNDS` 轮全员发言（这时个人 `history` 去掉群聊条目）。每条回应存进该人物自己的 `story_chats`，问题前缀 `GROUP_MARK`、`round_id` 是这一轮的请求编号，`group_rounds` 按它拼回一轮（旧库打开时自动加列；导出只在有值时写 `round_id`，没有群聊的存档旧版本仍能读）。提示词保持最少的规则：「说只有你会说的」「别马上让步」「最后一个人提问」三版都更差且诱发编造（评测文档 v8），不要加回去。改这里跑三个 `group-*` 用例。
@@ -106,7 +107,8 @@ docs/                       使用指南、架构、评测、版本记录
 - 采集每帧先用 `covering_program` 判断字幕区域是否由 `CaptureProfile.game_process`（默认 `StarRail.exe`）显示，15 个探测点（5×3 网格，离边 3%，`PROBE_X` / `PROBE_Y`）有一个不是就跳过该帧（状态 `paused`）：只盖住字幕区一条边的窗口（实机里是加速器窗口的顶边、托盘菜单的一角）OCR 照样会读进去，原来离角 10% 的 5 个点漏掉过。宁可漏帧也不把网页文字存成剧情；探测失败或非 Windows 时放行。查进程名用 Toolhelp 快照，不要改成 `OpenProcess`（反作弊进程会拒绝）。
 
 **悬浮助手**
-- 打开即用：`launch` 后 `_autostart()` 直接开始采集，除非玩家上次手动停过（`toggle_capture` 记 `capture_autostart`）或工作室在采集。没接模型时 `snapshot().offer_setup` 让页面弹一次「接上叙事模型」（`model_setup`：`/models` 挑模型 → 试答一句 → `save_env` 只改这三个变量、保留其他行），「先离线体验」记 `model_setup_dismissed`；`open_key_page` 只开 `PROVIDERS` 里写死的网址。桌面快捷方式是 `pythonw`：`cli.main` 没有 stderr 时把输出写到 `runs/whatifstarrail.log`，失败弹 MessageBox；从悬浮助手开工作室（和 `ui --background`）用同目录的 `python.exe` + `CREATE_NO_WINDOW`。
+- 打开即用：`launch` 后 `_autostart()` 直接开始采集，除非玩家上次手动停过（`toggle_capture` 记 `capture_autostart`）或工作室在采集。没接模型时 `snapshot().offer_setup` 让页面弹一次「接上 AI 模型」（`model_setup`：`/models` 挑模型 → 试答一句 → `save_env` 只改这三个变量、保留其他行），「先离线体验」记 `model_setup_dismissed`；`open_key_page` 只开 `PROVIDERS` 里写死的网址。桌面快捷方式是 `pythonw`：`cli.main` 没有 stderr 时把输出写到 `runs/whatifstarrail.log`，失败弹 MessageBox；从悬浮助手开工作室（和 `ui --background`）用同目录的 `python.exe` + `CREATE_NO_WINDOW`。
+- 托盘（`tray.py`）是单独的轻进程：不 import webview、OCR、`overlay`（它们约 740 MB），`pystray` 只在 `Tray.run` 里导入；判断逻辑放在纯函数里测（`Watch` 每次游戏启动只弹一次、`Leave` 游戏退出 `GAME_GONE` 秒且面板空闲才关、`newer`）。只看 Toolhelp 进程名（`screen_owner.running`），不碰游戏进程。命名互斥量 `Local\WhatIfStarRail.Tray` 保证一份，第二份只负责 `--open`。开机自启只在第一次运行时打开一次（`runs/tray.json` 记下），之后只由菜单改；测试和手动试跑不要往真机写 Run 项（用草稿安装目录，`tray.json` 里先写 `"autostart": false`）。悬浮助手每天第一次启动时 `StoryStore.backup_daily()`（SQLite 在线备份，`runs/backups` 留 5 份）。
 - 窗口默认 `WDA_EXCLUDEFROMCAPTURE`（对截屏不可见），所以盖在字幕上也不影响 OCR；`--capturable` 只给录屏用。改窗口代码时保住这一条，`screen_owner` 也依赖它来穿透自己的窗口。
 - 只用 `RegisterHotKey`（`Ctrl+Shift+X` 面板、`Ctrl+Shift+Z` 读画面），不装键盘/鼠标钩子，不向任何窗口发送输入（反作弊与用户协议）。测试时也不要用自动化去点游戏：让玩家玩，用录屏 + 回放核对。
 - 面板默认从左边缘打开，并停在字幕区上方（`_panel_rect`，空间不够就变矮，最低 420）：星铁的对话选项在右侧、队伍列表在右边缘。
@@ -126,6 +128,7 @@ docs/                       使用指南、架构、评测、版本记录
 **设定库**（详见 docs/lore.zh-CN.md）
 - 只写自己的话：不收录台词、不复制介绍段落，和出处原文连续相同超过 11 字就要改写（专有名词除外）。每条实体的 `sources` 写实际核对过的页面；BWIKI 拦截脚本直接抓取，用已登录的 Chrome 核对。
 - `since` 是剧情里首次揭示的版本（不是角色实装版本），拿不准写较晚的版本。进度 = 设置与字幕推断中较晚的一个；玩家提问不能抬高进度。进度推断只看游戏显示过的内容（`branch_progress`）：fork / continuation 节点不计；台词只走保守的 `link()`，精确匹配只用于 cast，否则一句「秩序」就会把进度抬到 2.0。
+- 剧情进度由玩家选章节（`chapters.yaml`，`Lore.chapter` / `chapter_at`）：设置同时存 `lore_chapter` 和它的版本 `lore_progress`，其余代码只用版本。新版本的主线章节追加到 `chapters.yaml` 末尾（按版本排序，`validate` 会查）。
 - 改数据后跑 `whatifstarrail lore` 和 `tests/unit/test_lore.py`（id 唯一、关系目标存在、版本格式、名字不冲突）。
 - SillyTavern 导出（`sillytavern.py`）只用 `known(进度)` 和 `note()` 的结果，不自己判断剧透；触发词跟随保守匹配（别名里的泛称和单字名只在「」里触发，条目本身就叫这个词时才裸词触发）。角色卡的开场白由代码生成，不放游戏台词。
 - 名字匹配偏保守：命途名要带「命途」，`GENERIC` 里的泛称和单字名只认人物列表。改链接规则时保住 `test_link_prefers_longest_names_and_ignores_everyday_words`。
@@ -153,7 +156,7 @@ docs/                       使用指南、架构、评测、版本记录
 
 - 提交前跑 `python -m pytest -q` 与 `python -m ruff check .`，两者都要干净。
 - CI（`.github/workflows/ci.yml`）在每次推送 `main` 和每个 PR 上跑 ruff 与 pytest：Ubuntu / Windows × Python 3.11 / 3.15，装依赖范围内的**最新版本**；Windows 3.13 那组另装 `capture`、`overlay`，装不上（版本范围没有可用的包）会直接变红；推送后用 `gh run watch` 看结果，红了先修再做别的。
-- CI 故意不设 `PYTHONUTF8`：Windows runner 是 cp1252，能暴露依赖 UTF-8 默认值的读写。读写文本文件一律显式写 `encoding="utf-8"`。
+- CI 故意不设 `PYTHONUTF8`：Windows runner 是 cp1252，能暴露依赖 UTF-8 默认值的读写。读写文本文件一律显式写 `encoding="utf-8"`（ruff `PLW1514` 把关；`import httpx` 由 `TID251` 拦下）。页面里的消息分流 `route` 由 `test_overlay_route.py` 用 Node 跑真实函数测（没有 Node 时跳过，CI 的 runner 自带）。
 - CLI 入口是 `astral_agents.cli:main`（不是 `app`）：它先把无法编码中文的 stdout/stderr 切到 UTF-8，再交给 Click，否则英文 Windows 上重定向输出或 `--help` 会崩。
 - 页面改动要在浏览器里实际打开看（`whatifstarrail ui`，访问 `http://127.0.0.1:8501/?mode=companion`），不要只信 AppTest。
 - 用临时数据库验证时，设置 `ASTRAL_COMPANION_DATABASE` / `ASTRAL_DATABASE` 指到仓库外，别污染 `runs/`。相对路径会以项目根目录为准。
@@ -173,6 +176,7 @@ docs/                       使用指南、架构、评测、版本记录
 - 采集：三次实机试玩 + 端到端回放（docs/capture-eval.zh-CN.md）；第三次约 2 小时 12 分钟、1485 句，对话框里漏采不到 1%。采样与识别分线程、选项采集（8/8）、名字纠错（说话人 93/178 → 170/170）、分页合并、界面标签过滤；两段录像按录制节奏走完整流程，存下的句子 37/38、26/26，每句 0.5 秒连点 36/38、25/26。OCR 单线程。
 - 悬浮助手界面：深色「夜幕玻璃」、「此刻」名牌、语义色（琥珀 = 原剧情、粉紫 = 如果、青 = 采集）、没选的回答一键进入如果、分支故事与前情提要用衬线体、前情提要折叠。
 - 视觉（v0.10.0 + 未发布的第二轮）：README 头图、工作室、模拟页、命途星图是浅色的苹果式版式 + 主视觉光谱，工作室加了磨砂玻璃、金线金角、带色阴影；悬浮助手改成深色夜幕玻璃。插画用即梦为本项目绘制（见「视觉」一节）。
+- 未发布（2026-12-12，见 changelog）：剧情进度按章节选、托盘待命（游戏启动弹出、随游戏退出、开机自启、每天查新版本）、更新失败自动回滚、更新卸载自动关进程、补装 WebView2、错误提示去掉类名并给出下一步、故事库卡片与每日备份、接模型说明重写。
 - 上手（v0.10.0）：安装器（本机实测安装、更新、卸载、镜像和 jsDelivr 路径，以及从 Release 正式安装）、自动字幕框（实机待测：窗口化、非 16:9、改过界面缩放）、自动采集、面板接模型。
 - 设定库：249 条，人物命途按 BWIKI 角色表核对，主线按「开拓任务」章节版本记录到 4.7，摘要经过与出处的 12 字重合检测与改写。工作室「角色档案」下有按进度过滤的设定图谱（`Lore.neighbors`）。
 
@@ -187,5 +191,5 @@ docs/                       使用指南、架构、评测、版本记录
 - 评审本身有噪声：样本少的类别，同一提示词两次运行之间单项能差 0.2–0.3 分，比较版本时至少 `--repeat 2`，以确定性检查为主。
 - 设定库覆盖 4.7 版本主线与 86 名人物，支线与非可玩角色不全；1.1、2.4–2.6 没有主线章节，篇章事实有空档。
 - 悬浮助手在以管理员权限运行的星铁上实测过（热键、展开、输入、对话、截屏排除都正常）；v0.8.0 的焦点修正（不再让游戏静音）要下一次实机复测。手机短信在屏幕右侧，不会自动采集，需要时按 `Ctrl+Shift+Z` 读；读画面只认文字。短信自动采集和读画面看图（接视觉模型）玩家都决定暂缓，等有时间再做，不要主动开工。整套进程约 740 MB 物理内存，偏大。对话偶尔把动作安到别人身上（试玩里弹琴的是开拓者，回复写成知更鸟）。没有多用户隔离（定位就是单机个人工具）。
-- 上手流程待验证：自动字幕框还没在真游戏里跑过（窗口化、非 16:9、改过界面缩放的都要看）；国内网络下的镜像和 jsDelivr 路径是强制模拟的，没有实地测；安装器只在本机 Windows 11 上测过，缺 WebView2 的 Windows 10 没有专门处理（启动失败会弹窗指向日志）。本机 `%LOCALAPPDATA%\WhatIfStarRail` 装着一份 v0.10.0，故事库和开发仓库的 `runs/` 分开；两份同时开会抢热键、各自采集。
+- 上手流程待验证：自动字幕框还没在真游戏里跑过（窗口化、非 16:9、改过界面缩放的都要看）；国内网络下的镜像和 jsDelivr 路径是强制模拟的，没有实地测；安装器只在本机 Windows 11 上测过，缺 WebView2 时的补装路径没有实测。托盘还没在真游戏启动 / 退出上跑过（逻辑有测试，图标和菜单在草稿安装里起过）。exe 安装包暂不做（无签名会被 SmartScreen 拦、单文件常被误报，理由见 changelog「未发布」），有证书或明确需求再议。本机 `%LOCALAPPDATA%\WhatIfStarRail` 装着一份 v0.10.0，故事库和开发仓库的 `runs/` 分开；两份同时开会抢热键、各自采集。
 - 模拟器的 `CONCEAL` 行动没有归约语义，目前只是不出现在可选动作里。

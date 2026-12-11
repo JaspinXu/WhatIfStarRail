@@ -4,6 +4,7 @@ import pytest
 
 from astral_agents.companion import StoryStore, build_request
 from astral_agents.lore import (
+    Chapter,
     Entity,
     Fact,
     Lore,
@@ -128,3 +129,22 @@ def test_a_path_shows_only_once_the_story_has_revealed_it():
     assert path_of(lore, "三月七", "3.0") == ("march", "the-hunt")  # the newest revealed path
     assert path_of(lore, "帕姆", "3.0") == ("pom", "")
     assert path_of(lore, "仙舟", "3.0") == ("", "") and path_of(lore, "路人", "3.0") == ("", "")
+
+
+def test_chapters_turn_a_mission_name_into_a_version():
+    lore = default_lore()
+    assert len(lore.chapters) >= 28 and lore.chapters[0].title == "今天是昨天的明天"
+    assert lore.chapter("再见，匹诺康尼").since == "2.3"
+    assert lore.chapter("没有这一章") is None
+    # A version means "every chapter up to it": 2.5 had no Trailblaze chapter, so it is still 2.3's.
+    assert lore.chapter_at("2.5").title == "再见，匹诺康尼"
+    assert lore.chapter_at("1.1").title == "乘槎驭风仙窟游"
+    assert lore.chapter_at("0.9") is None and lore.chapter_at("") is None
+    # chapter names say where the player is, never what happens there
+    assert all(len(c.title) <= 16 for c in lore.chapters)
+
+
+def test_chapter_list_must_be_in_version_order():
+    chapters = [Chapter("一", "甲", "1.2"), Chapter("一", "乙", "1.0"), Chapter("一", "乙", "x")]
+    problems = " ".join(Lore([entity("a", "甲甲")], chapters).validate())
+    assert "排在更晚版本的章节后面" in problems and "版本号格式不对" in problems and "重复" in problems

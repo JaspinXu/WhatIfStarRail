@@ -29,12 +29,13 @@ $Repo = 'JaspinXu/WhatIfStarRail'
 $Name = '星铁如果说'
 $Dir = if ($env:WHATIF_DIR) { $env:WHATIF_DIR } else { Join-Path $env:LOCALAPPDATA 'WhatIfStarRail' }
 $App = Join-Path $Dir 'app'
+$Previous = Join-Path $Dir 'app.old'
 $Venv = Join-Path $Dir '.venv'
 $Uv = Join-Path $Dir 'tools\uv.exe'
 $Python = Join-Path $Venv 'Scripts\python.exe'
 $Pythonw = Join-Path $Venv 'Scripts\pythonw.exe'
 $Menu = Join-Path ([Environment]::GetFolderPath('Programs')) $Name
-$Overlay = '-m astral_agents.cli overlay'
+$Overlay = '-m astral_agents.cli tray --open'
 $Desktop = [Environment]::GetFolderPath('Desktop')
 
 function Say([string]$Text, [string]$Color = 'Gray') { Write-Host $Text -ForegroundColor $Color }
@@ -96,6 +97,19 @@ function Get-Running {
     Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($Dir, 'OrdinalIgnoreCase') }
 }
 
+# The tray waits in the background all the time, so updating and uninstalling close our own
+# processes (only those running from this folder) instead of asking the player to.
+function Stop-Running {
+    $running = @(Get-Running)
+    if (-not $running) { return }
+    Say "先关掉正在运行的$Name（故事都已经存好了）。"
+    $running | Stop-Process -Force -ErrorAction SilentlyContinue
+    foreach ($i in 1..20) { if (-not (Get-Running)) { return }; Start-Sleep -Milliseconds 250 }
+    throw "$Name 没能关掉：在任务栏右下角的图标上右键选「退出」，关掉工作室的浏览器页，再运行一次。"
+}
+
+$RunKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+
 function New-Shortcut([string]$Path, [string]$Target, [string]$Arguments, [string]$Description, [string]$Folder = $App) {
     $shell = New-Object -ComObject WScript.Shell
     $link = $shell.CreateShortcut($Path)
@@ -109,8 +123,11 @@ function New-Shortcut([string]$Path, [string]$Target, [string]$Arguments, [strin
 
 # ------------------------------------------------------------------ uninstall
 if ($env:WHATIF_UNINSTALL) {
-    if (Get-Running) { throw "请先关闭悬浮助手（悬浮球面板右上角的 ×）和工作室，再卸载。" }
+    Stop-Running
     Step "卸载$Name"
+    # Starting with Windows (switched on by the tray): only the entry that points here.
+    $entry = (Get-ItemProperty -Path $RunKey -Name 'WhatIfStarRail' -ErrorAction SilentlyContinue).WhatIfStarRail
+    if ($entry -and $entry.Contains($Dir)) { Remove-ItemProperty -Path $RunKey -Name 'WhatIfStarRail' }
     Remove-Item -LiteralPath (Join-Path $Desktop "$Name.lnk") -Force -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $Menu -Recurse -Force -ErrorAction SilentlyContinue
     $stories = Join-Path $App 'runs'
@@ -137,7 +154,7 @@ Say "  安装到 $Dir（自带 Python，不改系统设置）"
 if ([Environment]::OSVersion.Version.Major -lt 10 -or -not [Environment]::Is64BitOperatingSystem) {
     throw "需要 64 位的 Windows 10 或 11。"
 }
-if (Get-Running) { throw "$Name 正在运行：先关闭悬浮助手（面板右上角的 ×）和工作室，再运行一次。" }
+Stop-Running
 New-Item -ItemType Directory -Force -Path (Join-Path $Dir 'tools') | Out-Null
 
 # ------------------------------------------------------------------ mirrors
@@ -230,9 +247,22 @@ if (Test-Path $App) {
             Move-Item -LiteralPath $old -Destination (Join-Path $new $keep)
         }
     }
-    Remove-Item -LiteralPath $App -Recurse -Force
+    # Kept until the new copy's packages are installed: a failed update puts it back.
+    Remove-Item -LiteralPath $Previous -Recurse -Force -ErrorAction SilentlyContinue
+    Rename-Item -LiteralPath $App -NewName (Split-Path $Previous -Leaf)
 }
 Move-Item -LiteralPath $new -Destination $App
+
+function Restore-Previous {
+    if (-not (Test-Path $Previous)) { return }
+    foreach ($keep in 'runs', '.env') {
+        $now = Join-Path $App $keep
+        if (Test-Path $now) { Move-Item -LiteralPath $now -Destination (Join-Path $Previous $keep) -Force }
+    }
+    Remove-Item -LiteralPath $App -Recurse -Force -ErrorAction SilentlyContinue
+    Rename-Item -LiteralPath $Previous -NewName (Split-Path $App -Leaf)
+    Say "更新没有完成，已换回原来的版本；故事和模型设置都还在。" 'Yellow'
+}
 
 # ------------------------------------------------------------------ Python and packages
 Step "准备 Python 和依赖（第一次要下载约 200 MB，装好约占 700 MB；之后更新很快）"
@@ -241,7 +271,11 @@ if (-not (Test-Path $Python)) {
     if ($LASTEXITCODE) { throw "Python 没有装好（uv venv 退出码 $LASTEXITCODE）。" }
 }
 & $Uv pip install --python $Python -e "$App[capture,llm,overlay]"
-if ($LASTEXITCODE) { throw "依赖没有装好（uv pip install 退出码 $LASTEXITCODE），再运行一次试试。" }
+if ($LASTEXITCODE) {
+    Restore-Previous
+    throw "依赖没有装好（uv pip install 退出码 $LASTEXITCODE），换个网络再运行一次试试。"
+}
+Remove-Item -LiteralPath $Previous -Recurse -Force -ErrorAction SilentlyContinue
 
 Step "下载文字识别模型（约 16 MB）"
 # Windows PowerShell 5.1 turns a native program's stderr into errors, which 'Stop' would throw.
@@ -254,12 +288,38 @@ if ($ocr) { Say "识别模型这次没下载成功，第一次开始采集时会
 & $Uv cache clean *> $null
 $ErrorActionPreference = 'Stop'
 
+# The assistant's window is WebView2. Windows 11 ships it; some Windows 10 machines lack it,
+# and then the orb never appears. Microsoft's own bootstrapper installs it for this user.
+$WebView2 = '{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+$hasWebView2 = foreach ($root in 'HKLM:\SOFTWARE\WOW6432Node', 'HKCU:\Software') {
+    $pv = (Get-ItemProperty -Path "$root\Microsoft\EdgeUpdate\Clients\$WebView2" -Name pv -ErrorAction SilentlyContinue).pv
+    if ($pv -and $pv -ne '0.0.0.0') { $true }
+}
+if (-not $hasWebView2) {
+    Step "安装微软 WebView2 运行库（悬浮助手的窗口要用，约 2 MB 下载器）"
+    $setup = Join-Path $env:TEMP "MicrosoftEdgeWebview2Setup-$PID.exe"
+    try {
+        Get-File 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' $setup
+        Start-Process -FilePath $setup -ArgumentList '/silent', '/install' -Wait
+        Say "WebView2 装好了。"
+    } catch {
+        Say "WebView2 没有装上：到 https://go.microsoft.com/fwlink/p/?LinkId=2124703 下载安装后，再打开星铁如果说。" 'Yellow'
+    } finally { Remove-Item -LiteralPath $setup -Force -ErrorAction SilentlyContinue }
+}
+
+# The tray's "update" item runs this: the same installer, from the copy installed here.
+# ASCII only, paths from %~dp0: cmd reads a .cmd file in the console code page.
+Set-Content -LiteralPath (Join-Path $Dir 'update.cmd') -Encoding ASCII -Value @(
+    '@echo off',
+    'set "WHATIF_DIR=%~dp0."',
+    'powershell -NoProfile -ExecutionPolicy Bypass -Command "iex ([IO.File]::ReadAllText(''%~dp0app\install.ps1'', [Text.Encoding]::UTF8))" & pause')
+
 # ------------------------------------------------------------------ shortcuts
 if (-not $env:WHATIF_NO_SHORTCUT) {
     Step "放快捷方式"
     New-Item -ItemType Directory -Force -Path $Menu | Out-Null
-    New-Shortcut (Join-Path $Desktop "$Name.lnk") $Pythonw $Overlay '游戏悬浮助手：Ctrl+Shift+X 展开面板'
-    New-Shortcut (Join-Path $Menu "$Name.lnk") $Pythonw $Overlay '游戏悬浮助手：Ctrl+Shift+X 展开面板'
+    New-Shortcut (Join-Path $Desktop "$Name.lnk") $Pythonw $Overlay '游戏悬浮助手：游戏启动时自己弹出，Ctrl+Shift+X 展开面板'
+    New-Shortcut (Join-Path $Menu "$Name.lnk") $Pythonw $Overlay '游戏悬浮助手：游戏启动时自己弹出，Ctrl+Shift+X 展开面板'
     New-Shortcut (Join-Path $Menu "$Name · 工作室.lnk") $Pythonw '-m astral_agents.cli ui --background' '故事档案、分支地图、角色与设置'
     $uninstall = Join-Path $Dir 'uninstall.cmd'
     # ASCII only, paths from %~dp0: cmd reads a .cmd file in the console code page.
@@ -278,6 +338,6 @@ Say "打开游戏后，悬浮助手会自己找到字幕位置开始记录；Ctr
 Say "第一次展开面板时选一个模型服务、粘贴密钥（也可以先离线体验）。"
 if (-not $env:WHATIF_NO_LAUNCH) {
     Start-Process -FilePath $Pythonw -ArgumentList $Overlay -WorkingDirectory $App
-    Say "悬浮助手已启动（屏幕左边的小圆球）。"
+    Say "悬浮助手已启动（屏幕左边的小圆球）。任务栏右下角多了一个$Name的图标：以后游戏一启动，悬浮球会自己出来。"
 }
 }

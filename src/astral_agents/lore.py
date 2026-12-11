@@ -60,6 +60,18 @@ class Relation:
 
 
 @dataclass(frozen=True)
+class Chapter:
+    """A Trailblaze Mission chapter as the game's mission log names it, and the version it came in."""
+    act: str
+    title: str
+    since: str
+
+    @property
+    def label(self) -> str:
+        return f"{self.act}｜{self.title}"
+
+
+@dataclass(frozen=True)
 class Entity:
     id: str
     type: str
@@ -97,9 +109,10 @@ def _entity(raw: dict, file: str) -> Entity:
 
 
 class Lore:
-    def __init__(self, entities: list[Entity]):
+    def __init__(self, entities: list[Entity], chapters: list[Chapter] = ()):
         self.entities = {e.id: e for e in entities}
         self._all = entities
+        self.chapters = list(chapters)  # in story order (chapters.yaml)
         self.by_name: dict[str, list[Entity]] = {}
         for e in entities:
             for name in dict.fromkeys(n.translate(_DOTS) for n in e.names):
@@ -126,11 +139,13 @@ class Lore:
 
     @classmethod
     def load(cls, root: Path = LORE_DIR) -> Lore:
-        entities = []
+        entities, chapters = [], []
         for path in sorted(Path(root).glob("*.yaml")):
             data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
             entities += [_entity(raw, path.name) for raw in data.get("entities") or ()]
-        return cls(entities)
+            chapters += [Chapter(str(raw["act"]), str(raw["title"]), str(raw["since"]))
+                         for raw in data.get("chapters") or ()]
+        return cls(entities, chapters)
 
     def __len__(self):
         return len(self.entities)
@@ -154,6 +169,16 @@ class Lore:
 
     def versions(self) -> list[str]:
         return sorted({e.since for e in self._all}, key=version_key)
+
+    def chapter(self, title: str) -> Chapter | None:
+        return next((c for c in self.chapters if c.title == title.strip()), None)
+
+    def chapter_at(self, progress: str) -> Chapter | None:
+        """The last chapter a player at ``progress`` has reached: what a version number means in the game."""
+        if not _VERSION.match(progress or ""):
+            return None
+        reached = [c for c in self.chapters if version_key(c.since) <= version_key(progress)]
+        return reached[-1] if reached else None
 
     def neighbors(self, entity: Entity, progress: str, limit=24) -> list[tuple[str, Entity, bool]]:
         """Relations known at ``progress`` in both directions: (type, other entity, outgoing)."""
@@ -213,6 +238,16 @@ class Lore:
         for name, hits in self.by_name.items():
             if len({h.id for h in hits}) > 1 and name not in GENERIC:
                 problems.append(f"名字「{name}」同时指向 {[h.id for h in hits]}")
+        titles = set()
+        for i, c in enumerate(self.chapters):
+            if not _VERSION.match(c.since):
+                problems.append(f"chapters.yaml「{c.title}」版本号格式不对：{c.since}")
+            elif i and _VERSION.match(self.chapters[i - 1].since) and \
+                    version_key(c.since) < version_key(self.chapters[i - 1].since):
+                problems.append(f"chapters.yaml「{c.title}」排在更晚版本的章节后面")
+            if c.title in titles:
+                problems.append(f"chapters.yaml「{c.title}」重复")
+            titles.add(c.title)
         return problems
 
 

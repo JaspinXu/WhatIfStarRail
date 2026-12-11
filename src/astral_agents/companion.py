@@ -6,6 +6,7 @@ import math
 import os
 import re
 import sqlite3
+import sys
 import threading
 from collections import Counter
 from contextlib import contextmanager
@@ -70,6 +71,9 @@ def _now():
     return datetime.now(UTC).isoformat()
 
 
+BACKUPS = 5  # daily copies of the story database kept in runs/backups
+
+
 class StoryStore:
     def __init__(self, path: Path):
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -110,6 +114,30 @@ class StoryStore:
                 yield db
         finally:
             db.close()
+
+    def backup(self, folder: Path | None = None, keep: int = BACKUPS) -> Path:
+        """A consistent copy of the story database (SQLite's online backup, safe while the capture
+        thread writes) in ``runs/backups``; only the newest ``keep`` copies are kept."""
+        folder = Path(folder) if folder else self.path.parent / "backups"
+        folder.mkdir(parents=True, exist_ok=True)
+        target = folder / f"{self.path.stem}-{datetime.now():%Y%m%d-%H%M%S}.sqlite"
+        source, copy = sqlite3.connect(self.path, timeout=15), sqlite3.connect(target)
+        try:
+            source.backup(copy)
+        finally:
+            copy.close()
+            source.close()
+        for old in sorted(folder.glob(f"{self.path.stem}-*.sqlite"))[:-keep]:
+            old.unlink(missing_ok=True)
+        return target
+
+    def backup_daily(self, folder: Path | None = None) -> Path | None:
+        """One backup a day, taken when the overlay starts: an update or a bug can never cost
+        the player more than a day of story."""
+        folder = Path(folder) if folder else self.path.parent / "backups"
+        if not self.path.exists() or any(folder.glob(f"{self.path.stem}-{datetime.now():%Y%m%d}-*.sqlite")):
+            return None
+        return self.backup(folder)
 
     def nodes(self):
         with self.connect() as db:
@@ -525,9 +553,9 @@ _MODES = {
 _MAX_TOKENS = {"chat": 1500, "group": 1500, "continue": 4000, "whatif": 4000, "recap": 2500}
 _OPENAI_ERRORS = {
     "AuthenticationError": "密钥无效或已过期（401）：确认密钥属于所选的模型服务。",
-    "PermissionDeniedError": "当前密钥无权使用该模型（403）。",
-    "NotFoundError": "找不到模型或接口（404）。兼容服务请把协议设为 Chat Completions，并核对模型名称。",
-    "RateLimitError": "请求过于频繁或额度不足（429），稍后再试。",
+    "PermissionDeniedError": "这个密钥用不了当前的模型（403）：重新接一次模型，会换成它能用的。",
+    "NotFoundError": "找不到这个模型（404）：模型可能已经下线，重新接一次模型会自动挑一个能用的。",
+    "RateLimitError": "请求太频繁或余额用完了（429）：稍等一会儿再试，或到模型服务的网站看看余额。",
     "APITimeoutError": "模型响应超时，可稍后重试或换一个更快的模型。",
     "APIConnectionError": "连不上模型服务：检查网络，以及接口地址是否正确。",
     "InternalServerError": "模型服务暂时出错（5xx），请稍后重试。",
@@ -559,7 +587,9 @@ def describe_error(exc):
         return _OPENAI_ERRORS[name]
     if isinstance(exc, ValueError) and str(exc) and "validation error" not in str(exc):
         return str(exc)
-    return f"生成失败（{name}）"
+    if sys.stderr:  # the class and message are for the log (runs/whatifstarrail.log), not the player
+        print(f"generation failed: {name}: {exc}", file=sys.stderr)
+    return "这次没有生成成功，再试一次；一直不行的话，到工作室「连接与设置」里测试连接。"
 
 
 RECAP_EVERY = 24  # a live scene adds a line every few seconds; one recap per 24 lines
@@ -710,7 +740,7 @@ def offline_text(store, node_id, instruction, *, actor=None, mode=None):
     snippet = scene[:80] + ("……" if len(scene) > 80 else "")
     if actor:
         return (f"（离线示意）{actor}想了想：“你问‘{instruction[:40]}’……我现在只知道眼前这些——{snippet}”"
-                f"\n\n开启侧栏「使用模型生成」并配置模型后，{actor}会依据角色卡和这条分支真正回应你。")
+                f"\n\n接上 AI 模型后，{actor}会依据角色卡和这条分支真正回应你。")
     if mode == "whatif":
         return (f"标题：如果·{instruction[:10]}\n\n（离线草稿）如果{instruction}——{current['cast']}"
                 "察觉到了变化，原本的计划被打乱，每个人都在重新估量自己要承担的代价。"

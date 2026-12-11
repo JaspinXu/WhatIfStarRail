@@ -125,6 +125,22 @@ def game_window(games: Iterable[str]) -> Region | None:
         return None
 
 
+def running(programs: Iterable[str]) -> bool:
+    """Whether a process with one of these names is running. Read only: a Toolhelp snapshot,
+    no handle on the process (anti-cheat refuses OpenProcess anyway)."""
+    wanted = {name.casefold() for name in programs if name}
+    if sys.platform != "win32" or not wanted:
+        return False
+    try:
+        import ctypes
+        from ctypes import wintypes as w
+
+        names = _process_names(ctypes.WinDLL("kernel32", use_last_error=True), w).values()
+        return any(name.casefold() in wanted for name in names)
+    except Exception:  # pragma: no cover - defensive: a failed lookup means "not running"
+        return False
+
+
 def _process_names(kernel32, w) -> dict[int, str]:
     import ctypes
 

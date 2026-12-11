@@ -575,17 +575,20 @@ def _replay_pipeline(paths, load, hold, baseline, out):
 @app.command("lore")
 def lore_command(
     name: Annotated[str | None, typer.Argument(help="人物、地点、术语的名字、别名或 id；不填则检查整个设定库。")] = None,
-    progress: Annotated[str, typer.Option(help="只显示玩到这个版本（如 2.3）时已知的内容。")] = "",
+    progress: Annotated[str, typer.Option(help="只显示玩到这里时已知的内容：开拓任务的章节名（如「再见，匹诺康尼」）或版本号（如 2.3）。")] = "",
     sillytavern: Annotated[Path | None, typer.Option("--sillytavern", help="导出 SillyTavern 世界书 JSON 到这个路径（按 --progress 防剧透）。")] = None,
     card: Annotated[str | None, typer.Option("--card", help="配合 --sillytavern：改为导出这个人物的角色卡（内嵌世界书）。")] = None,
 ) -> None:
     """查询或检查星铁设定库（人物、星神、命途、组织、地点、术语、主线篇章）。"""
     from astral_agents.lore import TYPE_LABELS, default_lore, latest
 
-    if progress and not re.match(r"^\d+\.\d+$", progress):
-        console.print(f"[red]--progress 要写成「主版本.小版本」，比如 2.3，收到的是 {progress!r}。[/red]")
-        raise typer.Exit(1)
     lore = default_lore()
+    if progress and not re.match(r"^\d+\.\d+$", progress):
+        chapter = lore.chapter(progress)
+        if chapter is None:
+            console.print(f"[red]--progress 要写开拓任务的章节名（如「再见，匹诺康尼」）或版本号（如 2.3），收到的是 {progress!r}。[/red]")
+            raise typer.Exit(1)
+        progress = chapter.since
     if card and sillytavern is None:
         raise typer.BadParameter("--card 要和 --sillytavern 路径一起用。")
     if sillytavern is not None:
@@ -653,6 +656,8 @@ def overlay(
     capturable: Annotated[bool, typer.Option(
         help="让录屏软件也能录到悬浮助手。默认对截屏隐藏，这样它盖住字幕也不影响识别。")] = False,
     debug: Annotated[bool, typer.Option(help="打开 WebView 开发者工具。")] = False,
+    with_game: Annotated[bool, typer.Option(
+        "--with-game", help="随游戏退出：游戏关掉 30 秒后、面板收起时自己关闭（托盘在游戏启动时这样打开它）。")] = False,
 ) -> None:
     """启动游戏悬浮助手：悬浮球 + 侧边对话面板，不用切屏和人物对话（Windows）。"""
     import importlib.util
@@ -666,7 +671,22 @@ def overlay(
             parse_hotkey(value)
         except ValueError as exc:
             raise typer.BadParameter(str(exc), param_hint=hint) from exc
-    launch(database, hotkey=hotkey, read_hotkey=read_hotkey, capturable=capturable, debug=debug)
+    launch(database, hotkey=hotkey, read_hotkey=read_hotkey, capturable=capturable, debug=debug,
+           with_game=with_game)
+
+
+@app.command()
+def tray(
+    open_now: Annotated[bool, typer.Option("--open", help="同时打开悬浮助手（桌面快捷方式就是这样启动的）。")] = False,
+) -> None:
+    """在任务栏通知区域待命：游戏一启动就弹出悬浮球（Windows）。已经在待命时只打开悬浮助手。"""
+    import importlib.util
+
+    if importlib.util.find_spec("pystray") is None:
+        raise typer.BadParameter('缺少托盘依赖，请先安装：pip install -e ".[overlay,capture,llm]"')
+    from astral_agents.tray import main as run_tray
+
+    run_tray(open_now=open_now)
 
 
 @app.command()

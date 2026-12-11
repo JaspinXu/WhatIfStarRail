@@ -46,7 +46,7 @@ from astral_agents.companion import (
 )
 from astral_agents.companion_models import CaptureProfile, IngestEvent
 from astral_agents.lore import branch_progress, default_lore, glossary, path_of
-from astral_agents.screen_owner import covering_program, friendly_name
+from astral_agents.screen_owner import covering_program, friendly_name, running
 from astral_agents.subtitles import grab, ocr_engine, screen_lines
 
 ORB = 58
@@ -86,6 +86,7 @@ class OverlayApi:
         self._emit_hook = emit
         self._window = None
         self._expanded = False
+        self._hotkeys_taken = []  # hotkeys another program holds: the page says so once
         self._previous_foreground = None
         self._outside = None  # last foreground window that was not ours (the game, usually)
         self._own = None
@@ -131,6 +132,7 @@ class OverlayApi:
             "expanded": self._expanded,
             # The player is in the panel (typing, clicking): it must not step aside now.
             "focused": self._focused(),
+            "hotkeys_taken": self._hotkeys_taken,
         }
 
     def _find(self, node_id):
@@ -412,7 +414,9 @@ class OverlayApi:
             self._read_nodes.add(node_id)
             return {"ok": True, "node": node_id, "text": text}
         except Exception as exc:
-            return {"ok": False, "error": f"读取画面失败（{type(exc).__name__}），请稍后再试"}
+            if sys.stderr:
+                print(f"read_screen failed: {type(exc).__name__}: {exc}", file=sys.stderr)
+            return {"ok": False, "error": "这次没有读到画面，稍后再试一次"}
         finally:
             self._reading.release()
 
@@ -633,9 +637,53 @@ def _premise(content):
 
 # ------------------------------------------------------------------ launching
 
-def launch(database, *, hotkey=HOTKEY, read_hotkey=READ_HOTKEY, capturable=False, debug=False):
-    """Show the orb and block until the assistant is closed."""
+GAME_GONE = 30.0  # seconds the game has been closed before an overlay opened with it leaves too
+
+
+class Leave:
+    """Whether an overlay the tray opened for the game should close: the game has been gone
+    ``GAME_GONE`` seconds and the player is not using the panel or waiting for a reply."""
+
+    def __init__(self):
+        self.seen = False
+        self.gone_since = None
+
+    def step(self, game_running, now, idle) -> bool:
+        if game_running:
+            self.seen, self.gone_since = True, None
+            return False
+        if not self.seen:
+            return False
+        if self.gone_since is None:
+            self.gone_since = now
+        return idle and now - self.gone_since >= GAME_GONE
+
+
+def _leave_with_game(api, stop):
+    leave = Leave()
+    while not stop.wait(2.0):
+        saved = api._store.setting("capture_profile")
+        games = (CaptureProfile.model_validate(saved) if saved else CaptureProfile()).game_processes()
+        idle = not api._expanded and not api._busy.locked()
+        if leave.step(running(games or ["StarRail.exe"]), time.monotonic(), idle):
+            api.quit()
+            return
+
+
+def _backup_quietly(store):
+    try:
+        store.backup_daily()
+    except Exception as exc:  # a failed copy must never stop the assistant
+        if sys.stderr:
+            print(f"daily backup failed: {type(exc).__name__}: {exc}", file=sys.stderr)
+
+
+def launch(database, *, hotkey=HOTKEY, read_hotkey=READ_HOTKEY, capturable=False, debug=False, with_game=False):
+    """Show the orb and block until the assistant is closed. ``with_game``: the tray opened it
+    because the game started, so it closes itself once the game has exited."""
     import webview
+
+    from astral_agents.tray import OVERLAY_TITLE
 
     api = OverlayApi(database)
     screens = getattr(webview, "screens", None) or []
@@ -643,7 +691,7 @@ def launch(database, *, hotkey=HOTKEY, read_hotkey=READ_HOTKEY, capturable=False
         api._screen = (screens[0].width, screens[0].height)
     x, y = api._orb_position()
     window = webview.create_window(
-        "星铁如果说 · 悬浮助手", url=str(UI_DIR / "index.html"), js_api=api,
+        OVERLAY_TITLE, url=str(UI_DIR / "index.html"), js_api=api,
         width=ORB, height=ORB, x=x, y=y, min_size=(ORB, ORB), frameless=True, easy_drag=False,
         on_top=True, resizable=False, shadow=False, background_color="#0e1029")
     api._window = window
@@ -653,7 +701,11 @@ def launch(database, *, hotkey=HOTKEY, read_hotkey=READ_HOTKEY, capturable=False
 
     def started():
         api._autostart()
-        _listen_hotkeys({hotkey: api.toggle_panel, read_hotkey: api._read_from_hotkey}, stop_hotkey)
+        threading.Thread(target=_backup_quietly, args=(api._store,), daemon=True).start()
+        if with_game:
+            threading.Thread(target=_leave_with_game, args=(api, stop_hotkey), daemon=True).start()
+        _listen_hotkeys({hotkey: api.toggle_panel, read_hotkey: api._read_from_hotkey}, stop_hotkey,
+                        api._hotkeys_taken)
 
     try:
         webview.start(started, debug=debug, private_mode=True)
@@ -742,9 +794,10 @@ def parse_hotkey(text):
     return modifiers, vk
 
 
-def _listen_hotkeys(bindings, stop):
+def _listen_hotkeys(bindings, stop, taken=None):
     """Global hotkeys via RegisterHotKey: no keyboard hook, nothing injected into the game.
-    ``bindings`` maps "Ctrl+Shift+X" to a callback; a key taken by another program is skipped."""
+    ``bindings`` maps "Ctrl+Shift+X" to a callback; a key another program holds is skipped and
+    added to ``taken`` (the page tells the player to use the orb instead)."""
     if sys.platform != "win32":
         return
     import ctypes
@@ -759,6 +812,8 @@ def _listen_hotkeys(bindings, stop):
             keys = None  # a bad key only loses that hotkey; the buttons do the same
         if keys and user32.RegisterHotKey(None, number, *keys):
             registered[number] = callback
+        elif keys and taken is not None:
+            taken.append(hotkey)
     if not registered:
         return  # the orb and its buttons still work with the mouse
     try:

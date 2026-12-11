@@ -132,3 +132,19 @@ def test_live_generation_errors_are_actionable_and_write_nothing(tmp_path, monke
     assert not app.exception
     assert any("密钥无效" in e.value for e in app.error)
     assert store.chats(root, "三月七") == []
+
+
+def test_progress_is_picked_by_chapter_and_old_versions_still_show():
+    from app.companion_ui import progress_chapter, progress_text
+    from astral_agents.lore import default_lore
+
+    class Store(dict):
+        def setting(self, key, default=""):
+            return self.get(key, default)
+
+    lore = default_lore()
+    assert progress_chapter(lore, Store()) is None
+    assert progress_chapter(lore, Store(lore_chapter="在我们的时代里", lore_progress="2.2")).since == "2.2"
+    # saved by an older version of the studio: only a version number
+    assert progress_chapter(lore, Store(lore_progress="2.5")).title == "再见，匹诺康尼"
+    assert progress_text(lore, "3.0") == "到「落木逐火英雄纪」为止"

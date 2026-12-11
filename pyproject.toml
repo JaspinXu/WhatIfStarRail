@@ -24,7 +24,7 @@ dependencies = [
 bridge = ["fastapi>=0.115,<1", "uvicorn>=0.30,<1"]
 capture = ["mss>=9,<11", "rapidocr>=3.4,<4", "onnxruntime>=1.17,<2", "numpy>=1.24,<3"]
 llm = ["openai>=1.109,<4"]
-overlay = ["pywebview>=5,<8"]
+overlay = ["pywebview>=5,<8", "pystray>=0.19,<1"]
 dev = [
   "fastapi>=0.115,<1",
   "httpx>=0.27,<1",
@@ -56,8 +56,15 @@ line-length = 100
 target-version = "py311"
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B", "SIM"]
+# PLW1514: every open()/read_text() names its encoding (CI's Windows runner is cp1252).
+# TID251: openai 3 no longer installs httpx; timeouts use openai.Timeout.
+preview = true
+explicit-preview-rules = true
+select = ["E", "F", "I", "UP", "B", "SIM", "PLW1514", "TID251"]
 ignore = ["E501"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"httpx".msg = "openai 3 不再安装 httpx：超时对象用 openai.Timeout"
 
 [tool.ruff.lint.isort]
 known-first-party = ["astral_agents"]

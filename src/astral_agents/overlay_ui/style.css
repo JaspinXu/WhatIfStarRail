@@ -331,6 +331,7 @@ button { cursor: pointer; border: 0; background: none; }
 .msg.is-streaming .body::after { content: "▍"; color: var(--link); animation: blink 1s steps(2) infinite; }
 .msg.is-streaming .body:empty::before { content: attr(data-wait); color: var(--ink-3); font-size: 12.5px; margin-right: 4px; }
 .msg.is-error .body { background: rgba(255, 71, 102, .14); color: #ff9aaa; box-shadow: inset 0 0 0 1px rgba(255, 71, 102, .25); }
+.error-action { display: block; margin-top: 8px; padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; color: #2a1e05; background: var(--confirm); }
 .msg.system { align-self: center; color: var(--ink-3); font-size: 12px; text-align: center; max-width: 100%; }
 @keyframes blink { 50% { opacity: 0; } }
 

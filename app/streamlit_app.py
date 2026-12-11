@@ -286,7 +286,7 @@ def model_call_note(traces) -> str:
 
 def create_run(*, complete: bool) -> None:
     policy = st.session_state.get("policy", "heuristic")
-    if policy == "llm" and not os.getenv("OPENAI_API_KEY"):
+    if policy == "llm" and not (os.getenv("OPENAI_API_KEY") and os.getenv("ASTRAL_OPENAI_MODEL")):
         policy = "heuristic"
     try:
         run_id = engine.create_run(
@@ -410,13 +410,13 @@ with st.sidebar:
         key="policy",
     )
     if st.session_state.policy == "llm":
-        if os.getenv("OPENAI_API_KEY"):
+        if os.getenv("OPENAI_API_KEY") and os.getenv("ASTRAL_OPENAI_MODEL"):
             st.caption(
-                f"模型 · {os.getenv('ASTRAL_OPENAI_MODEL', 'gpt-5.6-sol')}；"
+                f"模型 · {os.getenv('ASTRAL_OPENAI_MODEL')}；"
                 "失败的调用会回退离线策略，并在运行台显示次数与原因。"
             )
         else:
-            st.warning("未配置 OPENAI_API_KEY；新档案会改用离线启发式策略。")
+            st.warning("还没接上 AI 模型（伴游的「连接与设置」里可以接）；新档案会改用离线策略。")
     with st.expander("实验参数", expanded=False):
         st.number_input(
             "随机种子",
@@ -512,7 +512,7 @@ if not selected_run:
     col_a, col_b, col_c = st.columns([1.15, 1, 1])
     layers = [
         ("公开设定", "不可被模型修改的最小角色事实，均附公开来源。", "var(--wf-gold)"),
-        ("场景真相", "只由确定性事件与 reducer 更新的唯一世界状态。", "var(--wf-cyan)"),
+        ("场景真相", "只由规则引擎按确定的事件更新的唯一世界状态。", "var(--wf-cyan)"),
         ("角色认知", "可能不完整或错误；每条记忆都保留事件来源。", "var(--wf-pink)"),
     ]
     for column, (title, copy, tone) in zip(
@@ -1061,7 +1061,7 @@ with tabs[4]:
         (
             "02 / 场景真相",
             "青色圆形 · 事件确认",
-            "地点、资源、线索与任务状态只能由白名单事件经 reducer 更新。",
+            "地点、资源、线索与任务状态只能由白名单里的事件经规则引擎更新。",
         ),
         (
             "03 / 角色认知",
