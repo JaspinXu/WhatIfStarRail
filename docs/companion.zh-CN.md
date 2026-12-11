@@ -13,6 +13,8 @@ python -m pip install -e ".[dev,capture,llm]"
 whatifstarrail ui
 ```
 
+本地 OCR 用 RapidOCR（PP-OCRv4 模型），第一次开始采集时下载约 16 MB 的模型文件，之后离线运行；它依赖的 onnxruntime 目前只有 Python 3.14 及以下的安装包。
+
 打开 `http://127.0.0.1:8501/?mode=companion`，或在侧栏「工作台」切换到「星铁伴游」。页面只监听本机回环地址：它能启动屏幕捕捉、读取本地故事，不应暴露到局域网。需要换端口时用 `whatifstarrail ui --port 8502`。
 
 ## 五个工作区

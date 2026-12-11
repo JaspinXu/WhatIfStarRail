@@ -881,9 +881,9 @@ def connections(store, ready):
                        "作为背景交给模型；实际进度取这里和字幕推断中较晚的一个，字幕里出现过的人物不会被当成剧透。")
         with st.container(border=True):
             st.markdown("**运行环境检查**")
-            for package, label in [("mss", "屏幕采集"), ("rapidocr_onnxruntime", "本地 OCR"),
-                                   ("openai", "模型 SDK"), ("fastapi", "桥接 API")]:
-                ok = importlib.util.find_spec(package) is not None
+            for packages, label in [(["mss"], "屏幕采集"), (["rapidocr", "rapidocr_onnxruntime"], "本地 OCR"),
+                                    (["openai"], "模型 SDK"), (["fastapi"], "桥接 API")]:
+                ok = any(importlib.util.find_spec(package) is not None for package in packages)
                 st.markdown(f'<div class="check {"ok" if ok else ""}">{"✓" if ok else "○"} {label}'
                             f'<span>{"已安装" if ok else "未安装"}</span></div>', unsafe_allow_html=True)
             st.caption("依赖已安装不代表游戏已连接。请预览区域后再开始采集。")

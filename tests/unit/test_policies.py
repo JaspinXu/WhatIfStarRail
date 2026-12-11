@@ -188,6 +188,16 @@ def test_llm_run_opens_one_client_closes_it_and_reports_fallbacks(
     assert metrics["model_fallback_reasons"] == {"invalid_json": 7}
 
 
+def test_real_client_gets_a_short_connect_timeout(monkeypatch) -> None:
+    pytest.importorskip("openai")
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    client = OpenAIDecisionProvider("model", timeout=45.0)._create_client()
+    try:
+        assert (client.timeout.connect, client.timeout.read) == (10.0, 45.0)
+    finally:
+        client.close()
+
+
 def test_parse_decision_text_tolerates_harmless_variations() -> None:
     draft = parse_decision_text(
         "好的：\n{" + '"action_type": "ASK", "target_ids": "himeko", '

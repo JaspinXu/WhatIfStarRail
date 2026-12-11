@@ -110,7 +110,7 @@ whatifstarrail overlay          # Ctrl+Shift+X 展开 / 收起，Ctrl+Shift+Z �
 
 ## 快速启动
 
-需要 **Python 3.11 或更高**（CI 在 Windows 与 Linux 上测试 3.11 和 3.15），建议在独立虚拟环境中安装。从激活的环境执行：
+需要 **Python 3.11 或更高**（CI 在 Windows 与 Linux 上测试 3.11 和 3.15），建议在独立虚拟环境中安装。本地 OCR（`capture`）依赖 onnxruntime，它目前只有 Python 3.14 及以下的安装包；第一次开始采集时会下载约 16 MB 的识别模型。从激活的环境执行：
 
 ```bash
 git clone https://github.com/JaspinXu/WhatIfStarRail.git
@@ -210,7 +210,7 @@ python -m ruff check .
 whatifstarrail eval-companion -m 生成模型 --judge 评审模型   # 需要模型密钥
 ```
 
-前两条每次推送到 `main` 和每个 Pull Request 都由 [GitHub Actions](.github/workflows/ci.yml) 自动运行，覆盖 Windows 与 Linux、Python 3.11 与 3.15，安装依赖范围内的最新版本。`eval-companion` 要调用付费模型，不放进 CI。
+前两条每次推送到 `main` 和每个 Pull Request 都由 [GitHub Actions](.github/workflows/ci.yml) 自动运行，覆盖 Windows 与 Linux、Python 3.11 与 3.15，安装依赖范围内的最新版本；另有一组 Windows + Python 3.13 装上全部可选依赖（OCR、悬浮助手），和实际使用的组合一致。`eval-companion` 要调用付费模型，不放进 CI。
 
 `eval-companion` 用 [18 个场景用例](evals/companion_cases.yaml) 测伴游生成：长度、纯文本、标题、不泄露旁支与未来剧情、不执行 OCR 注入等确定性检查，加上由另一个模型按人物、扎根、文笔三项打分。结果与方法见 [伴游生成评测](docs/eval-companion.zh-CN.md)。
 

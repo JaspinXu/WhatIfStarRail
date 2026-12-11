@@ -1,7 +1,11 @@
 name: pytorch_env
 
+# Miniforge (conda-forge only). Python packages come from pip, not conda.
+channels:
+  - conda-forge
+
 dependencies:
-  - python=3.11
+  - python=3.13
   - pip
   - pip:
       - -e .[dev]

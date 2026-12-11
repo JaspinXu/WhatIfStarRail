@@ -365,11 +365,12 @@ class OpenAIDecisionProvider:
             self._client = None
 
     def _create_client(self) -> Any:
-        import httpx
-        from openai import OpenAI
+        from openai import OpenAI, Timeout
 
         # A dead endpoint should fail fast; a slow model still gets the full budget.
-        timeout = httpx.Timeout(self._timeout, connect=min(10.0, self._timeout))
+        # openai.Timeout is whichever HTTP library this SDK uses (httpx before 3.0, httpx2
+        # since); an httpx.Timeout is rejected by openai 3.
+        timeout = Timeout(self._timeout, connect=min(10.0, self._timeout))
         return OpenAI(timeout=timeout, max_retries=self._max_retries)
 
     def decide(

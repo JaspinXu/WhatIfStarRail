@@ -14,9 +14,10 @@
 
 ## 环境与命令
 
-- 本机是 Windows，使用现有 conda 环境 `pytorch_env`（Python 3.11），**不要新建环境**。共享环境里安装用 `pip install -e . --no-deps`，避免升级其他项目依赖的包；缺依赖时只装缺的那个。
-- 依赖：`streamlit>=1.50,<2`（当前装的是 1.50，注意 API 版本差异）、`openai>=1.109`、PyYAML、Pydantic、Typer、Rich；可选 `capture`（mss、rapidocr）、`bridge`（fastapi、uvicorn）。
-- `pytorch_env` 里的 openai 是 1.59.6，低于声明的下限，但代码兼容：伴游在 SDK 没有 `responses` 时自动改用 Chat Completions，模拟器只用 `chat.completions`。不要为此升级共享环境。
+- 本机是 Windows，使用现有 conda 环境 `pytorch_env`（Miniforge、Python 3.13，2026-12-11 从 Anaconda / 3.11 迁移，包都是最新版），**不要新建环境**。共享环境里安装用 `pip install -e . --no-deps`，避免升级其他项目依赖的包；缺依赖时只装缺的那个。
+- 依赖：`streamlit>=1.50,<2`（本机 1.68）、`openai>=1.109,<4`（本机 3.x）、PyYAML、Pydantic、Typer、Rich；可选 `capture`（mss、rapidocr 3.x、onnxruntime）、`overlay`（pywebview）、`bridge`（fastapi、uvicorn）。上限只挡下一个大版本，新大版本出来后实测再放开。
+- openai 3 的 HTTP 库从 httpx 换成了 httpx2，也不再自动装 httpx：传给 `OpenAI(timeout=...)` 的超时对象用 `openai.Timeout`，不要 `import httpx`（`test_real_client_gets_a_short_connect_timeout`）。
+- OCR 用 `rapidocr` 3.x，固定 PP-OCRv4 mobile 模型（和旧包 `rapidocr_onnxruntime` 同一套文件，两段录像的逐帧回放结果逐字节一致）；旧包只支持到 Python 3.12，`ocr_engine()` 在没装新包时回退到它。新包第一次创建引擎时下载模型（约 16 MB）。onnxruntime 还没有 Python 3.15 的包，所以 CI 只在 Windows 3.13 那组装 `capture`。
 
 ```bash
 whatifstarrail ui                      # 或 python -m astral_agents.cli ui；只监听 127.0.0.1
@@ -56,7 +57,7 @@ evals/companion_cases.yaml  伴游评测用例
 prompts/character_decision/ 模拟器角色决策提示词（按版本号存文件）
 scenarios/sealed_transport/ 内置原创场景
 tests/unit|integration|ui   pytest；ui 用 streamlit AppTest
-.github/workflows/ci.yml    CI：ruff + pytest，Windows/Linux × 3.11/3.15
+.github/workflows/ci.yml    CI：ruff + pytest，Windows/Linux × 3.11/3.15，另加 Windows 3.13 装全部 extras
 docs/                       使用指南、架构、评测、版本记录
 ```
 
@@ -109,7 +110,7 @@ docs/                       使用指南、架构、评测、版本记录
 - 改数据后跑 `whatifstarrail lore` 和 `tests/unit/test_lore.py`（id 唯一、关系目标存在、版本格式、名字不冲突）。
 - 名字匹配偏保守：命途名要带「命途」，`GENERIC` 里的泛称和单字名只认人物列表。改链接规则时保住 `test_link_prefers_longest_names_and_ignores_everyday_words`。
 
-## Streamlit 1.50 的坑（UI 改动前先读）
+## Streamlit 的坑（UI 改动前先读；声明下限 1.50，本机 1.68）
 
 - **主导航不要用 `st.tabs`**：它每次 rerun 都渲染所有标签内容，而且 1.55 之前不能用代码切换。现在用带 key 的 `st.radio(key="wf_view")` 加 CSS 做成标签栏；跨区跳转一律调用 `jump(node_id, view)`，它写入 `pending_story` / `pending_view`，由 `render()` 在下一次运行开头消费（widget 实例化后不能再改它的 session_state）。
 - AppTest 不支持单选 `st.segmented_control`（ButtonGroup 报 ValueError），能测的控件优先。
@@ -122,7 +123,7 @@ docs/                       使用指南、架构、评测、版本记录
 ## 测试与验证习惯
 
 - 提交前跑 `python -m pytest -q` 与 `python -m ruff check .`，两者都要干净。
-- CI（`.github/workflows/ci.yml`）在每次推送 `main` 和每个 PR 上跑 ruff 与 pytest：Ubuntu / Windows × Python 3.11 / 3.15，装依赖范围内的**最新版本**（本机是 Streamlit 1.50、openai 1.59.6，CI 是最新版），所以 CI 才是新版依赖的检验；推送后用 `gh run watch` 看结果，红了先修再做别的。
+- CI（`.github/workflows/ci.yml`）在每次推送 `main` 和每个 PR 上跑 ruff 与 pytest：Ubuntu / Windows × Python 3.11 / 3.15，装依赖范围内的**最新版本**；Windows 3.13 那组另装 `capture`、`overlay`，装不上（版本范围没有可用的包）会直接变红；推送后用 `gh run watch` 看结果，红了先修再做别的。
 - CI 故意不设 `PYTHONUTF8`：Windows runner 是 cp1252，能暴露依赖 UTF-8 默认值的读写。读写文本文件一律显式写 `encoding="utf-8"`。
 - CLI 入口是 `astral_agents.cli:main`（不是 `app`）：它先把无法编码中文的 stdout/stderr 切到 UTF-8，再交给 Click，否则英文 Windows 上重定向输出或 `--help` 会崩。
 - 页面改动要在浏览器里实际打开看（`whatifstarrail ui`，访问 `http://127.0.0.1:8501/?mode=companion`），不要只信 AppTest。
@@ -135,9 +136,9 @@ docs/                       使用指南、架构、评测、版本记录
 - 仓库保持干净：不提交临时脚本、评测原始输出、数据库、截图等过程文件；`runs/`、`exports/` 只保留 `.gitkeep`。
 - 根目录 `CLAUDE.md` 只有一行 `@AGENTS.md`，规则都写在本文件。会话结束前更新本文件的「当前状态」，较长的历史写进 `docs/changelog.zh-CN.md`。
 
-## 当前状态（v0.5.0）
+## 当前状态（v0.5.1）
 
-- 已发 GitHub Release v0.5.0（真人试玩打磨）。版本号只有 `pyproject.toml` 和 `astral_agents.__version__` 两处，`test_version_matches_pyproject` 保证一致，工作室侧栏从 `__version__` 读取。之后的改动记在 changelog 的「未发布」一节，升版本号时一起发版（tag + 中文发版说明，格式照 v0.4.0 / v0.5.0）。
+- 已发 GitHub Release v0.5.1（适配 Python 3.13 与最新依赖；功能同 v0.5.0「真人试玩打磨」）。版本号只有 `pyproject.toml` 和 `astral_agents.__version__` 两处，`test_version_matches_pyproject` 保证一致，工作室侧栏从 `__version__` 读取。之后的改动记在 changelog 的「未发布」一节，升版本号时一起发版（tag + 中文发版说明，格式照 v0.4.0 / v0.5.0）。
 
 - 悬浮助手：悬浮球 + 侧边面板（左侧、字幕上方）、跟随字幕、‹ › / ← → 翻看前几句、场景人物、流式对话、一键「如果」（分支故事在对话区完整显示，没选的选项是快捷按钮）、读一下画面（可撤销）、智库条、前情提要、截屏排除、两个热键、进程锁。
 - 采集：两次实机试玩 + 端到端回放（docs/capture-eval.zh-CN.md）。采样与识别分线程、选项采集（8/8）、名字纠错（说话人 93/178 → 170/170）、分页合并、界面标签过滤；两段录像按录制节奏走完整流程，存下的句子 37/38、26/26，每句 0.5 秒连点 36/38、25/26。OCR 单线程。

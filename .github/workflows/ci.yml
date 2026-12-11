@@ -37,9 +37,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 3.11 is the declared floor and the dev environment; 3.15 is the newest stable release.
+        # 3.11 is the declared floor; 3.15 is the newest stable release.
         os: [ubuntu-latest, windows-latest]
         python: ["3.11", "3.15"]
+        include:
+          # How the product runs: Windows, the dev environment's Python, every extra. Installing
+          # capture and overlay catches ranges no release satisfies (rapidocr-onnxruntime stops
+          # at 3.12; onnxruntime has no 3.15 wheels yet, so they are left out of the 3.15 jobs).
+          - os: windows-latest
+            python: "3.13"
+            extras: dev,llm,capture,overlay
     # PYTHONUTF8 is deliberately left unset: the Windows runner's cp1252 locale should
     # surface file or console I/O that silently depends on a UTF-8 default.
     steps:
@@ -49,9 +56,9 @@ jobs:
           python-version: ${{ matrix.python }}
           cache: pip
           cache-dependency-path: pyproject.toml
-      # The capture extra (onnxruntime, screen grabbing) is not installed: tests use fakes for it.
+      # Tests use fakes for OCR and screen grabbing, so most jobs skip the capture extra.
       - name: Install
-        run: python -m pip install -e ".[dev,llm]"
+        run: python -m pip install -e ".[${{ matrix.extras || 'dev,llm' }}]"
       - name: Console scripts
         run: |
           whatifstarrail --help

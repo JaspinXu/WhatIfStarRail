@@ -22,9 +22,10 @@ from dataclasses import dataclass
 # One thread: onnxruntime's default uses every core and spin-waits on them. Measured on a
 # 20-thread CPU, a subtitle took 705 ms and 13.6 s of CPU time that way, 433 ms and 0.43 s
 # with one thread; the game needs those cores more than OCR saves with a few more.
-OCR_OPTIONS = {"det_limit_type": "max", "det_limit_side_len": 1500,
-               "det_box_thresh": 0.3, "use_cls": False,
-               "intra_op_num_threads": 1, "inter_op_num_threads": 1}
+OCR_OPTIONS = {"Det.limit_type": "max", "Det.limit_side_len": 1500, "Det.box_thresh": 0.3,
+               "Global.use_cls": False, "Global.log_level": "critical",
+               "EngineConfig.onnxruntime.intra_op_num_threads": 1,
+               "EngineConfig.onnxruntime.inter_op_num_threads": 1}
 CENTRE_TOLERANCE = 0.12   # of the region width
 NAME_HEIGHT_RATIO = 1.1   # the name is set in a larger font than the line below it
 NAME_ZONE = 0.36          # names sit in the upper third; lines start near the middle
@@ -49,9 +50,36 @@ _KEY_LABEL = re.compile(r"(?:空格|空格键|Tab|TAB|Esc|ESC|Shift|Ctrl|Alt)")
 
 
 def ocr_engine():
-    from rapidocr_onnxruntime import RapidOCR
+    """Callable ``engine(bgr) -> (rows, seconds)``; rows are ``[box, text, score]`` or None.
 
-    return RapidOCR(**OCR_OPTIONS)
+    ``rapidocr`` 3.x is the maintained package (``rapidocr_onnxruntime`` stops at Python
+    3.12). It is pinned to the PP-OCRv4 mobile models the old package shipped, so reads
+    and the replay baselines stay comparable; installs from before 0.5.1 fall back to it.
+    """
+    try:
+        from rapidocr import EngineType, LangDet, LangRec, ModelType, OCRVersion, RapidOCR
+    except ImportError:
+        from rapidocr_onnxruntime import RapidOCR as Legacy
+
+        return Legacy(**{_LEGACY_PREFIX.sub(lambda m: "det_" if m[0] == "Det." else "", k): v
+                         for k, v in OCR_OPTIONS.items() if k != "Global.log_level"})
+    models = {}
+    for stage, lang in (("Det", LangDet.CH), ("Rec", LangRec.CH)):
+        models.update({f"{stage}.engine_type": EngineType.ONNXRUNTIME, f"{stage}.lang_type": lang,
+                       f"{stage}.model_type": ModelType.MOBILE, f"{stage}.ocr_version": OCRVersion.PPOCRV4})
+    engine = RapidOCR(params={**OCR_OPTIONS, **models})
+
+    def read(image):
+        out = engine(image)
+        if out.boxes is None or not out.txts:
+            return None, out.elapse
+        return [[box.tolist(), text, float(score)]
+                for box, text, score in zip(out.boxes, out.txts, out.scores, strict=True)], out.elapse
+
+    return read
+
+
+_LEGACY_PREFIX = re.compile(r"^(?:Det\.|Global\.|EngineConfig\.onnxruntime\.)")
 
 
 def grab(region):

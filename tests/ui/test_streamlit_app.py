@@ -112,6 +112,7 @@ def test_blocked_canary_run_is_redacted_and_not_shown_as_valid(
 def test_run_from_an_older_scenario_config_is_view_only(tmp_path: Path, monkeypatch) -> None:
     import json
     import sqlite3
+    from contextlib import closing
 
     from astral_agents.config import load_scenario
     from astral_agents.domain.models import RunConfig
@@ -123,7 +124,8 @@ def test_run_from_an_older_scenario_config_is_view_only(tmp_path: Path, monkeypa
     engine = SimulationEngine(bundle, SQLiteRepository(database))
     run_id = engine.create_run(RunConfig(scenario_id=bundle.scenario.id, seed=2))
     engine.run(run_id, rounds=1)
-    with sqlite3.connect(database) as connection:
+    # sqlite3's own context manager only commits; closing() also closes (Python 3.13 warns otherwise).
+    with closing(sqlite3.connect(database)) as connection, connection:
         manifest = json.loads(
             connection.execute("SELECT manifest_json FROM runs").fetchone()[0]
         )

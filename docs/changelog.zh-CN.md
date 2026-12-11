@@ -4,6 +4,16 @@
 
 - **依赖**：`click` 上限从 `<8.4` 放宽到 `<9`。最新的 huggingface-hub（transformers 5.27 需要）要求 click ≥ 8.4.2，旧上限会把同一环境里的 transformers 压回 5.17。项目不直接调用 click（只经由 typer），在 Python 3.13 + click 8.5.1 的新环境下全量测试通过。
 
+## v0.5.1 · 2026-12-11 · 适配 Python 3.13 与最新依赖
+
+本机 Python 环境从 Anaconda（3.11）迁移到 Miniforge（3.13），所有依赖升到最新版后做的适配。
+
+- **OCR 换成 `rapidocr` 3.x**：原来的 `rapidocr-onnxruntime` 停在 1.4.4，只支持到 Python 3.12，在 3.13 上 `pip install ".[capture]"` 找不到可装的版本。新包固定用 PP-OCRv4 mobile 模型（和旧包同一套文件，哈希一致），两段实机录像（539 帧）的逐帧识别结果与旧包逐字节相同，速度相当。第一次开始采集时下载约 16 MB 模型；只装了旧包的环境自动回退到旧包。工作室的「运行环境检查」两种都认。
+- **openai 3**：openai 3 的 HTTP 库换成了 httpx2，不再接受 `httpx.Timeout`，多人物模拟的 LLM 策略一创建客户端就报 `TypeError`（测试替换了客户端，没发现）。改用 `openai.Timeout`，它在 1.x 到 3.x 都对应 SDK 自己的 HTTP 库；补了用真实客户端的回归测试，并用真实模型跑通了模拟一轮（4 次调用、0 次回退）和一条伴游评测（生成 + 评审）。
+- **依赖上限**：`openai<4`、`pytest<10`、`rich<16`（原来分别挡住了已发布的 3.x、9.x、15.x）；`capture` 改为 `rapidocr>=3.4,<4` 加 `onnxruntime`。在全新的 Python 3.13 虚拟环境里从零安装全部可选依赖，全部测试通过。
+- **CI**：新增 Windows + Python 3.13 + 全部可选依赖一组，和实际使用的组合一致，依赖装不上会直接变红。onnxruntime 还没有 Python 3.15 的包，3.15 那组仍不装 `capture`。
+- **其他**：Python 3.13 会对没关闭的 SQLite 连接报 `ResourceWarning`，修了一个测试里只提交不关闭的连接（`with sqlite3.connect()` 只管事务，不关连接）；`environment.yml` 改为 conda-forge + Python 3.13。
+
 ## v0.5.0 · 2026-12-11 · 真人试玩打磨
 
 v0.4.0 发布后做了一次全面代码审查（v0.3.0..v0.4.0，15 条问题），并在真实悬浮窗和真实模型上复测；之后在星铁实机上真人试玩了两段剧情（二相乐园活动、生研院支线），按玩家反馈改了采集和面板。
