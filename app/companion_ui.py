@@ -476,7 +476,7 @@ def capture_settings(store, service):
         running = service.running
         elsewhere = "" if running else service.remote_owner()
         if elsewhere:
-            st.info(f"「{elsewhere}」正在采集这个故事库，新台词会自动出现在故事档案里。"
+            st.info(f"「{elsewhere}」正在记录这个故事库，新台词会自动出现在故事档案里。"
                     "同一时间只能有一个采集器，要在这里采集请先在那边停止。")
         new_timeline = st.checkbox("本次开始新的捕捉时间线", disabled=running or bool(elsewhere),
                                    help="切换任务或章节时勾选，新的字幕不会接在旧剧情后面。")
@@ -988,66 +988,66 @@ def library_card(store):
 def connections(store, ready):
     section("SETTINGS / 连接与设置", "让工作区可以长期使用", "采集、故事数据和模型连接分开管理。")
     a, b = st.columns(2, gap="large")
-    with a:
-        with st.container(border=True, key="box_model"):
-            st.markdown("**AI 模型** " + ('<span class="pill ok">已配置</span>' if ready
-                                          else '<span class="pill warn">待配置</span>'), unsafe_allow_html=True)
-            base_url = os.getenv("OPENAI_BASE_URL", "")
-            if os.getenv("OPENAI_API_KEY"):
-                known = model_setup.provider_of(base_url) if base_url else ""
-                rows = [("服务", model_setup.PROVIDERS[known]["name"] if known and known != "custom"
-                         else urlparse(base_url).netloc or base_url or "OpenAI"),
-                        ("模型", configured_model(store) or "未选"),
-                        ("协议", "Chat Completions" if configured_protocol(store) == "chat" else "Responses API")]
-            else:
-                rows = [("现在", "还没接上，人物的回答是离线示意")]
-            for label, value in rows:
-                st.markdown(f'<div class="check ok">{esc(label)}<span>{esc(value)}</span></div>',
-                            unsafe_allow_html=True)
-            providers = list(model_setup.PROVIDERS)
-            current = model_setup.provider_of(base_url) if os.getenv("OPENAI_API_KEY") else "deepseek"
-            provider = st.radio("模型服务", providers, index=providers.index(current), key="model_provider",
-                                horizontal=True, format_func=lambda key: model_setup.PROVIDERS[key]["name"])
-            preset = model_setup.PROVIDERS[provider]
-            page = f"（[{'下载 Ollama' if preset.get('local') else '申请密钥'}]({preset['key_page']})）" if preset["key_page"] else ""
-            st.caption(preset["note"] + page)
-            with st.form("model_connect"):
-                same = bool(os.getenv("OPENAI_API_KEY")) and provider == current
-                key = "" if preset.get("local") else st.text_input(
-                    "密钥（API Key）", type="password", placeholder="已保存，留空就用原来的" if same else "粘贴这个服务的密钥")
-                base = st.text_input("接口地址", value=base_url if provider == "custom" else "",
-                                     placeholder="https://…/v1") if provider == "custom" else ""
-                model = st.text_input("模型名称", value=configured_model(store) if same else "",
-                                      placeholder="留空：用这个密钥能用的模型里自动选一个")
-                if st.form_submit_button("连接并保存", type="primary"):
-                    try:
-                        with st.spinner("正在查可用模型，并请模型说一句话…"):
-                            chosen, reply, latency = model_setup.connect(
-                                store, provider, key or (os.getenv("OPENAI_API_KEY", "") if same else ""), model, base)
-                    except Exception as exc:
-                        st.error(describe_error(exc))
-                    else:
-                        st.success(f"已连接 {chosen} · {latency} ms · 模型回复：{reply or '（空）'}")
-            with st.expander("接口协议（一般不用改）"):
-                options = ["auto", "responses", "chat"]
-                saved = store.setting("protocol", "auto")
-                protocol = st.selectbox("接口协议", options, index=options.index(saved) if saved in options else 0,
-                                        format_func={"auto": "自动（兼容服务用 Chat Completions）",
-                                                     "responses": "Responses API",
-                                                     "chat": "Chat Completions（兼容接口）"}.get)
-                if protocol != saved:
-                    store.save_setting("protocol", protocol)
-                    st.toast("已保存接口协议")
-            if st.button("⚡ 测试连接", width="stretch", disabled=not ready):
+    with a, st.container(border=True, key="box_model"):
+        st.markdown("**AI 模型** " + ('<span class="pill ok">已配置</span>' if ready
+                                      else '<span class="pill warn">待配置</span>'), unsafe_allow_html=True)
+        base_url = os.getenv("OPENAI_BASE_URL", "")
+        if os.getenv("OPENAI_API_KEY"):
+            known = model_setup.provider_of(base_url) if base_url else ""
+            rows = [("服务", model_setup.PROVIDERS[known]["name"] if known and known != "custom"
+                     else urlparse(base_url).netloc or base_url or "OpenAI"),
+                    ("模型", configured_model(store) or "未选"),
+                    ("协议", "Chat Completions" if configured_protocol(store) == "chat" else "Responses API")]
+        else:
+            rows = [("现在", "还没接上，人物的回答是离线示意")]
+        for label, value in rows:
+            st.markdown(f'<div class="check ok">{esc(label)}<span>{esc(value)}</span></div>',
+                        unsafe_allow_html=True)
+        providers = list(model_setup.PROVIDERS)
+        current = model_setup.provider_of(base_url) if os.getenv("OPENAI_API_KEY") else "deepseek"
+        provider = st.radio("模型服务", providers, index=providers.index(current), key="model_provider",
+                            horizontal=True, format_func=lambda key: model_setup.PROVIDERS[key]["name"])
+        preset = model_setup.PROVIDERS[provider]
+        page = f"（[{'下载 Ollama' if preset.get('local') else '申请密钥'}]({preset['key_page']})）" if preset["key_page"] else ""
+        st.caption(preset["note"] + page)
+        with st.form("model_connect"):
+            same = bool(os.getenv("OPENAI_API_KEY")) and provider == current
+            key = "" if preset.get("local") else st.text_input(
+                "密钥（API Key）", type="password", placeholder="已保存，留空就用原来的" if same else "粘贴这个服务的密钥")
+            base = st.text_input("接口地址", value=base_url if provider == "custom" else "",
+                                 placeholder="https://…/v1") if provider == "custom" else ""
+            model = st.text_input("模型名称", value=configured_model(store) if same else "",
+                                  placeholder="留空：用这个密钥能用的模型里自动选一个")
+            if st.form_submit_button("连接并保存", type="primary"):
                 try:
-                    with st.spinner("正在发送一条测试消息…"):
-                        reply, latency = check_connection(store)
+                    with st.spinner("正在查可用模型，并请模型说一句话…"):
+                        chosen, reply, latency = model_setup.connect(
+                            store, provider, key or (os.getenv("OPENAI_API_KEY", "") if same else ""), model, base)
                 except Exception as exc:
                     st.error(describe_error(exc))
                 else:
-                    st.success(f"连接成功 · {latency} ms · 模型回复：{reply or '（空）'}")
-            st.caption("密钥保存在项目目录的 .env 里（终端里设置的同名环境变量优先），不写入数据库或导出文件，"
-                       "只发给你选的服务。")
+                    st.success(f"已连接 {chosen} · {latency} ms · 模型回复：{reply or '（空）'}")
+        with st.expander("接口协议（一般不用改）"):
+            options = ["auto", "responses", "chat"]
+            saved = store.setting("protocol", "auto")
+            protocol = st.selectbox("接口协议", options, index=options.index(saved) if saved in options else 0,
+                                    format_func={"auto": "自动（兼容服务用 Chat Completions）",
+                                                 "responses": "Responses API",
+                                                 "chat": "Chat Completions（兼容接口）"}.get)
+            if protocol != saved:
+                store.save_setting("protocol", protocol)
+                st.toast("已保存接口协议")
+        if st.button("⚡ 测试连接", width="stretch", disabled=not ready):
+            try:
+                with st.spinner("正在发送一条测试消息…"):
+                    reply, latency = check_connection(store)
+            except Exception as exc:
+                st.error(describe_error(exc))
+            else:
+                st.success(f"连接成功 · {latency} ms · 模型回复：{reply or '（空）'}")
+        st.caption("密钥保存在项目目录的 .env 里（终端里设置的同名环境变量优先），不写入数据库或导出文件，"
+                   "只发给你选的服务。")
+    with b:
         with st.container(border=True, key="box_capture"):
             lore = default_lore()
             st.markdown("**剧情进度（防剧透）**")
@@ -1062,9 +1062,9 @@ def connections(store, ready):
                 store.save_setting("lore_chapter", choice)
                 store.save_setting("lore_progress", picked.since if picked else "")
                 st.toast("已保存剧情进度")
-            st.caption(f"设定库收录 {len(lore)} 条人物、星神、命途、组织、地点、设定与主线篇章。生成时只把你已经玩到的部分"
-                       "作为背景交给模型；章节按它所在的版本算（同一版本的几章一起解锁），实际进度取这里和字幕推断中较晚的一个，"
-                       "字幕里出现过的人物不会被当成剧透。")
+            st.caption("人物只知道你已经玩到的设定，不会替你剧透。同一个版本的几章一起解锁；"
+                       "字幕里已经出现过的人物和事，不会被当成剧透藏起来。")
+        library_card(store)
         with st.container(border=True, key="box_data"):
             st.markdown("**运行环境检查**")
             for packages, label in [(["mss"], "截取游戏画面"), (["rapidocr", "rapidocr_onnxruntime"], "识别字幕文字"),
@@ -1073,8 +1073,6 @@ def connections(store, ready):
                 st.markdown(f'<div class="check {"ok" if ok else ""}">{"✓" if ok else "○"} {label}'
                             f'<span>{"就绪" if ok else "缺少组件"}</span></div>', unsafe_allow_html=True)
             st.caption("缺少组件时重新运行一次安装命令即可补上，故事不会丢。")
-    with b:
-        library_card(store)
     with b, st.expander("开发者：本地剧情接入 API"):
         st.caption("把你自己的 OCR、字幕或其他工具接入故事时间线。不是游戏官方 API；不需要账号 Cookie 或 authKey。")
         st.code('python -m pip install -e ".[bridge]"\n# 设置至少 24 字符的 WHATIF_BRIDGE_TOKEN\nwhatifstarrail bridge', language="bash")

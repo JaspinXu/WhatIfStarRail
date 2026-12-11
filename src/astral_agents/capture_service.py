@@ -184,7 +184,7 @@ class CaptureService:
                 if attempt < LOCK_RETRIES - 1:
                     time.sleep(LOCK_RETRY_WAIT)
             else:
-                raise ValueError(f"「{self.remote_owner() or '另一个窗口'}」正在采集这个故事库，"
+                raise ValueError(f"「{self.remote_owner() or '另一个窗口'}」正在记录这个故事库，"
                                  "同一时间只能有一个采集器，请先在那里停止")
             try:
                 self.store.save_setting("capture_owner", {"owner": self.owner, "pid": os.getpid()})

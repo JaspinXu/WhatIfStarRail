@@ -244,6 +244,20 @@ class Tray:
         self.stop.set()
         icon.stop()
 
+    def menu(self, pystray):
+        item = pystray.MenuItem
+        return pystray.Menu(
+            item(f"星铁如果说 v{__version__}", None, enabled=False),
+            item(lambda _: f"更新到 {self.update}", self.run_update, visible=lambda _: bool(self.update)),
+            item("打开悬浮助手", lambda *_: self.open_overlay(), default=True),
+            item("打开工作室", self.open_studio),
+            pystray.Menu.SEPARATOR,
+            item("游戏启动时弹出悬浮球", self.toggle_popup, checked=lambda _: self.popup),
+            item("开机后在后台待命", self.toggle_autostart, checked=lambda _: autostart_enabled()),
+            pystray.Menu.SEPARATOR,
+            item("退出（不再自动弹出）", self.quit),
+        )
+
     def run(self, open_now=False):
         import pystray
         from PIL import Image, ImageDraw
@@ -257,19 +271,7 @@ class Tray:
         else:  # pragma: no cover - a source checkout without app/ assets
             image = Image.new("RGBA", (64, 64))
             ImageDraw.Draw(image).ellipse((4, 4, 60, 60), fill="#7b5cff")
-        item = pystray.MenuItem
-        menu = pystray.Menu(
-            item(f"星铁如果说 v{__version__}", None, enabled=False),
-            item(lambda _: f"更新到 {self.update}", self.run_update, visible=lambda _: bool(self.update)),
-            item("打开悬浮助手", lambda *_: self.open_overlay(), default=True),
-            item("打开工作室", self.open_studio),
-            pystray.Menu.SEPARATOR,
-            item("游戏启动时弹出悬浮球", self.toggle_popup, checked=lambda _: self.popup),
-            item("开机后在后台待命", self.toggle_autostart, checked=lambda _: autostart_enabled()),
-            pystray.Menu.SEPARATOR,
-            item("退出（不再自动弹出）", self.quit),
-        )
-        self.icon = pystray.Icon("WhatIfStarRail", image, "星铁如果说 · 等游戏启动", menu)
+        self.icon = pystray.Icon("WhatIfStarRail", image, "星铁如果说 · 等游戏启动", self.menu(pystray))
         if open_now:
             self.open_overlay()
         self.icon.run(self.loop)

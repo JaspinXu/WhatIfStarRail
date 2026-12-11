@@ -63,3 +63,22 @@ def test_the_release_check_runs_once_a_day_and_never_blocks(tmp_path, monkeypatc
     helper.check_update(now=1_000_000 + tray.CHECK_EVERY + 1)
     assert helper.update == "v99.0.0"
     assert tray.load_settings(tmp_path / "tray.json")["latest"] == "v99.0.0"
+
+
+def test_the_menu_shows_the_update_only_when_there_is_one(tmp_path):
+    try:
+        import pystray
+    except Exception:  # not installed, or no display backend (Linux CI)
+        import pytest
+
+        pytest.skip("pystray is not usable here")
+    helper = tray.Tray(settings_path=tmp_path / "tray.json")
+    items = list(helper.menu(pystray).items)
+    visible = [i.text for i in items if i.visible and i.text]
+    assert visible[0].startswith("星铁如果说 v") and not any(t.startswith("更新到") for t in visible)
+    helper.settings["latest"] = "v99.0.0"
+    assert any(i.text == "更新到 v99.0.0" and i.visible for i in items)
+    popup = next(i for i in items if i.text == "游戏启动时弹出悬浮球")
+    assert popup.checked
+    helper.toggle_popup()
+    assert not popup.checked and tray.load_settings(tmp_path / "tray.json")["popup"] is False

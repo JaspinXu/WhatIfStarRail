@@ -314,12 +314,12 @@
     const button = $("capture");
     button.dataset.state = state_;
     let text;
-    if (c.elsewhere) text = `${c.elsewhere}正在采集`;
-    else if (!c.running) text = c.error ? "采集停了，点此重试" : "未采集，点此开始";
+    if (c.elsewhere) text = `${c.elsewhere}正在记录`;
+    else if (!c.running) text = c.error ? "记录停了，点此重试" : "没在记录，点此开始";
     else if (c.state === "waiting") text = "等待游戏窗口…";
     else if (c.state === "paused") text = `已暂停：被「${c.blocker}」挡住`;
     else if (c.state === "stopping") text = "正在收尾" + (c.backlog ? `，还有 ${c.backlog} 帧在识别` : "…");
-    else text = `采集中，已存 ${c.saved} 句` + (c.backlog > 1 ? `，还有 ${c.backlog} 帧在识别` : "");
+    else text = `记录中，已存 ${c.saved} 句` + (c.backlog > 1 ? `，还有 ${c.backlog} 帧在识别` : "");
     button.querySelector("span").textContent = text;
     // Why it stopped belongs in view, not in a tooltip: once per reason, gone when capture runs again.
     if (!c.running && c.error && state.expanded && state.captureError !== c.error) {
@@ -330,10 +330,10 @@
       $("toast").hidden = true;
     }
     button.title = c.error || (c.state === "paused" && c.running
-      ? `字幕区域被「${c.blocker}」挡住，切回游戏后会自动继续。点击停止采集`
+      ? `字幕区域被「${c.blocker}」挡住，切回游戏后会自动继续。点击停止记录`
       : c.state === "waiting" && c.running
-        ? "打开《崩坏：星穹铁道》后会自动找到字幕位置开始记录（最小化时也会等待）。点击停止采集"
-        : (c.running ? "点击停止采集" : "点击开始采集游戏字幕"));
+        ? "打开《崩坏：星穹铁道》后会自动找到字幕位置开始记录（最小化时也会等待）。点击停止记录"
+        : (c.running ? "点击停止记录" : "点击开始记录游戏字幕"));
   }
 
   // The speaker's splash art behind the moment card; no fade, so a new line moves nothing.
@@ -822,7 +822,7 @@
     $("quit").addEventListener("click", () => {
       const quit = $("quit");
       if (armed) { api.quit(); return; }
-      quit.classList.add("is-armed"); quit.title = "再点一次关闭（采集会一起停止）";
+      quit.classList.add("is-armed"); quit.title = "再点一次关闭（记录会一起停止）";
       armed = setTimeout(() => { armed = null; quit.classList.remove("is-armed"); quit.title = "关闭悬浮助手"; }, 2500);
     });
     $("capture").addEventListener("click", async () => {
