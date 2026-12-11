@@ -72,15 +72,15 @@ def test_snapshot_offers_lore_terms_and_the_recap(tmp_path, offline):
 
 
 def test_name_chips_get_the_official_avatar_and_the_path(tmp_path, offline):
-    from astral_agents.overlay import AVATARS
+    from astral_agents.overlay import ART, AVATARS
 
     path = tmp_path / "overlay.sqlite"
     store = StoryStore(path)
     capture(store, "丹恒\n列车要跃迁了。", 1, cast="开拓者，帕姆")
     faces = OverlayApi(path).snapshot()["node"]["faces"]
-    assert faces["丹恒"] == {"avatar": "avatars/dan-heng.webp", "path": "the-hunt"}
-    assert (AVATARS / "dan-heng.webp").is_file()  # shipped with the page (package-data)
-    assert faces["帕姆"] == {"avatar": "", "path": ""}  # no avatar on the official site: the page shows the initial
+    assert faces["丹恒"] == {"avatar": "avatars/dan-heng.webp", "art": "art/dan-heng.webp", "path": "the-hunt"}
+    assert (AVATARS / "dan-heng.webp").is_file() and (ART / "dan-heng.webp").is_file()  # package-data
+    assert faces["帕姆"] == {"avatar": "", "art": "", "path": ""}  # no avatar on the official site: the page shows the initial
 
 
 def test_public_surface_hides_internals(tmp_path, offline):

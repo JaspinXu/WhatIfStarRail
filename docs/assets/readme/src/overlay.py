@@ -2,8 +2,10 @@
 
 The demo scene goes through the real OverlayApi (offline, a temporary story database);
 the page is served with a stand-in pywebview bridge that returns those snapshots, and
-headless Edge (WebView2's engine) shoots the orb and the open panel. Re-run after UI
-changes:
+headless Edge (WebView2's engine) shoots the open panel where it sits in play: over the
+game, at the left edge above the subtitles. The "game" behind it is a stand-in: 三月七's
+official splash art (app/assets/characters) and a subtitle drawn like the game's. Re-run
+after UI changes:
 
     python docs/assets/readme/src/overlay.py
 """
@@ -25,6 +27,7 @@ from astral_agents.overlay import OverlayApi
 ROOT = Path(__file__).resolve().parents[4]
 UI = ROOT / "src" / "astral_agents" / "overlay_ui"
 OUT = ROOT / "docs" / "assets" / "readme" / "overlay.webp"
+SCENE = ROOT / "app" / "assets" / "characters" / "march-7th.png"
 BROWSERS = [Path(os.environ.get("PROGRAMFILES(X86)", "")) / "Microsoft/Edge/Application/msedge.exe",
             Path(os.environ.get("PROGRAMFILES", "")) / "Microsoft/Edge/Application/msedge.exe",
             Path(os.environ.get("LOCALAPPDATA", "")) / "Google/Chrome/Application/chrome.exe"]
@@ -53,16 +56,24 @@ else document.head.insertAdjacentHTML("beforeend", "<style>html, body { backgrou
 </script>"""
 
 # The page inside is dark: give the frame page the same color scheme, or Chrome backs
-# the iframes with an opaque canvas (the orb would sit on a dark square).
-SHOT = """<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+# the iframe with an opaque canvas.
+SHOT = """<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><style>
 :root { color-scheme: dark; }
-html, body { margin: 0; width: 1040px; height: 760px; background: #edf0f6; overflow: hidden; }
-.orb { position: absolute; left: 250px; top: 322px; width: 58px; height: 58px; border: 0;
-       transform: scale(2); transform-origin: top left; filter: drop-shadow(0 6px 10px rgba(20, 28, 54, .22)); }
-.panel { position: absolute; left: 508px; top: 60px; width: 392px; height: 640px; border: 0; border-radius: 10px;
-         box-shadow: 0 18px 48px rgba(20, 28, 54, .28), 0 2px 6px rgba(20, 28, 54, .18); }
+html, body { margin: 0; width: 1280px; height: 720px; overflow: hidden; background: #0b0d1c; }
+body { position: relative; font-family: "HarmonyOS Sans SC", "Microsoft YaHei UI", sans-serif; }
+.scene { position: absolute; left: 250px; top: -150px; width: 1150px; }
+.shade { position: absolute; inset: 0;
+  background: radial-gradient(70% 80% at 70% 35%, rgba(11, 13, 28, 0), rgba(11, 13, 28, .55) 70%, rgba(11, 13, 28, .9)),
+              linear-gradient(0deg, rgba(5, 6, 14, .92) 0, rgba(5, 6, 14, .6) 150px, rgba(5, 6, 14, 0) 260px); }
+.subtitle { position: absolute; left: 330px; right: 90px; bottom: 54px; text-align: center; color: #f4f2ec; }
+.subtitle b { display: block; margin-bottom: 10px; color: #e9cf98; font-size: 20px; font-weight: 600; letter-spacing: .12em; }
+.subtitle p { margin: 0; font-size: 21px; line-height: 1.6; letter-spacing: .04em; text-shadow: 0 1px 3px rgba(0, 0, 0, .8); }
+.panel { position: absolute; left: 28px; top: 28px; width: 392px; height: 664px; border: 0; border-radius: 12px;
+         box-shadow: 0 24px 60px rgba(0, 0, 0, .55), 0 0 0 1px rgba(233, 207, 152, .18); }
 </style></head><body>
-<iframe class="orb" src="index.html?orb"></iframe>
+<img class="scene" src="scene.png">
+<div class="shade"></div>
+<div class="subtitle"><b>三月七</b><p>等等！我的相机刚刚收到一条消息……好像是从屏幕外面发来的？</p></div>
 <iframe class="panel" src="index.html?panel"></iframe>
 </body></html>"""
 
@@ -98,6 +109,7 @@ def main():
         bridge = BRIDGE % (json.dumps(snap, ensure_ascii=False), json.dumps(chats, ensure_ascii=False))
         (site / "index.html").write_text(index.replace("</body>", bridge + "\n</body>"), encoding="utf-8")
         (site / "shot.html").write_text(SHOT, encoding="utf-8")
+        shutil.copy(SCENE, site / "scene.png")
 
         def handler(*args):
             return http.server.SimpleHTTPRequestHandler(*args, directory=str(site))
@@ -108,7 +120,7 @@ def main():
         png = tmp / "overlay.png"
         try:
             subprocess.run([str(browser), "--headless=new", f"--user-data-dir={tmp / 'profile'}",
-                            "--hide-scrollbars", "--force-device-scale-factor=2", "--window-size=1040,760",
+                            "--hide-scrollbars", "--force-device-scale-factor=2", "--window-size=1280,720",
                             "--virtual-time-budget=4000", f"--screenshot={png}",
                             f"http://127.0.0.1:{server.server_port}/shot.html"],
                            check=True, capture_output=True, timeout=90)

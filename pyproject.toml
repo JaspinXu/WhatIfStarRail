@@ -45,7 +45,7 @@ Issues = "https://github.com/JaspinXu/WhatIfStarRail/issues"
 where = ["src"]
 
 [tool.setuptools.package-data]
-astral_agents = ["overlay_ui/*", "overlay_ui/avatars/*", "lore/*"]
+astral_agents = ["overlay_ui/*", "overlay_ui/avatars/*", "overlay_ui/art/*", "lore/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

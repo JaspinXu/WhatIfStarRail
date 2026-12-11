@@ -1,12 +1,14 @@
 """Shared helpers for the README figures: the product's own avatars and path glyphs, and a
 headless Edge (or Chrome) screenshot of a small local page."""
 import http.server
+import json
 import os
 import re
 import shutil
 import subprocess
 import tempfile
 import threading
+import urllib.request
 from pathlib import Path
 
 from PIL import Image
@@ -32,6 +34,32 @@ def avatar(name: str) -> str:
     if not entity or not (UI / "avatars" / f"{entity.id}.webp").is_file():
         raise SystemExit(f"No avatar for {name}: run scripts/avatars.py or pick someone else.")
     return f"avatars/{entity.id}.webp"
+
+
+# The official character pages' public list (the same one scripts/avatars.py reads).
+OFFICIAL = ("https://sg-public-api-static.hoyoverse.com/content_v2_user/app/113fe6d3b4514cdd/getContentList"
+            "?iPageSize=999&iPage=1&sLangKey=zh-cn&isPreview=0&iChanId=242")
+POSTERS = ROOT / "runs" / "posters"  # Git-ignored cache: official art is used for the figures, not committed
+
+
+def _get(url: str) -> bytes:
+    return urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=60).read()
+
+
+def poster(name: str) -> Path:
+    """The official full splash art of a person (newest form of that name), cached under runs/posters."""
+    POSTERS.mkdir(parents=True, exist_ok=True)
+    listing = POSTERS / "list.json"
+    if not listing.is_file():
+        listing.write_bytes(_get(OFFICIAL))
+    for entry in json.loads(listing.read_text(encoding="utf-8"))["data"]["list"]:  # newest first
+        ext = json.loads(entry["sExt"])
+        if (ext.get("name") or entry["sTitle"]) == name:
+            target = POSTERS / f"{name}.png"
+            if not target.is_file():
+                target.write_bytes(_get(ext["posterPC"][0]["url"]))
+            return target
+    raise SystemExit(f"{name} is not on the official character pages.")
 
 
 def shoot(html: str, size: tuple[int, int], out: Path, *, files=(), scale=2, quality=88):

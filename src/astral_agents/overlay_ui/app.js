@@ -210,6 +210,14 @@
       : (c.running ? "点击停止采集" : "点击开始采集游戏字幕"));
   }
 
+  // The speaker's splash art behind the moment card; no fade, so a new line moves nothing.
+  function showArt(art) {
+    if (art === state.art) return;
+    state.art = art;
+    $("art").style.backgroundImage = art ? `url("${art}")` : "";
+    $("panel").classList.toggle("has-art", !!art);
+  }
+
   function renderPanel(snap) {
     const node = snap.node;
     const moment = $("moment");
@@ -223,6 +231,7 @@
     $("follow").textContent = state.follow ? "跟随游戏" : "回到游戏进度";
     if (!node) {
       $("speaker").textContent = "";
+      showArt("");
       $("line").textContent = snap.capture.configured
         ? "还没有捕捉到台词。开始采集后，游戏里的对白会出现在这里。"
         : "先在工作室里框选字幕区域，再回来开始采集。";
@@ -239,6 +248,7 @@
     state.nodeId = node.id;
     if (node.kind === "capture") nameTag($("speaker"), node.speaker);
     else $("speaker").textContent = node.title;
+    showArt(node.kind === "capture" ? faceOf(node.speaker).art : "");
     $("line").textContent = node.line;
     const keep = state.actor === GROUP ? node.cast.length > 1 : node.cast.includes(state.actor);
     if (!keep) state.actor = node.cast[0] || null;

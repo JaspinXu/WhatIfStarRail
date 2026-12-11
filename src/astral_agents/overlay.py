@@ -64,7 +64,8 @@ READ_HOTKEY = "Ctrl+Shift+Z"
 SCREEN_LIMIT = 2000
 STUDIO_PORT = 8501
 UI_DIR = Path(__file__).with_name("overlay_ui")
-AVATARS = UI_DIR / "avatars"  # <lore id>.webp, refreshed by scripts/avatars.py
+AVATARS = UI_DIR / "avatars"
+ART = UI_DIR / "art"  # <lore id>.webp, refreshed by scripts/avatars.py
 STREAM_FLUSH = 0.05  # seconds; batch tokens so the page is not flooded with tiny updates
 _REQUEST_ID = re.compile(r"[A-Za-z0-9_-]{6,40}")
 
@@ -547,15 +548,17 @@ class OverlayApi:
             self._window.destroy()
 
 
-@lru_cache(maxsize=1)
-def _avatars():
-    return frozenset(p.stem for p in AVATARS.glob("*.webp"))
+@lru_cache(maxsize=2)
+def _shipped(folder):
+    return frozenset(p.stem for p in folder.glob("*.webp"))
 
 
 def face(lore, name, progress):
-    """What a name chip shows: the official avatar if there is one, and the person's path once revealed."""
+    """How the page pictures a person: the official avatar (name chips), splash art (the moment
+    card) when there is one, and the person's path once the story has revealed it."""
     entity_id, path = path_of(lore, name, progress)
-    return {"avatar": f"avatars/{entity_id}.webp" if entity_id in _avatars() else "", "path": path}
+    return {"avatar": f"avatars/{entity_id}.webp" if entity_id in _shipped(AVATARS) else "",
+            "art": f"art/{entity_id}.webp" if entity_id in _shipped(ART) else "", "path": path}
 
 
 def _as_premise(change):

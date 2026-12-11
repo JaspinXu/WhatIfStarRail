@@ -41,10 +41,11 @@ h1,h2,h3 {letter-spacing:.01em}
  border-radius:20px;min-height:150px;padding:22px 32px;background:#172039;margin-bottom:14px;
  box-shadow:0 18px 50px #0006}
 .workbench-hero:before {content:'';position:absolute;z-index:-1;inset:0;
- background-color:#172039;background-size:cover;background-position:right 42%}
+ background-color:#0b0f1e;background-size:cover;background-position:right center}
 .workbench-hero:after {content:'';position:absolute;z-index:-1;left:0;right:0;bottom:0;height:2px;
  background:linear-gradient(90deg,var(--wf-gold),var(--wf-cyan) 40%,transparent 75%)}
 .workbench-hero .kicker {color:var(--wf-gold);font-size:.7rem;letter-spacing:.2em;font-weight:700}
+.workbench-hero .hero-logo {display:block;height:92px;width:auto;margin:-6px 0 6px -10px}
 .workbench-hero .hero-title {font-size:2.1rem;font-weight:800;line-height:1.25;margin:6px 0;
  background:linear-gradient(90deg,#fff,var(--wf-gold-2));-webkit-background-clip:text;background-clip:text;color:transparent}
 .workbench-hero p {max-width:56%;font-size:.88rem;line-height:1.7;color:#c7d0e5!important;margin:0}

@@ -45,7 +45,7 @@ src/astral_agents/
   companion_models.py       节点、归档、角色卡、接入契约（Pydantic）
   capture_service.py        采样线程（遮挡检查 → 截图 → 掩码门控 → 选项检测）+ 识别线程（队列 → OCR → 提交）；ProcessLock 保证每个故事库只有一个采集器
   overlay.py                悬浮助手：OverlayApi（页面可调用的方法）、pywebview 窗口、截屏排除、RegisterHotKey
-  overlay_ui/               悬浮助手页面（index.html / style.css / app.js，命途徽记的 SVG 精灵在 index.html）与 avatars/（<设定库 id>.webp），作为 package-data 打包
+  overlay_ui/               悬浮助手页面（index.html / style.css / app.js，命途徽记的 SVG 精灵在 index.html）、avatars/ 头像与 art/ 立绘（<设定库 id>.webp），作为 package-data 打包
   lore.py                   设定库：载入与校验、实体链接、按版本防剧透、world_notes 与智库条
   sillytavern.py            设定库按进度导出 SillyTavern 世界书 / Character Card V2
   lore/                     设定库数据（约 250 条 YAML，格式见 lore/SCHEMA.md），作为 package-data 打包
@@ -58,7 +58,7 @@ evals/companion_cases.yaml  伴游评测用例
 prompts/character_decision/ 模拟器角色决策提示词（按版本号存文件）
 scenarios/sealed_transport/ 内置原创场景
 tests/unit|integration|ui   pytest；ui 用 streamlit AppTest
-scripts/avatars.py          从官方角色页接口刷新头像（新版本加了人物后重跑）
+scripts/avatars.py          从官方角色页接口刷新头像和立绘（新版本加了人物后重跑；原图缓存在 runs/posters）
 docs/assets/readme/src/     README 配图的生成脚本（hero / paths / overlay，共用 render.py：真实数据 + 无头 Edge）
 .github/workflows/ci.yml    CI：ruff + pytest，Windows/Linux × 3.11/3.15，另加 Windows 3.13 装全部 extras
 docs/                       使用指南、架构、评测、版本记录
@@ -115,8 +115,8 @@ docs/                       使用指南、架构、评测、版本记录
 - **消息自己决定去向**（`route`）：以「如果 / 假如 / 要是 / 假设 / 倘若 / 万一」开头且引号外没有「你」→ 写分支，写完回到聊天；「大家 / 你们 / 各位」或提到两个以上场景人物且没有「你」→ 群聊；以名字开头是点名（「三月七，你……」）；对当前人物说「你」时提到别人不改对象（「你觉得三月七怎么样」）；只提到一个人 → 和 TA 说；否则不变。单字名（「刃」）只在句首算，名字互相包含时只算长的。只看字面，不调用模型；点名牌和「如果」开关照样能手动选。换了对象先载入和 TA 的旧对话再发（`aim` 等 `loadThread`）。
 - 面板大小：右下角 `.grip` 拖动调用 `resize_start` / `resize_by` / `resize_end`，宽 `MIN_PANEL_WIDTH`–`MAX_PANEL_WIDTH`，存进 `overlay_panel` 设置；存过高度时不再用字幕区上沿限高（玩家主动选的）。
 - 朗读和分享卡在 v0.8.0 按试玩意见删掉了（系统语音难听、逐人配音工作量太大；分享卡没人用），不要加回来。
-- README 的悬浮助手配图由 `python docs/assets/readme/src/overlay.py` 生成（真实页面 + 演示数据 + 无头 Edge），界面改了就重新生成；演示台词是原创的，不要换成游戏台词。头图（`hero.py`）和命途星图（`paths.py`）同样由脚本生成：头像或设定库变了就重跑。
-- 人物的面孔（`face`）：头像来自官方角色页的公开接口（`scripts/avatars.py`，只收设定库里有的人，同一人只取最早的形态，联动角色不收），来源与非商业说明写在 `app/assets/README.md`，新增素材要同步写进去。命途徽记是原创线稿，不要换成游戏图标。命途由 `lore.path_of` 按进度揭示（`follows` 的 `since`），和智库条共用一次 `branch_progress`（`_lore_view` 按节点缓存）。命途只用徽记形状表达，不给命途配颜色。
+- README 的悬浮助手配图由 `python docs/assets/readme/src/overlay.py` 生成（真实页面 + 演示数据 + 无头 Edge），界面改了就重新生成；演示台词是原创的，不要换成游戏台词。头图（`hero.py`，同时生成工作室横幅 `app/assets/ui/studio-banner.webp`）和命途星图（`paths.py`）同样由脚本生成：头像或设定库变了就重跑。头图是八位主推角色的官方立绘斜切拼接加标题字 `app/assets/ui/logo.webp`；立绘原图由 `render.poster` 下载到 Git 忽略的 `runs/posters`，不提交原图。悬浮助手配图是面板浮在「游戏画面」上（三月七立绘 + 仿游戏字幕），不要再把悬浮球和面板并排摆在空白底上。
+- 人物的面孔（`face`）：头像和立绘来自官方角色页的公开接口（`scripts/avatars.py`，只收设定库里有的人，同一人只取最早的形态，联动角色不收）。说话人的立绘是面板顶部的横幅（`.panel-art`，只在 capture 节点显示，换人不做动画），来源与非商业说明写在 `app/assets/README.md`，新增素材要同步写进去。命途徽记是原创线稿，不要换成游戏图标。命途由 `lore.path_of` 按进度揭示（`follows` 的 `since`），和智库条共用一次 `branch_progress`（`_lore_view` 按节点缓存）。命途只用徽记形状表达，不给命途配颜色。
 
 **设定库**（详见 docs/lore.zh-CN.md）
 - 只写自己的话：不收录台词、不复制介绍段落，和出处原文连续相同超过 11 字就要改写（专有名词除外）。每条实体的 `sources` 写实际核对过的页面；BWIKI 拦截脚本直接抓取，用已登录的 Chrome 核对。

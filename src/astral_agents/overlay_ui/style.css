@@ -77,6 +77,23 @@ button { cursor: pointer; border: 0; background: none; }
     linear-gradient(180deg, var(--deck) 0, var(--night) 240px);
 }
 
+/* The speaker's official splash art as a banner over the top of the panel, the way the game
+   shows who is talking: the face shows above the line, then the art fades into the panel. */
+.panel-art {
+  position: absolute; left: 0; right: 0; top: 0; height: 210px; pointer-events: none; display: none;
+  background: no-repeat center 30% / 150% auto;
+  -webkit-mask: linear-gradient(180deg, #000 0, #000 52%, transparent 100%);
+  mask: linear-gradient(180deg, #000 0, #000 52%, transparent 100%);
+}
+.panel-art::after {  /* the bar's icons and the name stay readable over bright art */
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(180deg, rgba(11, 15, 30, .55) 0, rgba(11, 15, 30, 0) 26%, rgba(11, 15, 30, 0) 50%, rgba(11, 15, 30, .7) 88%);
+}
+.panel.has-art .panel-art { display: block; }
+.panel.has-art .moment { padding-top: 104px; }
+.panel > :not(.panel-art):not(.toast):not(.grip) { position: relative; z-index: 1; }
+.panel.has-art .moment-speaker { text-shadow: 0 1px 3px rgba(5, 8, 18, .95), 0 0 10px rgba(5, 8, 18, .8); }
+
 .bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 8px 4px 12px; }
 .bar-actions { display: flex; gap: 2px; }
 .icon { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; color: var(--muted); }
@@ -208,7 +225,9 @@ button { cursor: pointer; border: 0; background: none; }
 .who.is-group .face { background: none; color: var(--soft); box-shadow: inset 0 0 0 1px var(--rule-hover); }
 
 /* ---------------------------------------------------------- conversation */
-.thread { overflow-y: auto; padding: 8px 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+/* what scrolls out at the top fades instead of being cut through */
+.thread { -webkit-mask: linear-gradient(180deg, transparent 0, #000 14px); mask: linear-gradient(180deg, transparent 0, #000 14px);
+  overflow-y: auto; padding: 8px 12px 14px; display: flex; flex-direction: column; gap: 10px; }
 .msg { max-width: 86%; line-height: 1.65; font-size: 13.5px; white-space: pre-wrap; word-break: break-word; }
 .msg.me { align-self: flex-end; background: #222d50; padding: 7px 11px; border-radius: 12px 12px 4px 12px; }
 .msg.me.is-whatif { background: rgba(184, 166, 240, .16); color: var(--lilac-2); }

@@ -431,7 +431,7 @@ from astral_agents.simulation.policies import FALLBACK_REASON_LABELS  # noqa: E4
 from astral_agents.storage.repository import ConcurrentRunUpdateError  # noqa: E402
 
 ASSET_DIR = ROOT / "app" / "assets"
-AI_HERO_ART = ASSET_DIR / "ui" / "star-rail-paths.webp"
+AI_HERO_ART = ASSET_DIR / "ui" / "studio-banner.webp"
 OFFICIAL_CHARACTER_URL = "https://hsr.hoyoverse.com/zh-cn/character"
 CHARACTER_MEDIA = {
     "march_7th": {
@@ -764,7 +764,6 @@ if not selected_run:
               <span class="pill">确定性回放</span>
             </div>
           </div>
-          <div class="mission-seal">AI-EDITED UI ART · SOURCE: HoYoverse CHARACTER ART</div>
         </div>
         """,
         unsafe_allow_html=True,

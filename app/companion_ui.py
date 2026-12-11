@@ -285,11 +285,12 @@ def sidebar(store, nodes, by_id):
 
 
 def hero():
-    art = media(str(ROOT / "app/assets/ui/star-rail-paths.webp"), 1280, 80)
-    st.markdown("<style>.workbench-hero:before{background-image:linear-gradient(90deg,#10172b 0%,#121a2fee 38%,"
-                "#121a2f55 70%,#121a2f10 100%),url('" + art + "')}</style>", unsafe_allow_html=True)
+    art = media(str(ROOT / "app/assets/ui/studio-banner.webp"), 1920, 80)
+    logo = media(str(ROOT / "app/assets/ui/logo.webp"), 640, 90)
+    st.markdown("<style>.workbench-hero:before{background-image:linear-gradient(90deg,#0b0f1e 0%,#0b0f1ef0 34%,"
+                "#0b0f1e80 52%,#0b0f1e00 72%),url('" + art + "')}</style>", unsafe_allow_html=True)
     st.markdown('<div class="workbench-hero">'
-                '<div class="kicker">WHAT IF / A DIFFERENT TRACK</div><div class="hero-title">星铁如果说</div>'
+                f'<img class="hero-logo" src="{logo}" alt="星铁如果说 WhatIfStarRail">'
                 '<p>如果你能在那一刻开口，故事会不会不一样？<br>'
                 '接住一段剧情，听见一个人，再写下一种可能。</p>'
                 '<span class="hero-chip">Honkai: Star Rail / 崩坏：星穹铁道</span>'
