@@ -34,6 +34,7 @@ class ArchivedChat(BaseModel):
     actor: str = Field(min_length=1, max_length=120)
     question: str = Field(min_length=1, max_length=4000)
     answer: str = Field(min_length=1, max_length=24000)
+    round_id: str | None = Field(default=None, max_length=64)  # replies to one "大家" message
 
 
 class StoryArchive(BaseModel):

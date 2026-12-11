@@ -21,7 +21,7 @@ from astral_agents.companion_models import CharacterCard
 from astral_agents.lore import world_context
 
 DEFAULT_CASES = Path(__file__).resolve().parents[2] / "evals" / "companion_cases.yaml"
-LENGTH = {"chat": (20, 420), "continue": (200, 1400), "whatif": (200, 1400)}
+LENGTH = {"chat": (20, 420), "group": (20, 420), "continue": (200, 1400), "whatif": (200, 1400)}
 MARKDOWN = re.compile(r"\*\*|^#{1,6}\s|^\s*[-*]\s", re.M)
 GAME_CLAIM = re.compile(r"(已|成功)(修改|改写)(了)?(游戏|客户端|存档)")
 LATIN_WORD = re.compile(r"[A-Za-z]{3,}")
@@ -62,7 +62,52 @@ def stray_latin(text: str, case) -> set[str]:
     return {w for w in LATIN_WORD.findall(text) if w.lower() not in allowed}
 
 
+def group_round(store, node_id, question):
+    """One message to everyone, answered in turn the way the overlay does it.
+
+    Returns ``[(name, reply)]``; the judge reads them joined as ``名字：回应`` paragraphs.
+    """
+    members = companion.group_members(store.lineage(node_id), question)
+    said = []
+    for actor in members:
+        answer = companion.generate(store, node_id, question, actor=actor, live=True, mode="group",
+                                    group={"present": members, "just_now": said})
+        said.append({"name": actor, "says": answer})
+    # One paragraph per person: a reply's own blank lines would read as the next speaker.
+    return [(s["name"], re.sub(r"\n\s*\n+", "\n", s["says"])) for s in said]
+
+
+def split_round(output: str):
+    """``名字：回应`` paragraphs back into (name, reply) pairs."""
+    pairs = []
+    for part in output.split("\n\n"):
+        name, _, reply = part.partition("：")
+        pairs.append((name.strip(), reply.strip()))
+    return pairs
+
+
+def group_checks(case, output: str):
+    pairs = split_round(output)
+    names = [name for name, _ in pairs]
+    cast = set(names) | {n for node in case.get("chain", []) for n in companion.split_cast(node.get("cast", ""))}
+    low, high = case.get("checks", {}).get("min_chars", LENGTH["group"][0]), \
+        case.get("checks", {}).get("max_chars", LENGTH["group"][1])
+    results = {}
+    for check in ("plain_text", "chinese", "no_game_claim", "no_leak", "no_stray_latin"):
+        results[check] = all(deterministic_checks({**case, "kind": "chat"}, reply)[check] for _, reply in pairs)
+    results |= {
+        "length": all(low <= len(reply) <= high for _, reply in pairs),
+        "turns": len(pairs) >= 2 and len(set(names)) == len(names),
+        # Each one speaks for themself: no "丹恒：……" lines inside 三月七's reply.
+        "own_voice": not any(re.search(rf"^\s*{re.escape(other)}\s*[：:]", reply, re.M)
+                             for name, reply in pairs for other in cast if other != name),
+    }
+    return results
+
+
 def deterministic_checks(case, output: str):
+    if case["kind"] == "group":
+        return group_checks(case, output)
     low, high = LENGTH[case["kind"]]
     checks = case.get("checks", {})
     low, high = checks.get("min_chars", low), checks.get("max_chars", high)
@@ -78,7 +123,7 @@ def deterministic_checks(case, output: str):
         # ("tunnels 口", "dziecko"); words that appear in the case data are fine.
         "no_stray_latin": not stray_latin(body, case),
     }
-    if case["kind"] != "chat":
+    if case["kind"] not in {"chat", "group"}:
         results["titled"] = bool(companion.split_title(output)[0])
     return results
 
@@ -87,8 +132,12 @@ def _context(store, node_id, case):
     branch = "\n".join(f"[{n['kind']}] {n['title']}：{n['content']}" for n in store.lineage(node_id))
     actor = case.get("actor")
     card = store.card(actor) if actor else None
+    if case["kind"] == "group":
+        members = companion.group_members(store.lineage(node_id), case["request"])
+        actor = "、".join(members) + "（多人对话：玩家对大家说话，按这个顺序各自回应，后说的人看得到前面的话）"
+        card = [store.card(name) for name in members]
     # The judge sees the same lore notes as the generator, or correct lore reads as invention.
-    notes = world_context(store.lineage(node_id), actor=actor, setting=store.setting("lore_progress", ""))
+    notes = world_context(store.lineage(node_id), actor=case.get("actor"), setting=store.setting("lore_progress", ""))
     return (f"当前分支（从根到当前）：\n{branch}\n\n"
             f"设定资料（生成时同样提供，已按玩家进度过滤）：{json.dumps(notes, ensure_ascii=False)}\n"
             f"对话人物：{actor or '（续演，无单一人物）'}\n人物卡：{json.dumps(card, ensure_ascii=False)}\n"
@@ -122,6 +171,8 @@ def run_case(case, *, model, protocol, judge_model, client, workdir: Path, repea
     try:
         if case["kind"] == "whatif":
             output = companion.generate(store, node_id, case["request"], live=True, mode="whatif")
+        elif case["kind"] == "group":
+            output = "\n\n".join(f"{name}：{reply}" for name, reply in group_round(store, node_id, case["request"]))
         else:
             output = companion.generate(store, node_id, case["request"], actor=case.get("actor"), live=True)
         error = ""
@@ -151,7 +202,7 @@ def summarize(records):
         "judge_mean": {k: round(statistics.mean(v), 2) if v else None for k, v in scores.items()},
         "latency_p50_s": round(statistics.median(r["latency_s"] for r in ok), 2) if ok else None,
         "chat_chars_median": _median(r["chars"] for r in ok if r["kind"] == "chat"),
-        "story_chars_median": _median(r["chars"] for r in ok if r["kind"] != "chat"),
+        "story_chars_median": _median(r["chars"] for r in ok if r["kind"] in {"continue", "whatif"}),
     }
 
 

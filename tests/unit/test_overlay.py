@@ -1,6 +1,7 @@
 import sys
 import threading
 import time
+from pathlib import Path
 
 import pytest
 
@@ -75,9 +76,37 @@ def test_public_surface_hides_internals(tmp_path, offline):
     api, *_ = make_api(tmp_path)
     # pywebview exposes every public attribute to the page; only the API methods may be public.
     public = {name for name in dir(api) if not name.startswith("_")}
-    assert public == {"snapshot", "chats", "ask", "whatif", "toggle_capture", "toggle_panel", "collapse",
+    assert public == {"snapshot", "chats", "group_chats", "ask", "ask_group", "whatif", "save_card", "toggle_capture",
+                      "toggle_panel", "collapse",
                       "drag_start", "drag_by", "drag_end", "open_studio", "quit", "read_screen", "undo_read"}
 
+
+
+def test_a_message_to_everyone_is_answered_in_turn(tmp_path, offline):
+    recorder = Recorder()
+    api, store, (first, second, narration) = make_api(tmp_path, recorder)
+    started = api.ask_group(narration, "伊莉莎，你们怎么看那叶书签？", "rgroup01")
+    assert started == {"ok": True, "request": "rgroup01"}
+    assert recorder.finished.wait(5)
+    kinds = [kind for kind, _, payload in recorder.events if kind != "chunk"]
+    # The person the message names answers first, then the scene's latest speaker.
+    assert kinds == ["speaker", "said", "speaker", "said", "done"]
+    speakers = [payload for kind, _, payload in recorder.events if kind == "speaker"]
+    assert speakers == ["伊莉莎", "蒂玛·声波"] and recorder.events[-1][2]["group"] is True
+    # Each reply sits in the speaker's own history, so a later one-to-one chat remembers it.
+    assert api.chats(narration, "伊莉莎")[0]["q"] == "（对大家）伊莉莎，你们怎么看那叶书签？"
+    rounds = api.group_chats(narration)
+    assert [r["q"] for r in rounds] == ["伊莉莎，你们怎么看那叶书签？"] and rounds[0]["here"] is True
+    assert [r["who"] for r in rounds[0]["replies"]] == ["伊莉莎", "蒂玛·声波"]
+    assert api.group_chats(second) == []  # an earlier point of the branch never sees it
+
+
+def test_everyone_needs_two_people_in_the_scene(tmp_path, offline):
+    store = StoryStore(tmp_path / "alone.sqlite")
+    alone = capture(store, "伊莉莎\n打住。", 1)
+    api = OverlayApi(tmp_path / "alone.sqlite")
+    assert api.ask_group(alone, "大家好")["ok"] is False
+    assert api.ask_group(alone, "  ")["error"] == "先写下你想说的话。"
 
 def test_ask_streams_and_saves_the_reply_on_the_branch(tmp_path, offline):
     recorder = Recorder()
@@ -336,3 +365,21 @@ def test_reading_the_screen_saves_a_note_that_can_be_taken_back(tmp_path, offlin
     monkeypatch.setattr(api, "_look", lambda profile, region: (screen, None, "msedge.exe"))
     blocked = api.read_screen()
     assert not blocked["ok"] and "Edge 浏览器" in blocked["error"]
+
+
+def test_a_share_card_is_saved_as_a_png_and_nothing_else(tmp_path, offline, monkeypatch):
+    import base64
+
+    from astral_agents import overlay
+
+    monkeypatch.setattr(overlay, "pictures_dir", lambda: tmp_path)
+    api, *_ = make_api(tmp_path)
+    png = b"\x89PNG\r\n\x1a\n" + b"\0" * 16
+    saved = api.save_card("data:image/png;base64," + base64.b64encode(png).decode(), '如果/三月七:留下?')
+    assert saved["ok"] and saved["folder"] == str(tmp_path / "WhatIfStarRail")
+    path = Path(saved["path"])
+    assert path.read_bytes() == png and path.name.startswith("如果三月七留下-")
+    odd = api.save_card("data:image/png;base64," + base64.b64encode(png).decode(), "a\x00b\x1f..")
+    assert odd["ok"] and Path(odd["path"]).name.startswith("ab-")
+    for bad in ("data:image/png;base64,bm90IGEgcG5n", "data:text/html;base64,PGI+", "data:image/png;base64,***", None):
+        assert api.save_card(bad, "x")["ok"] is False

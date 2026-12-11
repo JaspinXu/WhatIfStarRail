@@ -5,6 +5,8 @@
   const $ = (id) => document.getElementById(id);
   const QUICK = ["你在想什么？", "怎么看刚才的事？", "我站你这边呢？"];
   const WHATIF_QUICK = ["如果我当场拦住了TA", "如果这句话没说出口", "如果我们晚到一步"];
+  const GROUP = "大家";  // the cast chip that talks to everyone in the scene at once
+  const GROUP_QUICK = ["你们怎么看刚才的事？", "接下来该怎么办？", "你们谁同意我？"];
   const SCREEN = "画面文字";  // overlay.py names screen reads this way
   const state = {
     snap: null, follow: true, nodeId: null, actor: null, whatif: false,
@@ -42,29 +44,45 @@
   // Stage directions in brackets are acted, not said.
   const spoken = (text) => text.replace(/（[^）]*）|\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
 
-  function quiet() {
-    if (window.speechSynthesis) speechSynthesis.cancel();
+  function release() {
     if (speech.button) { speech.button.textContent = "朗读"; speech.button.classList.remove("is-on"); }
     speech.button = null;
   }
 
-  function say(text, button) {
-    const again = speech.button === button;
-    quiet();
-    const words = spoken(text);
-    if (again || !speech.voice || !words) return;  // a second press stops it
-    const u = new SpeechSynthesisUtterance(words);
-    u.voice = speech.voice; u.lang = speech.voice.lang; u.rate = 1.08;
-    u.onend = u.onerror = () => { if (speech.button === button) quiet(); };
-    speech.button = button;
-    button.textContent = "停止"; button.classList.add("is-on");
-    speechSynthesis.speak(u);
+  function quiet() {
+    if (window.speechSynthesis) speechSynthesis.cancel();
+    release();
   }
 
-  function sayButton(read) {
+  function mark(button) {
+    release();
+    speech.button = button;
+    button.textContent = "停止"; button.classList.add("is-on");
+  }
+
+  // One system voice for everyone, so each person gets a slightly different pitch:
+  // in a group reply you can still hear who is talking.
+  function utter(text, button, name) {
+    const words = spoken(text);
+    if (!speech.voice || !words) return;
+    const u = new SpeechSynthesisUtterance(words);
+    u.voice = speech.voice; u.lang = speech.voice.lang; u.rate = 1.08;
+    u.pitch = name ? 0.9 + (hue(name) % 21) / 100 : 1;
+    u.onstart = () => mark(button);
+    u.onend = u.onerror = () => { if (speech.button === button) release(); };
+    speechSynthesis.speak(u);  // queued behind whatever is still being read
+  }
+
+  function say(text, button, name) {
+    const again = speech.button === button;
+    quiet();
+    if (!again) utter(text, button, name);  // a second press stops it
+  }
+
+  function sayButton(read, name) {
     const b = el("button", "say", "朗读");
     b.type = "button"; b.hidden = !speech.voice;
-    b.addEventListener("click", () => say(read(), b));
+    b.addEventListener("click", () => say(read(), b, name));
     return b;
   }
 
@@ -168,14 +186,16 @@
     state.nodeId = node.id;
     $("speaker").textContent = node.kind === "capture" ? node.speaker : node.title;
     $("line").textContent = node.line;
-    if (!state.actor || !node.cast.includes(state.actor)) state.actor = node.cast[0] || null;
+    const keep = state.actor === GROUP ? node.cast.length > 1 : node.cast.includes(state.actor);
+    if (!keep) state.actor = node.cast[0] || null;
     renderCast(node.cast, node.speaker);
     renderTerms(node.terms || []);
     if (options.join("|") !== state.optionsKey) { state.optionsKey = options.join("|"); syncComposer(); }
     const key = `${node.id}|${state.actor}|${state.whatif}`;
     if (key !== state.threadKey && !state.request) { state.threadKey = key; loadThread(); }
     $("input").placeholder = state.whatif ? "如果……写下这一刻不一样的地方" :
-      (state.actor ? `想对${state.actor}说什么？` : "这一刻还没有可以对话的人物");
+      (state.actor === GROUP ? "想对大家说什么？在场的人会轮流回应" :
+        (state.actor ? `想对${state.actor}说什么？` : "这一刻还没有可以对话的人物"));
   }
 
   // At a captured choice, the replies not taken: one click turns one into a "what if".
@@ -243,6 +263,15 @@
       b.addEventListener("click", () => { state.actor = name; state.whatif = false; syncComposer(); refresh(); });
       return b;
     }));
+    if (names.length > 1) {
+      const all = el("button", "who is-group");
+      all.type = "button";
+      all.title = `对在场的人一起说，最多 3 人轮流回应：${names.slice(0, 3).join("、")}`;
+      all.setAttribute("aria-pressed", String(state.actor === GROUP));
+      all.append(el("b", "", "众"), el("span", "", GROUP));
+      all.addEventListener("click", () => { state.actor = GROUP; state.whatif = false; syncComposer(); refresh(); });
+      nav.append(all);
+    }
   }
 
   // ------------------------------------------------------------ thread
@@ -251,9 +280,41 @@
     const story = state.snap && state.snap.node && state.snap.node.story;
     if (!story) return null;
     const card = el("article", "story");
-    card.append(sayButton(() => story));
+    const node = state.snap.node;
     for (const para of story.split(/\n+/)) if (para.trim()) card.append(el("p", "", para.trim()));
+    // After the last line, where a reader ends up: share it or hear it again.
+    const tools = el("div", "story-tools");
+    tools.append(keepButton({ title: node.title, premise: node.line, story }), sayButton(() => story));
+    card.append(tools);
     return card;
+  }
+
+  // A share card: drawn by card.js from text only, saved to Pictures and, where the
+  // page may, also put on the clipboard so it pastes straight into a chat.
+  function keepButton(card) {
+    const b = el("button", "keep", "存成图片");
+    b.type = "button";
+    b.title = "把这段分支故事画成一张图：存到「图片\\WhatIfStarRail」，并复制到剪贴板";
+    b.addEventListener("click", async () => {
+      if (b.disabled) return;
+      b.disabled = true; b.textContent = "正在画…";
+      try {
+        const canvas = await window.shareCard.draw(card);
+        const saved = await api.save_card(canvas.toDataURL("image/png"), card.title);
+        let copied = false;
+        try {
+          const blob = await new Promise((done) => canvas.toBlob(done, "image/png"));
+          await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+          copied = true;
+        } catch (err) { /* no clipboard access: the saved file is enough */ }
+        flash(saved.ok ? `已存到 ${saved.path}` + (copied ? "，也复制到了剪贴板，可以直接粘贴发送" : "") : saved.error);
+      } catch (err) {
+        flash("分享卡没有画出来，请重试。");
+      } finally {
+        b.disabled = false; b.textContent = "存成图片";
+      }
+    });
+    return b;
   }
 
   async function loadThread() {
@@ -267,20 +328,12 @@
       return;
     }
     if (!state.actor) { renderThreadEmpty(state.snap); return; }
+    if (state.actor === GROUP) { loadGroupThread(); return; }
     const key = state.threadKey;
     const chats = await api.chats(state.nodeId, state.actor);
     if (key !== state.threadKey) return;  // the scene, person or mode changed while loading
     if (state.request) { state.threadKey = ""; return; }  // a reply started; reload once it is done
-    const items = [];
-    if (state.snap && !state.snap.live) {
-      items.push(el("p", "msg system", "没有连接模型，回复只是离线示意。可以在工作室的「连接与设置」里配置。"));
-    }
-    const card = storyCard();
-    if (card) items.push(card);
-    const recap = state.snap && state.snap.node && state.snap.node.recap;
-    if (!chats.length && recap && !card) {
-      items.push(recapCard(recap));
-    }
+    const items = leadItems(!chats.length);
     if (!chats.length) items.push(el("p", "hint", `和${state.actor}聊聊这一刻吧。TA 只知道这条分支里已经发生的事。`));
     for (const c of chats) {
       items.push(bubble("me", c.q, !c.here));
@@ -289,6 +342,37 @@
     thread.replaceChildren(...items);
     if (!chats.length) thread.scrollTop = 0;  // a story or recap is read from its start
     else scrollThread();
+  }
+
+  // What opens a conversation: the offline notice, the branch story, and (before the
+  // first message) the recap of what came before.
+  function leadItems(fresh) {
+    const items = [];
+    if (state.snap && !state.snap.live) {
+      items.push(el("p", "msg system", "没有连接模型，回复只是离线示意。可以在工作室的「连接与设置」里配置。"));
+    }
+    const card = storyCard();
+    if (card) items.push(card);
+    const recap = state.snap && state.snap.node && state.snap.node.recap;
+    if (fresh && recap && !card) items.push(recapCard(recap));
+    return items;
+  }
+
+  async function loadGroupThread() {
+    const thread = $("thread"), key = state.threadKey;
+    const rounds = await api.group_chats(state.nodeId);
+    if (key !== state.threadKey) return;
+    if (state.request) { state.threadKey = ""; return; }
+    const items = leadItems(!rounds.length);
+    if (!rounds.length) {
+      items.push(el("p", "hint", "对在场的人一起说一句：最多三个人轮流回应，后说的人会接前面的话。点名谁，谁就先开口。"));
+    }
+    for (const r of rounds) {
+      items.push(bubble("me", r.q, !r.here));
+      for (const reply of r.replies) items.push(bubble("them", reply.a, !r.here, reply.who));
+    }
+    thread.replaceChildren(...items);
+    if (rounds.length) scrollThread(); else thread.scrollTop = 0;
   }
 
   // The recap is read in place: four lines, then "展开" rather than a box that scrolls inside the panel.
@@ -322,11 +406,13 @@
     $("thread").replaceChildren(hint);
   }
 
-  function bubble(who, text, earlier) {
+  function bubble(who, text, earlier, speaker) {
     const m = el("div", `msg ${who}` + (earlier ? " is-earlier" : ""));
     if (who === "them") {
-      const name = el("span", "who-name", state.actor || ""), body = el("span", "body", text);
-      if (text) name.append(sayButton(() => body.textContent));
+      const person = speaker ?? (state.actor === GROUP ? "" : state.actor || "");
+      const name = el("span", "who-name", person), body = el("span", "body", text);
+      m.dataset.who = person;
+      if (text) name.append(sayButton(() => body.textContent, person));
       m.append(name, body);
     } else {
       m.textContent = text;
@@ -338,7 +424,7 @@
   async function send(text) {
     text = (text ?? $("input").value).trim();
     if (!text || state.request || !state.nodeId) return;
-    const whatif = state.whatif, actor = state.actor, nodeId = state.nodeId;
+    const whatif = state.whatif, actor = state.actor, nodeId = state.nodeId, group = !whatif && actor === GROUP;
     // The page names the request: its first events can arrive before the call below returns.
     const request = `r${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
     state.request = request;
@@ -351,20 +437,24 @@
     const reply = bubble("them", "");
     if (whatif) reply.querySelector(".who-name").textContent = "改写中的分支";
     reply.classList.add("is-streaming");
+    reply.dataset.request = request;
     state.streamBody = reply.querySelector(".body");
-    waitFor(state.streamBody, whatif ? "正在改写" : `${actor}在想`);
+    waitFor(state.streamBody, whatif ? "正在改写" : (group ? "大家在想" : `${actor}在想`));
     thread.append(mine, reply);
     scrollThread();
     $("send").disabled = true;
     $("input").value = "";
     let result;
     try {
-      result = whatif ? await api.whatif(nodeId, text, request) : await api.ask(nodeId, actor, text, request);
+      result = whatif ? await api.whatif(nodeId, text, request)
+        : (group ? await api.ask_group(nodeId, text, request) : await api.ask(nodeId, actor, text, request));
     } catch (err) {
       result = { ok: false, error: "悬浮助手没有响应，请重试。" };
     }
     if (!result.ok && state.request === request) {
-      finish(); mine.remove(); reply.remove();
+      finish(); mine.remove();
+      thread.querySelectorAll(`.msg.them[data-request="${request}"]`).forEach((n) => n.remove());
+      reply.remove();
       $("input").value = text;
       flash(result.error);
     }
@@ -457,13 +547,17 @@
       if (kind === "mode") { setMode(payload.expanded); return; }
       if (kind === "screen") { showRead(payload); return; }  // read with the hotkey in game
       if (request !== state.request) return;
+      if (kind === "speaker") { nextSpeaker(payload); return; }
+      if (kind === "said") { closeReply(payload.name, payload.answer); return; }
       if (kind === "chunk" && state.streamBody) {
         stopWaiting();
         state.streamBody.textContent += payload;
         scrollThread();
       } else if (kind === "done") {
         const body = finish();
-        if (payload.node) {          // a what-if fork: continue the story from there
+        if (payload.group) {
+          // The round is already on screen; if the page moved on meanwhile, the next render reloads.
+        } else if (payload.node) {          // a what-if fork: continue the story from there
           state.follow = false; state.nodeId = payload.node; state.whatif = false; syncComposer();
           state.threadKey = "";
           refresh();
@@ -474,11 +568,42 @@
           if (speech.auto && speech.voice) say.click();
         }
       } else if (kind === "error") {
+        // In a group round the failing reply may not have opened yet: keep the finished ones.
+        const open = state.streamBody && state.streamBody.parentElement.classList.contains("is-streaming");
         const body = finish();
-        if (body) { body.parentElement.classList.add("is-error"); body.textContent = payload; }
+        if (body && open) { body.parentElement.classList.add("is-error"); body.textContent = payload; }
+        else flash(payload);
       }
     },
   };
+
+  // A group round: one bubble per person, opened by "speaker" and closed by "said".
+  function nextSpeaker(name) {
+    let body = state.streamBody;
+    if (!body || body.textContent) {  // the previous person has finished: open a new bubble
+      const reply = bubble("them", "", false, name);
+      reply.classList.add("is-streaming");
+      reply.dataset.request = state.request;
+      $("thread").append(reply);
+      body = state.streamBody = reply.querySelector(".body");
+    }
+    const m = body.parentElement;
+    m.dataset.who = name;
+    m.querySelector(".who-name").textContent = name;
+    waitFor(body, `${name}在想`);
+    scrollThread();
+  }
+
+  function closeReply(name, answer) {
+    const body = state.streamBody;
+    if (!body) return;
+    stopWaiting();
+    body.textContent = answer;
+    body.parentElement.classList.remove("is-streaming");
+    const say = sayButton(() => body.textContent, name);
+    body.parentElement.querySelector(".who-name").append(say);
+    if (speech.auto && speech.voice) utter(answer, say, name);  // read each one as it lands, in turn
+  }
 
   function syncComposer() {
     // Leaving "what if": a suggestion we typed must not go out as a chat message.
@@ -491,7 +616,8 @@
     // At a choice the game offered, the replies not taken come first.
     const taken = (state.snap && state.snap.node && state.snap.node.options) || [];
     const whatifs = [...taken.map((o) => `如果我当时回答「${o}」`), ...WHATIF_QUICK].slice(0, 3);
-    quick.replaceChildren(...(state.whatif ? whatifs : QUICK).map((q) => {
+    const chat = state.actor === GROUP ? GROUP_QUICK : QUICK;
+    quick.replaceChildren(...(state.whatif ? whatifs : chat).map((q) => {
       const b = el("button", "", q);
       b.type = "button";
       b.addEventListener("click", () => {

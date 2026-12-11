@@ -377,3 +377,69 @@ def test_a_what_if_hears_the_people_it_names(tmp_path):
     assert json.loads(payload)["voice_lines"] == {"帕姆": ["发车时间到了还不回来的乘客，帕姆可不等！"]}
     _, _, payload = build_request(store, leaf, "丹恒决定留下", mode="whatif")
     assert "voice_lines" not in json.loads(payload)  # 帕姆 is not in this scene; 丹恒's lines are all in view
+
+
+def test_group_turns_see_what_the_others_just_said(tmp_path):
+    from astral_agents.companion import GROUP_MARK
+
+    store = StoryStore(tmp_path / "group.sqlite")
+    leaf = _scene(store, [("三月七", "我们留下来帮忙吧！"), ("丹恒", "时间不多了。")])
+    group = {"present": ["丹恒", "三月七"], "just_now": [{"name": "丹恒", "says": "我建议先走。"}]}
+    mode, system, payload = build_request(store, leaf, "大家怎么看？", actor="三月七", mode="group", group=group)
+    data = json.loads(payload)
+    assert mode == "group" and "「三月七」" in system and "丹恒、三月七" in system
+    assert data["group"]["just_now"] == [{"name": "丹恒", "says": "我建议先走。"}]
+    assert data["actor"] == "三月七" and data["player_says"] == "大家怎么看？"
+
+    # Rounds: replies to one message group together; asking the same thing again is a new round.
+    for question in ("大家怎么看？", "大家怎么看？"):
+        store.chat(leaf, "丹恒", GROUP_MARK + question, "先走。")
+        store.chat(leaf, "三月七", GROUP_MARK + question, "留下！")
+    store.chat(leaf, "丹恒", "单独问你", "嗯。")
+    rounds = store.group_rounds([n["id"] for n in store.lineage(leaf)])
+    assert [[who for who, _ in r["replies"]] for r in rounds] == [["丹恒", "三月七"], ["丹恒", "三月七"]]
+
+    # The next round hears both earlier rounds in full; one-to-one talk stays in history.
+    data = json.loads(build_request(store, leaf, "然后呢？", actor="丹恒", mode="group",
+                                    group={"present": ["丹恒", "三月七"], "just_now": []})[2])
+    assert [r["player"] for r in data["group"]["earlier_rounds"]] == ["大家怎么看？", "大家怎么看？"]
+    assert data["group"]["earlier_rounds"][0]["replies"][1] == {"name": "三月七", "says": "留下！"}
+    assert data["history"] == [{"player": "单独问你", "you": "嗯。"}]
+
+
+def test_group_rounds_follow_their_round_id_and_survive_an_archive(tmp_path):
+    from astral_agents.companion import GROUP_MARK
+
+    store = StoryStore(tmp_path / "rounds.sqlite")
+    leaf = _scene(store, [("三月七", "我们留下来帮忙吧！"), ("丹恒", "时间不多了。")])
+    q = GROUP_MARK + "走还是留？"
+    store.chat(leaf, "丹恒", q, "走。", round_id="r1")  # the round broke off after one reply
+    for actor in ("三月七", "姬子", "丹恒"):  # asked again, in another order
+        store.chat(leaf, actor, q, f"{actor}的回答", round_id="r2")
+    ids = [n["id"] for n in store.lineage(leaf)]
+    assert [[who for who, _ in r["replies"]] for r in store.group_rounds(ids)] == [["丹恒"], ["三月七", "姬子", "丹恒"]]
+
+    raw = store.export(leaf)
+    assert raw.count('"round_id"') == 4
+    copy = StoryStore(tmp_path / "copy.sqlite")
+    copied = copy.import_archive(raw)
+    again = [[who for who, _ in r["replies"]] for r in copy.group_rounds([n["id"] for n in copy.lineage(copied)])]
+    assert again == [["丹恒"], ["三月七", "姬子", "丹恒"]]
+    store.chat(leaf, "丹恒", "单独问你", "嗯。")
+    assert '"round_id": null' not in store.export(leaf)  # one-to-one chats keep the old archive shape
+
+
+def test_an_older_database_gains_the_round_column(tmp_path):
+    import sqlite3
+
+    path = tmp_path / "old.sqlite"
+    with sqlite3.connect(path) as db:  # story_chats as v0.6.0 created it
+        db.execute("CREATE TABLE story_chats (id INTEGER PRIMARY KEY, node TEXT, actor TEXT NOT NULL, "
+                   "question TEXT NOT NULL, answer TEXT NOT NULL)")
+        db.execute("INSERT INTO story_chats(node, actor, question, answer) VALUES ('n', '丹恒', '在吗', '在。')")
+    db.close()
+    store = StoryStore(path)
+    store.chat("n", "丹恒", "（对大家）走吗", "走。", round_id="r1")
+    assert [h["round_id"] for h in store.branch_history(["n"], "丹恒")] == [None, "r1"]
+    assert [h["question"] for h in store.branch_history(["n"], "丹恒", solo=True)] == ["在吗"]
+

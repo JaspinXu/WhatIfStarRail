@@ -11,6 +11,7 @@ tests drive it directly with a recording ``emit`` instead of a window.
 """
 from __future__ import annotations
 
+import base64
 import json
 import os
 import re
@@ -25,18 +26,18 @@ from uuid import uuid4
 
 from astral_agents.capture_service import CaptureService
 from astral_agents.companion import (
-    CONTEXT_NODES,
-    PLAYER,
+    GROUP_MARK,
     SCREEN_MARK,
     StoryStore,
     clean_reply,
     configured_model,
     context_window,
     describe_error,
+    group_members,
     model_ready,
     node_speaker,
+    scene_cast,
     seed_default_cards,
-    split_cast,
     split_title,
     stream_generate,
     tidy,
@@ -50,6 +51,26 @@ ORB = 58
 PANEL = (392, 640)
 MIN_PANEL_HEIGHT = 420
 STORY_LIMIT = 12000
+
+
+def pictures_dir() -> Path:
+    """The user's Pictures folder (it may be moved, e.g. into OneDrive), else home."""
+    if sys.platform == "win32":
+        try:
+            import winreg
+
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                                r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders") as key:
+                folder = Path(os.path.expandvars(winreg.QueryValueEx(key, "My Pictures")[0]))
+            if folder.is_dir():
+                return folder
+        except OSError:
+            pass
+    folder = Path.home() / "Pictures"
+    return folder if folder.is_dir() else Path.home()
+
+CARD_LIMIT = 16 * 1024 * 1024  # a share card's data URL; a 1080 x 4200 PNG is about 3 MB
+PNG = b"\x89PNG\r\n\x1a\n"
 MARGIN = 12
 # Star Rail keeps the left edge clear in dialogue (choices sit right of centre, the party
 # list on the right edge in the open world), so the orb starts there, halfway down.
@@ -145,7 +166,7 @@ class OverlayApi:
         # Stepping only walks the captured timeline: back to the parent, forward to the next captured line.
         following = (c["id"] for c in self._store.children(node["id"]) if c["kind"] == node["kind"] == "capture")
         return {"id": node["id"], "title": node["title"], "kind": node["kind"],
-                "speaker": speaker, "line": line, "story": story[:STORY_LIMIT], "cast": self._scene_cast(lineage),
+                "speaker": speaker, "line": line, "story": story[:STORY_LIMIT], "cast": scene_cast(lineage),
                 # A captured choice: the replies not taken are ready-made "what if"s.
                 "options": self._store.capture_options(node["id"]) if node["kind"] == "capture" else [],
                 "terms": self._glossary(node, lineage), "recap": context_window(self._store, lineage)[0],
@@ -159,18 +180,6 @@ class OverlayApi:
             self._terms = {key: terms}  # snapshot() runs on several pywebview threads: return the local
         return terms
 
-    def _scene_cast(self, lineage):
-        """Who is in the scene: recent speakers first (newest first), then the listed cast.
-
-        Each captured line lists only its own speaker, so the scene is read from the
-        last lines of the branch; the conversation partner does not vanish when
-        someone else speaks next.
-        """
-        recent = list(reversed(lineage[-CONTEXT_NODES:]))
-        speakers = [node_speaker(step)[0] for step in recent if step["kind"] == "capture"]
-        listed = [name for step in recent for name in split_cast(step["cast"])]
-        return [n for n in dict.fromkeys(speakers + listed) if n and n not in PLAYER][:12]
-
     def chats(self, node_id, actor):
         """This character's conversation along the branch, as the model will see it."""
         if not self._find(node_id):
@@ -178,6 +187,36 @@ class OverlayApi:
         ids = [n["id"] for n in self._path(node_id)]
         return [{"q": c["question"], "a": c["answer"], "here": c["node"] == node_id}
                 for c in self._store.branch_history(ids, actor, limit=30)]
+
+    def group_chats(self, node_id):
+        """Messages to everyone along the branch, each with the replies in the order they came."""
+        if not self._find(node_id):
+            return []
+        ids = [n["id"] for n in self._path(node_id)]
+        return [{"q": r["question"].removeprefix(GROUP_MARK), "here": r["node"] == node_id,
+                 "replies": [{"who": who, "a": answer} for who, answer in r["replies"]]}
+                for r in self._store.group_rounds(ids, limit=12)]
+
+    def save_card(self, data, title=""):
+        """Save a share card the page drew (a PNG data URL) under Pictures/WhatIfStarRail."""
+        prefix = "data:image/png;base64,"
+        if not (isinstance(data, str) and data.startswith(prefix) and len(data) <= CARD_LIMIT):
+            return {"ok": False, "error": "分享卡没有画出来，请重试。"}
+        try:
+            png = base64.b64decode(data[len(prefix):], validate=True)
+        except ValueError:
+            png = b""
+        if not png.startswith(PNG):
+            return {"ok": False, "error": "分享卡没有画出来，请重试。"}
+        folder = pictures_dir() / "WhatIfStarRail"
+        name = re.sub(r'[\\/:*?"<>|\s\x00-\x1f]+', "", str(title or ""))[:24].rstrip(".") or "如果"
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+            path = folder / f"{name}-{time.strftime('%Y%m%d-%H%M%S')}.png"
+            path.write_bytes(png)
+        except (OSError, ValueError) as exc:
+            return {"ok": False, "error": f"保存失败：{getattr(exc, 'strerror', None) or exc}"}
+        return {"ok": True, "path": str(path), "folder": str(folder)}
 
     # ------------------------------------------------------------- generation
 
@@ -192,6 +231,22 @@ class OverlayApi:
         if not actor or not self._find(node_id):
             return {"ok": False, "error": "先选一个剧情时刻和人物。"}
         return self._start(self._run_ask, node_id, actor, question, request=request)
+
+    def ask_group(self, node_id, question, request=None):
+        """Say something to everyone in the scene; up to GROUP_SIZE people answer in turn.
+
+        Each one sees what the earlier ones just said. A "speaker" event opens each reply,
+        "said" closes it with the saved text, "done" ends the round.
+        """
+        question = (question or "").strip()
+        if not question:
+            return {"ok": False, "error": "先写下你想说的话。"}
+        if not self._find(node_id):
+            return {"ok": False, "error": "先选一个剧情时刻。"}
+        members = group_members(self._path(node_id), question)
+        if len(members) < 2:
+            return {"ok": False, "error": "这一刻在场的人不到两位，先单独聊吧。"}
+        return self._start(self._run_group, node_id, members, question, request=request)
 
     def whatif(self, node_id, change, request=None):
         change = (change or "").strip()
@@ -226,6 +281,29 @@ class OverlayApi:
             raise ValueError("模型未返回正文，请重试。")
         self._store.chat(node_id, actor, question, answer)
         self._emit("done", request, {"answer": answer, "offline": not live})
+
+    def _run_group(self, request, node_id, members, question):
+        live, said = model_ready(self._store), []
+        for actor in members:
+            self._emit("speaker", request, actor)
+            try:
+                text = self._stream(request, stream_generate(
+                    self._store, node_id, question, actor=actor, live=live, mode="group",
+                    group={"present": members, "just_now": said}))
+                answer = tidy(clean_reply(text))
+                if not answer:
+                    raise ValueError("模型未返回正文，请重试。")
+            except Exception as exc:
+                if not said:
+                    raise
+                names = "、".join(s["name"] for s in said)
+                self._emit("error", request, f"{actor}没有接上：{describe_error(exc)} {names}的回应已保存。")
+                return
+            # Saved in each person's own history: a later one-to-one chat remembers it.
+            self._store.chat(node_id, actor, GROUP_MARK + question, answer, round_id=request)
+            said.append({"name": actor, "says": answer})
+            self._emit("said", request, {"name": actor, "answer": answer})
+        self._emit("done", request, {"group": True, "offline": not live})
 
     def _run_whatif(self, request, node_id, change):
         live = model_ready(self._store)

@@ -189,6 +189,8 @@ button { cursor: pointer; border: 0; background: none; }
 }
 .who[aria-pressed="true"] { color: var(--text); border-color: rgba(220, 194, 147, .7); background: rgba(220, 194, 147, .1); }
 .who.is-speaking b { box-shadow: 0 0 0 2px var(--night), 0 0 0 3px var(--gold); }
+/* Everyone at once: no hue of its own, a ring instead of a filled initial. */
+.who.is-group b { background: none; color: var(--soft); box-shadow: inset 0 0 0 1px var(--rule-hover); }
 
 /* ---------------------------------------------------------- conversation */
 .thread { overflow-y: auto; padding: 8px 12px 14px; display: flex; flex-direction: column; gap: 10px; }
@@ -204,7 +206,13 @@ button { cursor: pointer; border: 0; background: none; }
 .msg:hover .say, .story:hover .say, .say:focus-visible, .say.is-on { opacity: 1; }
 .say:hover { color: var(--text); background: var(--deck-2); }
 .say.is-on { color: var(--gold); }
-.story .say { float: right; margin: -4px -4px 0 8px; font-family: var(--sans); }
+/* The end of a branch story: share it as a picture, or hear it. Always visible but
+   quiet, so the share card is found by whoever finishes reading. */
+.story-tools { display: flex; justify-content: flex-end; gap: 2px; margin: 10px -6px -6px 0; font-family: var(--sans); }
+.story-tools .say { margin: 0; opacity: .8; }
+.keep { padding: 0 6px; border-radius: 6px; font-size: 11.5px; line-height: 18px; color: var(--lilac); opacity: .8; }
+.keep:hover, .keep:focus-visible { color: var(--lilac-2); background: var(--deck-2); opacity: 1; }
+.keep:disabled { opacity: 1; }
 .msg.is-streaming .body::after { content: "▍"; color: var(--gold); animation: blink 1s steps(2) infinite; }
 .msg.is-streaming .body:empty::before { content: attr(data-wait); color: var(--muted); font-size: 12.5px; margin-right: 4px; }
 .msg.is-error .body { background: rgba(255, 122, 144, .1); color: #ffc1cb; }

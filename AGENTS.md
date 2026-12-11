@@ -45,7 +45,7 @@ src/astral_agents/
   companion_models.py       节点、归档、角色卡、接入契约（Pydantic）
   capture_service.py        采样线程（遮挡检查 → 截图 → 掩码门控 → 选项检测）+ 识别线程（队列 → OCR → 提交）；ProcessLock 保证每个故事库只有一个采集器
   overlay.py                悬浮助手：OverlayApi（页面可调用的方法）、pywebview 窗口、截屏排除、RegisterHotKey
-  overlay_ui/               悬浮助手页面（index.html / style.css / app.js），作为 package-data 打包
+  overlay_ui/               悬浮助手页面（index.html / style.css / app.js，card.js 画分享卡），作为 package-data 打包
   lore.py                   设定库：载入与校验、实体链接、按版本防剧透、world_notes 与智库条
   sillytavern.py            设定库按进度导出 SillyTavern 世界书 / Character Card V2
   lore/                     设定库数据（约 250 条 YAML，格式见 lore/SCHEMA.md），作为 package-data 打包
@@ -84,6 +84,7 @@ docs/                       使用指南、架构、评测、版本记录
 - 离线模式输出必须明确标注为示意；在线生成失败只显示 `describe_error` 的可操作提示，不写入任何节点或对话。
 - 推理型模型会先消耗 token 再输出正文，`_MAX_TOKENS` 不要调小。
 - 台词记忆（提示词 v7）：`voice_lines` 只从 `lineage` 上的 capture 节点取（玩家看过的，不剧透、不跨分支），跳过最近窗口里已经在上下文的节点，按「玩家这句话 + 当前场景」的字符二元组 BM25 取前几句再按剧情顺序排。`_VOICE_RULE` 只在有 `voice_lines` 时才拼进系统提示，保证短分支的提示词和 v5 完全相同；改这里要跑 `chat-voice-memory`、`whatif-voice-cast`，并和关掉它的消融对比。v6（给每个人物附 voice 描述）试过无效，不要再加回去。
+- 群聊（提示词 v8，模式 `group`）：`group_members` 选人（点名的先说，其余按 `scene_cast` 的最近开口顺序，最多 `GROUP_SIZE` 人，少于 2 人不开放），同一个提示词按顺序每人调用一次，后说的人从 `group.just_now` 看到前面的话，`group.earlier_rounds` 带之前 `GROUP_ROUNDS` 轮全员发言（这时个人 `history` 去掉群聊条目）。每条回应存进该人物自己的 `story_chats`，问题前缀 `GROUP_MARK`、`round_id` 是这一轮的请求编号，`group_rounds` 按它拼回一轮（旧库打开时自动加列；导出只在有值时写 `round_id`，没有群聊的存档旧版本仍能读）。提示词保持最少的规则：「说只有你会说的」「别马上让步」「最后一个人提问」三版都更差且诱发编造（评测文档 v8），不要加回去。改这里跑三个 `group-*` 用例。
 - 前情提要（`story_recaps`）每 `RECAP_EVERY` 个节点一段，按节点缓存（节点的祖先链永不改变，所以兄弟分支共享前缀的提要），由 `refresh_recaps` 在后台线程补齐；失败只记 `recap_error`，绝不阻塞或打断回复。生成时用「最新一段提要 + 其后的节点」，没有提要就退回最近 16 个节点。
 
 **安全**
@@ -104,6 +105,8 @@ docs/                       使用指南、架构、评测、版本记录
 - `OverlayApi` 的公开属性都会被 pywebview 暴露给页面：内部状态一律下划线开头，`test_public_surface_hides_internals` 锁定公开方法清单，新增方法要同步改测试。
 - 页面只通过 `pywebview.api` 取数据，流式回复走 `window.overlay.receive(kind, request, payload)`；Python 侧每 50 ms 批量推送一次。请求编号由页面生成并传给 `ask` / `whatif`：离线回复几毫秒就结束，事件会先于调用返回到达。面板收起时轮询 `snapshot(brief=True)`，不构建场景。
 - 改界面后跑一遍真实窗口截图（`--capturable` + 页面 JS 驱动，脚本放仓库外），不要只看浏览器预览：WebView2 的字体和 DPI 与 Chrome 不完全一样。
+- 群聊的流式事件：每个人 `speaker` 开一个气泡、`chunk` 流式、`said` 收尾（带存下的全文），全轮结束 `done`（`group: true`）；中途有人失败时，已经说完的人保留，错误单独显示。朗读按顺序排队：一句读完只复位按钮，不能 `cancel()`，否则后面排队的人被吞掉。
+- 分享卡（`card.js` + `OverlayApi.save_card`）只用文字排版：分支标题、前提、生成的故事和非官方声明，不截游戏画面、不放字幕原文（UID 与版权）。`save_card` 只收 PNG data URL（校验头、限 16 MB），存到用户「图片」文件夹（读注册表 User Shell Folders，可能在 OneDrive）下的 `WhatIfStarRail`；页面另外尝试写剪贴板，失败不报错。驱动窗口测试时要把 `navigator.clipboard.write` 换成桩，别覆盖用户的剪贴板。
 - 朗读只用 Web Speech API 的系统语音（离线，文字不出本机），不接模仿配音演员的语音模型；括号里的动作不读；没有中文语音时按钮隐藏。自动朗读的开关存在页面 `localStorage`。
 - README 的悬浮助手配图由 `python docs/assets/readme/src/overlay.py` 生成（真实页面 + 演示数据 + 无头 Edge），界面改了就重新生成；演示台词是原创的，不要换成游戏台词。
 
@@ -140,17 +143,17 @@ docs/                       使用指南、架构、评测、版本记录
 - 仓库保持干净：不提交临时脚本、评测原始输出、数据库、截图等过程文件；`runs/`、`exports/` 只保留 `.gitkeep`。
 - 根目录 `CLAUDE.md` 只有一行 `@AGENTS.md`，规则都写在本文件。会话结束前更新本文件的「当前状态」，较长的历史写进 `docs/changelog.zh-CN.md`。
 
-## 当前状态（v0.6.0）
+## 当前状态（v0.7.0）
 
-- 已发 GitHub Release v0.6.0「取长补短」：对照同类项目（docs/ecosystem-review.zh-CN.md 第二轮）加了台词记忆、朗读、SillyTavern 导出，Windows OCR 实测后不采用。版本号只有 `pyproject.toml` 和 `astral_agents.__version__` 两处，`test_version_matches_pyproject` 保证一致，工作室侧栏从 `__version__` 读取。之后的改动记在 changelog 的「未发布」一节，升版本号时一起发版（tag + 中文发版说明，格式照 v0.4.0 / v0.6.0）。
+- 已发 GitHub Release v0.7.0「大家一起聊」：群聊（提示词 v8）与分享卡；上一版 v0.6.0「取长补短」加了台词记忆、朗读、SillyTavern 导出。版本号只有 `pyproject.toml` 和 `astral_agents.__version__` 两处，`test_version_matches_pyproject` 保证一致，工作室侧栏从 `__version__` 读取。之后的改动记在 changelog 的「未发布」一节，升版本号时一起发版（tag + 中文发版说明，格式照 v0.4.0 / v0.6.0）。
 
-- 悬浮助手：悬浮球 + 侧边面板（左侧、字幕上方）、跟随字幕、‹ › / ← → 翻看前几句、场景人物、流式对话、朗读、一键「如果」（分支故事在对话区完整显示，没选的选项是快捷按钮）、读一下画面（可撤销）、智库条、前情提要、截屏排除、两个热键、进程锁。
+- 悬浮助手：悬浮球 + 侧边面板（左侧、字幕上方）、跟随字幕、‹ › / ← → 翻看前几句、场景人物、流式对话、「大家」群聊、朗读、分享卡、一键「如果」（分支故事在对话区完整显示，没选的选项是快捷按钮）、读一下画面（可撤销）、智库条、前情提要、截屏排除、两个热键、进程锁。
 - 采集：两次实机试玩 + 端到端回放（docs/capture-eval.zh-CN.md）。采样与识别分线程、选项采集（8/8）、名字纠错（说话人 93/178 → 170/170）、分页合并、界面标签过滤；两段录像按录制节奏走完整流程，存下的句子 37/38、26/26，每句 0.5 秒连点 36/38、25/26。OCR 单线程。
 - 悬浮助手界面：「此刻」名牌、三色分工（金 = 原剧情、淡紫 = 如果、青 = 采集）、没选的回答一键进入如果、分支故事与前情提要用衬线体、前情提要折叠。
 - 设定库：249 条，人物命途按 BWIKI 角色表核对，主线按「开拓任务」章节版本记录到 4.7，摘要经过与出处的 12 字重合检测与改写。工作室「角色档案」下有按进度过滤的设定图谱（`Lore.neighbors`）。
 
 - 伴游：五个工作区、受控导航、「如果，这一次不一样」改写主线、流式对话与续演、分支地图、模型标题、说话人识别、模糊稳帧、协议自动识别与测试连接、`.env` 配置、仅本机监听。
-- 评测：20 个用例，DeepSeek / Qwen 交叉评审，评审看得到同一份 `world_notes`；提示词 v7（v5 + 台词记忆），确定性检查 100%，改写的「扎根」仍是最弱项。各版本的数据和取舍见 [docs/eval-companion.zh-CN.md](docs/eval-companion.zh-CN.md)。
+- 评测：23 个用例（含 3 个群聊），DeepSeek / Qwen 交叉评审，评审看得到同一份 `world_notes`；提示词 v8（v5 + 台词记忆 + 群聊），确定性检查 100%（模型偶尔夹一个外文单词，约 1/30），改写的「扎根」仍是最弱项。各版本的数据和取舍见 [docs/eval-companion.zh-CN.md](docs/eval-companion.zh-CN.md)。
 - 多人物模拟：证据可引用「可见事件 + 自己记忆的来源」；观察包泄漏阻断整轮，普通规则错误只让角色等待；LLM 策略 JSON 模式 + `DecisionDraft` 校验，12 类回退原因；`heuristic` 的种子影响对白与提问对象，`scripted` 固定不受种子影响。细节见 changelog。
 
 **已知缺口 / 下一步**

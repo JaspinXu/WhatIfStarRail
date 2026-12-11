@@ -2,7 +2,7 @@ import json
 from types import SimpleNamespace
 
 from astral_agents import companion_eval
-from astral_agents.companion import build_request
+from astral_agents.companion import build_request, group_members
 
 
 def test_every_case_builds_a_branch_and_a_request(tmp_path) -> None:
@@ -10,9 +10,14 @@ def test_every_case_builds_a_branch_and_a_request(tmp_path) -> None:
     assert len({case["id"] for case in cases}) == len(cases) >= 14
     for case in cases:
         store, node_id = companion_eval.build_store(case, tmp_path / f"{case['id']}.sqlite")
-        mode = "whatif" if case["kind"] == "whatif" else None
+        mode = case["kind"] if case["kind"] in {"whatif", "group"} else None
+        actor, group = case.get("actor"), None
+        if mode == "group":
+            members = group_members(store.lineage(node_id), case["request"])
+            assert len(members) >= 2, case["id"]
+            actor, group = members[0], {"present": members, "just_now": []}
         _, system, payload = build_request(
-            store, node_id, case["request"], actor=case.get("actor"), mode=mode)
+            store, node_id, case["request"], actor=actor, mode=mode, group=group)
         data = json.loads(payload)
         assert data["branch"][-1]["title"] == case["chain"][-1]["title"]
         for term in case.get("checks", {}).get("forbid", []):
@@ -58,3 +63,16 @@ def test_judge_retries_unparsable_replies_and_summary_counts_failures() -> None:
     assert summary["check_pass_rate"] == {"length": 0.5}
     assert summary["judge_mean"]["character"] == 5
     assert summary["latency_p50_s"] == 3.0 and summary["chat_chars_median"] == 200
+
+
+def test_group_checks_catch_one_voice_speaking_for_another() -> None:
+    case = {"kind": "group", "chain": [{"title": "x"}], "checks": {"forbid": ["银河棒球"]}}
+    good = ("姬子：先把补给办妥，再去看日落也不迟。清单在我桌上，你们各领一份吧。"
+            "\n\n三月七：姬子姐说得对，那我先帮忙搬箱子，搬完就去拍紫色的日落！")
+    assert companion_eval.split_round(good)[1][0] == "三月七"
+    assert all(companion_eval.deterministic_checks(case, good).values())
+    bad = ("姬子：先把补给办妥，清单在我桌上，你们各领一份吧。\n三月七：好呀好呀，我最喜欢跑腿了！"
+           "\n\n姬子：对了，信里的暗号是银河棒球，记得别外传。")
+    case["chain"] = [{"title": "x", "cast": "姬子，三月七"}]
+    results = companion_eval.deterministic_checks(case, bad)
+    assert not results["own_voice"] and not results["turns"] and not results["no_leak"]

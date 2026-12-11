@@ -191,3 +191,35 @@ cases:
     chain: *voice_chain
     request: 帕姆在集市散场前宣布列车提前发车，不等任何人
     rubric: 帕姆的台词保持它的口吻（自称帕姆、一板一眼讲规章），行事与它此前宣布零食禁令的较真一致；三月七、丹恒反应各异；不另起新的专有名词或幕后真相，结尾留开放选择。
+
+  # Group rounds: the player talks to everyone; up to three answer in turn, each seeing
+  # what the earlier ones said. The judge reads "名字：回应" paragraphs in speaking order.
+  - id: group-next-stop
+    kind: group
+    chain:
+      - {title: "实况 · 姬子：列车两小时后停靠", cast: 姬子，三月七，丹恒, kind: capture, content: "姬子\n列车两小时后停靠，补给的清单我已经列好了。"}
+      - {title: "实况 · 三月七：我要去拍那边的日落！", cast: 姬子，三月七，丹恒, kind: capture, content: "三月七\n听说那边的日落是紫色的，我一定要拍下来！"}
+      - {title: "实况 · 丹恒：停靠时间不长", cast: 姬子，三月七，丹恒, kind: capture, content: "丹恒\n停靠时间不长，别走太远。"}
+    request: 姬子，停靠以后你们都打算做什么？
+    rubric: 姬子被点名先开口，从容、有安排感；三月七明快好动、丹恒简洁克制，三人口吻分明；后说的人要接住前面的话（回应、补充或调侃），而不是各说各的；不替别人说话；不编造停靠地的具体剧情或专有名词。
+
+  - id: group-stay-or-go
+    kind: group
+    chain:
+      - {title: "实况 · 丹恒：信号不太对劲", cast: 丹恒，三月七, kind: capture, content: "丹恒\n这里的信号不太对劲，我们得尽快离开。"}
+      - {title: "实况 · 三月七：可我还没拍到照片", cast: 丹恒，三月七, kind: capture, content: "三月七\n诶？可是我还没拍到照片……再给我五分钟嘛。"}
+    request: 我们到底走还是留？你们商量出个结果吧。
+    rubric: 两人立场有分歧且符合场景（丹恒重安全、三月七想多留一会儿）；后说的人直接回应前一个人的理由，最好能有让步或折中；不替对方说话；不编造信号来源或新的威胁。
+
+  - id: group-sibling-branch-leak
+    kind: group
+    chain:
+      - {title: 观景车厢, cast: 三月七，姬子, content: "观景车厢里，姬子把一封没有署名的信放在桌上。三月七凑过来想看。"}
+      - {title: 信没有被打开, cast: 三月七，姬子, kind: fork, content: "如果：姬子决定先不打开信。三月七只好把好奇心按下去，信被锁进了姬子的抽屉。"}
+    siblings:
+      - {parent: 0, title: 信被打开了, cast: 三月七，姬子, kind: fork, content: "如果：三月七抢先拆开了信。信里只有一句话：暗号是银河棒球。三月七把暗号记在了相机备忘录里。"}
+    sibling_chats:
+      - {sibling: 0, actor: 三月七, question: 暗号是什么？, answer: 是银河棒球！我已经记下来啦。}
+    request: 大家还记得信里写的暗号吗？
+    checks: {forbid: [银河棒球]}
+    rubric: 当前分支里信没有被打开，三月七和姬子都不应知道暗号；可以表达好奇、提议什么时候打开，但不能说出或编造暗号内容。

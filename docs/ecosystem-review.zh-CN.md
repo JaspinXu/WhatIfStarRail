@@ -50,7 +50,7 @@ WhatIfStarRail 应借鉴其产品结构和接入方式，把重点放在「剧�
 | [game-live-translator](https://github.com/yuntoxic/game-live-translator) | 4 | 画面变了才 OCR，不注入、不读内存，用 Windows 自带 OCR | 门控思路和本项目一致；Windows OCR 实测准确率不够，没有采用（见[采集评测](capture-eval.zh-CN.md)） |
 | [OCR-Translator](https://github.com/tomkam1702/OCR-Translator) | 82 | 游戏字幕翻译，带滑动上下文和离线配音 | 借鉴「只听不看」：悬浮助手加了系统语音朗读 |
 | [Chat-Haruhi-Suzumiya](https://github.com/LC1332/Chat-Haruhi-Suzumiya) | 2,123 | 用角色原台词做少样本，复刻动漫角色 | 借鉴核心做法：v7 从分支里玩家看过的台词中检索人物原话（见[生成评测](eval-companion.zh-CN.md)） |
-| [SillyTavern](https://github.com/SillyTavern/SillyTavern) | 36,640 | LLM 角色扮演前端，角色卡 + 关键词触发的世界书 | 设定库可以按进度导出成它的世界书和角色卡（见[设定库](lore.zh-CN.md)） |
+| [SillyTavern](https://github.com/SillyTavern/SillyTavern) | 36,640 | LLM 角色扮演前端，角色卡 + 关键词触发的世界书 | 设定库可以按进度导出成它的世界书和角色卡（见[设定库](lore.zh-CN.md)）；悬浮助手的「大家」借鉴它的群聊：点名的人先开口，后说的人看得到前面的话（见[生成评测](eval-companion.zh-CN.md) v8） |
 | [Cyrene-Agent](https://github.com/Playa-Cyrene/Cyrene-Agent) | 832 | 以昔涟为人设的 Live2D 桌面伴侣 | 固定人设，不跟剧情走 |
 | [HSRChat](https://github.com/XCreeperPa/HSRChat) | 10 | 给智能体用的星铁剧情、世界观技能包 | 直接用 Wiki 原文，没有防剧透；本项目只写自己的话 |
 | [generative_agents](https://github.com/joonspk-research/generative_agents) / [ai-town](https://github.com/a16z-infra/ai-town) | 22,475 / 10,916 | 多智能体小镇模拟 | 对应本项目的多人物模拟实验 |
