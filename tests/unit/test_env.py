@@ -67,3 +67,12 @@ def test_without_a_console_output_goes_to_a_log_and_failures_to_a_dialog(tmp_pat
     sys.stdout.close()
     assert done.value.code == 2 and shown == [log]
     assert "no-such-command" in log.read_text(encoding="utf-8")
+
+
+def test_each_windowless_command_writes_its_own_log():
+    from astral_agents.cli import _log_name
+
+    assert _log_name(["cli.py", "overlay", "--with-game"]) == "whatifstarrail.log"
+    assert _log_name(["cli.py"]) == "whatifstarrail.log"
+    assert _log_name(["cli.py", "tray", "--open"]) == "whatifstarrail-tray.log"
+    assert _log_name(["cli.py", "ui", "--background"]) == "whatifstarrail-ui.log"

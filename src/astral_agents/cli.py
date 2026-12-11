@@ -744,12 +744,27 @@ def main() -> None:
         raise SystemExit(1) from None
 
 
+def _log_name(argv) -> str:
+    """One log per command: the tray, the assistant it starts and a second ``tray --open``
+    run at the same time, and must not cut each other's log short."""
+    command = next((arg for arg in argv[1:] if not arg.startswith("-")), "")
+    return "whatifstarrail.log" if command in ("", "overlay") else f"whatifstarrail-{command}.log"
+
+
 def _log_without_console() -> Path:
+    import time
+
     from astral_agents.env import PROJECT_ROOT
 
-    path = PROJECT_ROOT / "runs" / "whatifstarrail.log"
+    path = PROJECT_ROOT / "runs" / _log_name(sys.argv)
     path.parent.mkdir(parents=True, exist_ok=True)
-    sys.stdout = sys.stderr = open(path, "w", encoding="utf-8", buffering=1)  # noqa: SIM115 - for the process
+    try:
+        if path.stat().st_size > 1_000_000:  # keep one older log, not an endless one
+            path.replace(path.with_suffix(".old.log"))
+    except OSError:
+        pass  # missing, or still open in another process
+    sys.stdout = sys.stderr = open(path, "a", encoding="utf-8", buffering=1)  # noqa: SIM115 - for the process
+    print(f"--- {time.strftime('%Y-%m-%d %H:%M:%S')} {' '.join(sys.argv[1:])}")
     return path
 
 

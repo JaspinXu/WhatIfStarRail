@@ -215,8 +215,9 @@ class Tray:
     def tick(self):
         if self.watch.step(running([self.game]), self.overlay_up(), self.popup):
             self.open_overlay(with_game=True)
-        if self.icon is not None:
-            self.icon.title = "星铁如果说 · 游戏运行中" if self.watch.was_running else "星铁如果说 · 等游戏启动"
+        title = "星铁如果说 · 游戏运行中" if self.watch.was_running else "星铁如果说 · 等游戏启动"
+        if self.icon is not None and self.icon.title != title:  # only when it changes: no tray churn
+            self.icon.title = title
 
     def loop(self, icon):
         icon.visible = True
