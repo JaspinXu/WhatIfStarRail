@@ -55,12 +55,12 @@ def test_default_workbench_starters_and_public_cards(tmp_path, monkeypatch):
     assert app.radio(key="wf_view").value == "◉ 伴游控制台"
     assert len(StoryStore(database).cards()) == 4
     assert "CANARY" not in str(StoryStore(database).cards())
-    next(b for b in app.button if b.key == "starter_信号另一端的你").click().run()
+    next(b for b in app.button if b.key == "begin_信号另一端的你").click().run()
     assert not app.exception
     assert app.radio(key="wf_view").value == "✧ 跨屏对话"  # starters open the conversation
     assert len(StoryStore(database).nodes()) == 1
     view(app, "◉ 伴游控制台")
-    next(b for b in app.button if b.key == "starter_信号另一端的你").click().run()
+    next(b for b in app.button if b.key == "begin_信号另一端的你").click().run()
     assert len(StoryStore(database).nodes()) == 1  # re-entering reuses the same root
     view(app, "⑂ 故事档案")
     app.text_input(key="library_query").set_value("不存在的剧情").run()

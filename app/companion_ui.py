@@ -88,7 +88,27 @@ def _media(path: str, mtime: float, max_side: int, quality: int):
 
 @st.cache_data(show_spinner=False)
 def stylesheet(mtime: float):
-    return (ROOT / "app/companion.css").read_text(encoding="utf-8")
+    """The studio's CSS, plus the page backdrop: frosted glass needs colour behind it to frost."""
+    return (ROOT / "app/companion.css").read_text(encoding="utf-8") + (
+        f'.stApp {{--wf-backdrop:url("{_backdrop(str(ART_DIR / "keyart.webp"))}")}}')
+
+
+@st.cache_data(show_spinner=False)
+def _backdrop(path: str):
+    """The key art blurred into light, small: blurring it in CSS would take a layer of its own."""
+    from PIL import Image, ImageEnhance, ImageFilter
+
+    with Image.open(path) as image:
+        image = image.convert("RGB")
+        image.thumbnail((480, 480))
+    # The art is mostly night blue: lift it towards white and push the colour, so what shows
+    # through the glass is pastel light rather than grey.
+    image = image.filter(ImageFilter.GaussianBlur(16))
+    image = Image.blend(image, Image.new("RGB", image.size, (255, 255, 255)), .42)
+    image = ImageEnhance.Color(ImageEnhance.Brightness(image).enhance(1.12)).enhance(1.9)
+    buffer = io.BytesIO()
+    image.save(buffer, "WEBP", quality=72)
+    return "data:image/webp;base64," + base64.b64encode(buffer.getvalue()).decode()
 
 
 @st.cache_resource(show_spinner=False)
@@ -371,7 +391,7 @@ def capture_console(store, service, node, refresh):
             st.markdown(f'<div class="starter"><div class="art" style="background-image:url(\'{art}\')">'
                         f'<span class="faces">{faces}</span></div><div class="text"><b>{esc(title)}</b>'
                         f'<p>{esc(body)}</p></div></div>', unsafe_allow_html=True)
-            if st.button("进入这段故事", key="starter_" + title, width="stretch"):
+            if st.button("进入这段故事", key="begin_" + title, width="stretch"):
                 # Re-entering a starter reopens it instead of piling up duplicate roots.
                 jump(find_root(store, title, content) or store.add(title, content, cast), CHAT)
 

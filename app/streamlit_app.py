@@ -36,7 +36,11 @@ load_local_env()
 SIM_CSS = """
 <style>
 .mission-stage {position:relative;overflow:hidden;min-height:24rem;margin-bottom:1.1rem;border-radius:28px;
-  background:var(--wf-night) no-repeat center / cover;box-shadow:0 18px 50px rgba(21,24,66,.22)}
+  background:var(--wf-night) no-repeat center / cover;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.3), 0 34px 70px -34px rgba(91,61,220,.65), 0 20px 40px -26px rgba(255,61,139,.45)}
+.mission-stage:before {content:"";position:absolute;inset:11px;z-index:1;border-radius:19px;pointer-events:none;
+  border:1px solid rgba(242,213,138,.5);filter:brightness(1.5);
+  background:var(--wf-corner-tl) no-repeat 6px 6px / 26px, var(--wf-corner-br) no-repeat right 6px bottom 6px / 26px}
 .mission-stage:after {content:"";position:absolute;inset:0;pointer-events:none;
   background:linear-gradient(90deg, rgba(14,16,48,.88) 0, rgba(14,16,48,.62) 40%, rgba(14,16,48,0) 66%)}
 .mission-copy {position:relative;z-index:2;width:min(54%, 40rem);min-height:24rem;padding:clamp(1.8rem, 3.6vw, 3.4rem);
@@ -86,7 +90,8 @@ SIM_CSS = """
 .legal {margin-top:1rem;padding-top:1rem;border-top:1px solid var(--wf-line);color:var(--wf-ink-3);font-size:.7rem;line-height:1.5}
 [data-testid="stMetric"] {border-radius:var(--wf-radius-s);padding:.8rem 1rem;background:var(--wf-card)}
 [data-testid="stProgressBar"] > div > div {background:var(--wf-spectrum)}
-[data-testid="stTabs"] [role=tablist] {gap:4px;padding:5px;border:0;border-radius:999px;background:var(--wf-card);box-shadow:var(--wf-lift);width:fit-content}
+[data-testid="stTabs"] [role=tablist] {gap:4px;padding:5px;border:0;border-radius:999px;background:var(--wf-glass-2);box-shadow:var(--wf-lift);width:fit-content;
+  -webkit-backdrop-filter:var(--wf-blur);backdrop-filter:var(--wf-blur)}
 [data-testid="stTabs"] [role=tablist] > :not([role=tab]) {display:none}
 [data-testid="stTab"] {border-radius:999px;padding:.45rem 1.1rem;border:0}
 [data-testid="stTab"] > :not([data-testid=stMarkdownContainer]) {display:none}
@@ -94,14 +99,15 @@ SIM_CSS = """
 [data-testid="stTab"][aria-selected="true"] {background:var(--wf-spectrum)}
 [data-testid="stTab"][aria-selected="true"] p {color:#fff;font-weight:800}
 .character-dossier {position:relative;min-height:34rem;overflow:hidden;border-radius:var(--wf-radius);
-  background:linear-gradient(180deg, color-mix(in srgb, var(--actor-color) 30%, #fff) 0, #fff 62%)}
+  background:linear-gradient(180deg, color-mix(in srgb, var(--actor-color) 34%, transparent) 0, rgba(255,255,255,.5) 62%);
+  box-shadow:var(--wf-edge), 0 24px 44px -26px color-mix(in srgb, var(--actor-color) 80%, transparent)}
 .character-dossier img {width:100%;height:26rem;object-fit:contain;object-position:center bottom}
 .dossier-copy {padding:0 1.3rem 1.3rem;position:relative;z-index:2}
 .dossier-name {color:var(--wf-ink);font-size:1.8rem;font-weight:900}
 .dossier-role {color:var(--actor-color);font-size:.82rem;font-weight:800;filter:saturate(1.4) brightness(.8)}
 .dossier-summary {color:var(--wf-ink-2);font-size:.86rem;line-height:1.65;margin-top:.5rem}
 .official-note {margin-top:.6rem;padding:.55rem .75rem;border-radius:10px;background:var(--wf-wash);color:var(--wf-ink-3);font-size:.72rem;line-height:1.5}
-.comms-shell {padding:1rem;border-radius:var(--wf-radius);background:var(--wf-wash)}
+.comms-shell {padding:1rem;border-radius:var(--wf-radius)}
 .comms-head {display:flex;justify-content:space-between;gap:1rem;align-items:center;padding:.2rem .4rem .8rem;border-bottom:1px solid var(--wf-line)}
 .comms-title {color:var(--wf-ink);font-size:.95rem;font-weight:800}
 .comms-live {color:#0a8f5a;font-size:.8rem;font-weight:700}
@@ -109,12 +115,12 @@ SIM_CSS = """
 .comms-round {color:var(--wf-ink-3);font-size:.78rem;font-weight:700;text-align:center;margin:1rem .45rem .5rem}
 .comms-entry {display:grid;grid-template-columns:2.6rem minmax(0,1fr);gap:.7rem;align-items:start;margin:.6rem .25rem}
 .comms-sigil {width:2.6rem;height:2.6rem;display:grid;place-items:center;border-radius:50%;overflow:hidden;font-weight:900;
-  background:color-mix(in srgb, var(--actor-color) 20%, #fff);color:var(--actor-color);box-shadow:0 0 0 2px #fff}
+  background:color-mix(in srgb, var(--actor-color) 20%, #fff);color:var(--actor-color);box-shadow:0 0 0 2px #fff, 0 0 0 3px rgba(201,154,62,.55)}
 .comms-sigil img {width:100%;height:100%;object-fit:cover;display:block}
 .comms-meta {display:flex;gap:.55rem;align-items:baseline;margin:0 0 .3rem .2rem}
 .comms-name {color:var(--wf-ink-2);font-size:.8rem;font-weight:800}
 .comms-action {color:var(--wf-ink-3);font-size:.74rem}
-.comms-bubble {width:fit-content;max-width:100%;padding:.7rem .95rem;border-radius:6px 18px 18px 18px;background:#fff;
+.comms-bubble {width:fit-content;max-width:100%;padding:.7rem .95rem;border-radius:6px 18px 18px 18px;background:var(--wf-glass-2);
   color:var(--wf-ink);font-size:.88rem;line-height:1.6;box-shadow:var(--wf-lift)}
 .comms-narration {margin:.3rem 0 .2rem 3.3rem;padding-left:.75rem;border-left:3px solid var(--wf-gold);color:var(--wf-ink-3);font-size:.78rem;line-height:1.5}
 @media (max-width: 900px) {
