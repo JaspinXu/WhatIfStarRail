@@ -24,6 +24,7 @@ from astral_agents.subtitles import (
     grab,
     ocr_engine,
     read_subtitle,
+    spoken,
     text_mask,
 )
 
@@ -41,7 +42,11 @@ GRAB_GIVE_UP = 60.0  # seconds of screen grabs failing in a row before capture s
 FOLLOW_EVERY = 1.0  # seconds between looks at where the game window is (an auto profile)
 # A dialogue is on screen from this share of its hairline (see ``dialogue_rule``), and until
 # it has been gone this long: camera cuts hide it for 0.8-2.8 s, a real pause is 8 s or more.
-RULED, DIALOGUE_LINGERS = 0.75, 4.0
+# A moving scene looks like a player clicking through lines: up to a third of the OCR in the
+# second live playtest went to scenery, and none of the 241 such frames checked held any text. So once this
+# hairline has been seen, a line gone after one sample is read only if it may have been there
+# (651 of 654 frames of dialogue have it at 0.75 or more, in one of its two layouts).
+RULED, UNRULED, DIALOGUE_LINGERS = 0.75, 0.5, 4.0
 
 
 def _people():
@@ -159,6 +164,7 @@ class CaptureService:
                         "latency_ms": 0, "error": "", "timeline": "", "blocker": "", "backlog": 0,
                         "region": None, "dialogue": False}
         self._ruled = None  # when the dialogue's hairline was last seen
+        self._fuller = None  # (frame, mask, seen, serial): the line read last, with more of it printed
 
     def status(self):
         with self._lock:
@@ -289,7 +295,7 @@ class CaptureService:
                         region, window = found, found_window
                         grab_frame, choices, watch = bind(region, window)
                         gate.reset()
-                        last = None
+                        last = self._fuller = None
                 if region is None:  # the game is not open (or minimised) yet
                     with self._lock:
                         if self._stop.is_set():
@@ -311,7 +317,7 @@ class CaptureService:
                         self._note_dialogue(None, started)
                 if blocker:
                     gate.reset()
-                    last = None
+                    last = self._fuller = None
                     failing = choices_failing = None  # "keeps failing" counts only while capture runs
                     if watch:
                         watch.reset()
@@ -332,9 +338,16 @@ class CaptureService:
                     continue
                 failing = None
                 mask = text_mask(frame)
-                decision = gate.check(mask)
+                serial, decision = gate.serial, gate.check(mask)
                 seen = time.monotonic()
                 shown = (frame, mask, seen)
+                if decision == "glimpse" and self._ruled is not None and spoken(last[0]) < UNRULED:
+                    decision = None  # running about, not clicking through lines (see RULED)
+                fuller = None
+                if gate.fuller:
+                    self._fuller = (*shown, serial)
+                elif decision:  # that line is gone, or this frame takes over from it
+                    fuller, self._fuller = self._fuller if decision != "refresh" else None, None
                 if decision == "glimpse":  # the previous sample's line is gone: read that sample
                     decision, (frame, mask, seen) = "read", last
                 if decision == "refresh":
@@ -357,7 +370,8 @@ class CaptureService:
                             watch = None  # it keeps failing: subtitles go on without options
                         # Otherwise keep the options already on record, as the subtitle gate
                         # does: a failed grab says nothing about the screen.
-                for item in ((("choice", ended, choices, seen, None),) if ended else ()) + (
+                for item in ((("maybe", *fuller),) if fuller else ()) + (
+                        (("choice", ended, choices, seen, None),) if ended else ()) + (
                         ((decision, frame, mask, seen, gate.serial),) if decision else ()):
                     while not self._stop.is_set():
                         try:
@@ -410,6 +424,8 @@ class CaptureService:
                 if item and item[0] == "choice":
                     self._read_choice(item[1], item[2] or choices, committer, profile, timeline)
                     item = None
+                if item is None and frames.empty():
+                    item = self._last_look(committer, unsettled, time.monotonic())
                 done = self._read_one(item, frames, read, committer, unsettled) if item else None
                 with self._lock:
                     if done is None and frames.empty() and not self._stop.is_set():
@@ -438,6 +454,17 @@ class CaptureService:
             node_id, _ = self.store.ingest(event)
             refresh_recaps(self.store, node_id)
             self._status.update(saved=self._status["saved"] + 1, last_node=node_id, last_text=event.text)
+
+    def _last_look(self, committer, unsettled, now):
+        """What to read once more before a line that stops mid-sentence is saved: the last two or
+        three characters change too few pixels to be offered as "maybe" ("冒充「" was saved while
+        "冒充「神明」。" stood there for five seconds, second live playtest)."""
+        fuller = self._fuller
+        if not fuller or not committer.half(now) or unsettled["serial"] != fuller[3]:
+            return None
+        self._fuller = None
+        unsettled["left"] = max(1, unsettled["left"])
+        return ("maybe", *fuller)
 
     def _read_one(self, item, frames, read, committer, unsettled):
         decision, frame, mask, seen, serial = item

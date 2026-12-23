@@ -13,6 +13,7 @@ from astral_agents.subtitles import (
     read_subtitle,
     replay,
     replay_changes,
+    spoken,
     text_mask,
 )
 
@@ -354,3 +355,125 @@ def test_misread_names_are_mended_only_to_a_character_already_talking():
     assert committer.offer(Subtitle("排英", "火锅村实在是个很残酷的地方！"), 1) is None  # the same line
     assert committer.offer(Subtitle("维英", "不要在意这些细节嘛～"), 2) == Subtitle("绯英", "火锅村实在是个很残酷的地方！")
     assert committer.flush() == Subtitle("绯英", "不要在意这些细节嘛～")
+
+
+def drawn(ending, glyphs=4):
+    """A line as the game draws it (30 px high): square characters, then six dots or a dash."""
+    image = np.full((H, W, 3), 40, np.uint8)
+    for n in range(glyphs):
+        image[108:130, 600 + 26 * n:622 + 26 * n] = 240
+    x = 600 + 26 * glyphs + 2
+    if ending == "……":
+        for n in range(6):
+            left = round(x + 6.7 * n)
+            image[126:129, left:left + 3] = 240
+    elif ending == "——":
+        image[118:121, x:x + 22] = image[118:121, x + 23:x + 45] = 240
+    return image
+
+
+@pytest.mark.parametrize("ending", ["……", "——", ""])
+def test_the_ending_ocr_dropped_is_put_back(ending):
+    # Second live playtest: "在和归寂战斗的途中……" was saved without its dots.
+    said = [box("丹恒", .50, .25, .04, 38), box("我在想呢", 652 / W, 119 / H, 104 / W, 30)]
+    assert read_subtitle(drawn(ending), lambda image: (said, None)) == Subtitle("丹恒", "我在想呢" + ending)
+    whole = [said[0], box("我在想！", 652 / W, 119 / H, 104 / W, 30)]  # already closed: not looked at
+    assert read_subtitle(drawn(ending), lambda image: (whole, None)).line == "我在想！"
+
+
+def test_a_lone_ellipsis_is_not_a_character():
+    said = [box("丹恒", .50, .25, .04, 38), box("口", 618 / W, 119 / H, 40 / W, 30)]
+    assert read_subtitle(drawn("……", glyphs=0), lambda image: (said, None)) == Subtitle("丹恒", "……")
+    said[1] = box("08000", 618 / W, 119 / H, 40 / W, 30)
+    assert read_subtitle(drawn("……", glyphs=0), lambda image: (said, None)).line == "……"
+    said[1] = box("口", 618 / W, 119 / H, 40 / W, 30)
+    assert read_subtitle(drawn("……", glyphs=1), lambda image: (said, None)).line == "口……"  # "喂……" is a word
+
+
+@pytest.mark.parametrize(("raw", "clean"), [
+    ("那时我只以为是「记忆】命途的影响。", "那时我只以为是「记忆」命途的影响。"),
+    ("『开拓」陨落之地……？", "「开拓」陨落之地……？"),
+    ("【开拓陨落之地……？", "「开拓陨落之地……？"),
+    ("「未来】2", "「未来」？"),
+    ("他说「读过『海鸥』了」。", "他说「读过『海鸥』了」。"),
+    (".怎么又用这种眼神！", "……怎么又用这种眼神！"),
+    ("说清楚，你是谁一一你想要什么？", "说清楚，你是谁——你想要什么？"),
+    ("这副玩具的力量只怕十不存一一一不过够用了。", "这副玩具的力量只怕十不存一——不过够用了。"),
+    ("一，二，三一-", "一，二，三——"),
+    ("这是唯一一次机会，别一一道来了。", "这是唯一一次机会，别一一道来了。"),
+])
+def test_brackets_and_marks_are_mended(raw, clean):
+    assert normalize_line(raw) == clean
+
+
+def test_someone_unnamed_has_one_name():
+    assert {normalize_name(name) for name in ("???", "？？？", "？?？", "？??")} == {"？？？"}
+    assert normalize_name("沧海&???") == "沧海&？？？"
+
+
+def test_a_line_read_again_with_other_marks_is_still_the_same_line():
+    # "「开拓」陨落之地……？" stayed on screen for two seconds and was saved four times.
+    committer, saved = LineCommitter(), []
+    for n, line in enumerate(("「开拓陨落之地.……？?", "开拓」陨落之地……？", "『开拓」陨落之地……？?", "开拓！陨落之地……?")):
+        saved += [committer.offer(Subtitle("姬子", line), n), committer.due(n + 1.6)]
+    saved += [committer.offer(Subtitle("三月七", "不、不过，我们真要按那个人说的做吗？"), 9), committer.flush()]
+    assert [s.speaker for s in saved if s] == ["姬子", "三月七"]
+    # A line fading out is read without its end.
+    committer = LineCommitter("沧海\n……怎么突然有点发晕……")
+    assert committer.offer(Subtitle("沧海", "……怎么突然有点发"), 0) is None and committer.pending is None
+
+
+def test_a_reveal_that_pauses_is_saved_whole():
+    committer = LineCommitter()
+    assert committer.offer(Subtitle("沧海", "你……不过是我要战胜的"), 0) is None
+    assert committer.due(3) is None  # the voice pauses here
+    committer.offer(Subtitle("沧海", "你……不过是我要战胜的下一个「自己」。"), 4)
+    assert committer.due(5.6).line == "你……不过是我要战胜的下一个「自己」。"
+
+
+def test_golden_words_count_as_text():
+    # Key words are printed in gold (209, 191, 154 on average): the last ones went unnoticed.
+    image = np.full((40, 100, 3), 40, np.uint8)
+    image[10:30, 20:60] = (154, 191, 209)  # BGR
+    image[10:30, 70:90] = (110, 140, 190)  # skin
+    mask = text_mask(image)
+    assert mask[5:15, 10:30].all() and not mask[:, 35:].any()
+
+
+def test_a_short_line_after_a_short_line_is_a_new_line():
+    # Second live playtest: "这是……" then "完蛋了，是身体在报警！", which was never read. In a
+    # wide box two short lines differ by less than NEW.
+    def short(*columns):
+        image = np.zeros((H, W, 3), np.uint8)
+        image[48:78, 700:760] = 255  # the speaker's name stays
+        for x in columns:
+            image[108:130, x:x + 14] = 255
+        return text_mask(image)
+
+    gate = FrameGate()
+    first, second, grown = short(680, 706), short(590, 616, 642, 720), short(590, 616, 642, 720, 746)
+    assert [gate.check(first), gate.check(first)] == [None, "read"]
+    assert [gate.check(second), gate.check(second)] == [None, "read"] and gate.serial == 2
+    assert gate.check(grown) != "read" and gate.serial == 2  # the same line, one character longer
+
+
+def test_the_numbers_of_a_fight_are_not_a_dialogue():
+    # Second live playtest: a fight was saved as "10000" saying "3315 20 1/8 3317".
+    assert not meaningful(Subtitle("10000", "3315 20 1/8 3317"))
+    assert not meaningful(Subtitle("三月七", "沧"))  # the reveal has just begun
+    assert meaningful(Subtitle("三月七", "喂！"))
+    assert meaningful(Subtitle("？？？", "……")) and meaningful(Subtitle("P46", "3，2，1！"))
+
+
+def test_the_distance_to_the_quest_is_not_part_of_the_line():
+    results = [box("菲尔德专员", .50, .25, .11, 38), box("我只能提前说声抱歉了。", .50, .46, .40, 31),
+               box("1米", .46, .57, .02, 20)]
+    assert assemble(results, W, H)[0] == Subtitle("菲尔德专员", "我只能提前说声抱歉了。")
+
+
+def test_people_talking_while_walking_have_a_shorter_line():
+    # Level with the name, which stands in its gap.
+    frame = np.full((H, W, 3), 60, np.uint8)
+    assert spoken(frame) == 0
+    frame[33, 364:648] = frame[33, 812:1095] = 120
+    assert spoken(frame) > .9

@@ -50,6 +50,7 @@ _PAUSE = re.compile(r"[…—？！?!.。~～]*[…—？！?!][…—？！?!.�
 _UI_HINT = re.compile(r"鼠标|键盘|[左右]键|快捷键|点击屏幕|按住")
 # Minigames label their keys anywhere on screen ("空格", "Tab"): the text there is a tutorial.
 _KEY_LABEL = re.compile(r"(?:空格|空格键|Tab|TAB|Esc|ESC|Shift|Ctrl|Alt)")
+_DISTANCE = re.compile(r"\d{1,4}\s*米")  # how far the quest is, floating under the line
 
 
 def ocr_engine():
@@ -101,8 +102,15 @@ def grab(region):
 
 
 def text_mask(frame):
-    """Near-white pixels at half resolution: subtitles, not most of the 3D scene."""
-    return frame.mean(axis=2)[::2, ::2] > 185
+    """Near-white pixels at half resolution: subtitles, not most of the 3D scene. The game
+    prints key words in gold, half of whose pixels are darker than that: counted as well, or
+    a line's last golden words arrive unnoticed (second live playtest)."""
+    import numpy as np
+
+    half = frame[::2, ::2].astype(np.int16)
+    blue, green, red = half[..., 0], half[..., 1], half[..., 2]
+    gold = (red > 185) & (green > 160) & (abs(red - blue - 55) < 25) & (abs(red - green - 18) < 14)
+    return (half.mean(axis=2) > 185) | gold
 
 
 # While a dialogue is on screen Star Rail rules a hairline between the speaker's name and the
@@ -111,17 +119,32 @@ def text_mask(frame):
 RULE_ROW, RULE_ENDS = 0.359, (0.018, 0.983)
 
 
+# People talking while the player walks get a shorter line, level with the name, which stands
+# in its gap (51 of 53 such frames of the second live playtest).
+WALK_ROW, WALK_SPANS = 0.129, ((0.254, 0.384), (0.617, 0.747))
+
+
 def dialogue_rule(frame):
     """Share of that hairline that is there, 0 to 1: brighter than what is just above and below."""
+    return _hairline(frame, RULE_ROW, ((RULE_ENDS[0] + 0.012, RULE_ENDS[1] - 0.013),))
+
+
+def spoken(frame):
+    """The same for either layout: is anyone's line on screen, standing or walking?"""
+    return max(dialogue_rule(frame), _hairline(frame, WALK_ROW, WALK_SPANS))
+
+
+def _hairline(frame, at, spans):
     import numpy as np
 
     height, width = frame.shape[:2]
     scale = height / 259
-    row, reach, step = round(height * RULE_ROW), max(1, round(scale)), max(2, round(3 * scale))
-    left, right = (round(width * (end + inset)) for end, inset in zip(RULE_ENDS, (0.012, -0.013), strict=True))
+    row, reach, step = round(height * at), max(1, round(scale)), max(2, round(3 * scale))
     if row - reach - step < 0 or row + reach + step >= height:
         return 0.0
-    grey = frame[row - reach - step:row + reach + step + 1, left:right].astype(np.int16).mean(axis=2)
+    strip = frame[row - reach - step:row + reach + step + 1]
+    grey = np.concatenate([strip[:, round(width * a):round(width * b)] for a, b in spans], axis=1)
+    grey = grey.astype(np.int16).mean(axis=2)
     return max(float((2 * grey[y] - grey[y - step] - grey[y + step] > 6).mean())
                for y in range(step, step + 2 * reach + 1))
 
@@ -145,6 +168,14 @@ def extends(older, newer):
     return (older[box] ^ newer[box]).sum() <= 0.1 * ink
 
 
+def replaced(older, newer):
+    """True if most of ``older``'s words are gone: another line, however short. Looks only at
+    the rows the line is printed on; what shines through the box elsewhere says nothing."""
+    rows = slice(round(older.shape[0] * 0.4), round(older.shape[0] * 0.66))
+    ink = older[rows].sum()
+    return bool((older[rows] & newer[rows]).sum() < 0.6 * ink) if ink else bool(newer[rows].any())
+
+
 class FrameGate:
     """Decide which samples deserve OCR.
 
@@ -160,6 +191,7 @@ class FrameGate:
         self.read = None
         self.glimpse = None
         self.serial = 0
+        self.fuller = False  # this sample shows the line read last, with a little more ink
 
     def reset(self):
         """Forget motion history, e.g. after the game was covered."""
@@ -171,7 +203,7 @@ class FrameGate:
         "glimpse" (read the previous sample: its line was replaced before it held still)
         or None."""
         still = change(mask, self.previous) < STILL
-        self.previous = mask
+        self.previous, self.fuller = mask, False
         if not still:
             return self._moving(mask)
         self.glimpse = None
@@ -180,11 +212,13 @@ class FrameGate:
             self.read = None
             return "clear" if cleared else None
         moved = change(mask, self.read)
-        if moved > NEW:
+        # One short line after another ("这是……", "完蛋了，是身体在报警！") stays below NEW.
+        if moved > NEW or (moved > RECHECK and replaced(self.read, mask)):
             self.serial, self.read = self.serial + 1, mask
             return "read"
         if moved > RECHECK and mask.sum() >= self.read.sum():  # settling or fading in, not fading out
             return "refresh"  # offered until refreshed() takes it
+        self.fuller = mask.sum() > self.read.sum()
         return None
 
     def _moving(self, mask):
@@ -216,21 +250,46 @@ class Subtitle:
 
 
 def normalize_name(name):
-    """OCR doubles or spaces the middle dot: 蒂玛··声波 / 蒂玛· 声波 → 蒂玛·声波."""
-    return _DOTS.sub("·", name.strip())
+    """OCR doubles or spaces the middle dot: 蒂玛··声波 / 蒂玛· 声波 → 蒂玛·声波. Someone not yet
+    introduced is "？？？" in the game and any mix of ? and ？ to OCR."""
+    name = _DOTS.sub("·", name.strip()).replace("?", "？")
+    return "？？？" if name and not name.strip("？") else name
 
 
 _ELLIPSIS = re.compile(r"(?:…+[.．]+|\.{2,}|。{2,}|…+|·{3,})")
 _LONE_DOT = re.compile(rf"(?<=[{_CJK}])[.．](?=[{_CJK}]|$)")
 _PUNCT = "，。！？、；：「」『』“”‘’（）…—,.!?;:"
-_DASH = re.compile(rf"(?:^|(?<=[{_PUNCT}]))一一|一一(?=$|[{_PUNCT}])")
+# "——" comes out as "一一". All 29 of them in 615 lines saved from the game were dashes, so it
+# stays 一一 only where the words say so: 唯一一次, 万一一个, 一一对应, 一一道来.
+_ONE_BY_ONE = ("对应|列举|列出|道来|说明|解释|介绍|告知|奉告|排查|检查|核对|验证|应验|击破|击败|解决|回答|作答|"
+               "答复|记下|记录|拜访|道别|告别|过目|清点|实现|兑现|细数|拆解|化解|转达|问候|归还|归位|呈现|浮现|"
+               "展示|展现|见证|破解|找回|回应|回复|满足|照办")
+_DASH = re.compile(rf"(?<![唯万统第逐之同专单均划合独如初其])一一(?!一|{_ONE_BY_ONE})|一-+|-+一|--+")
 
 
 def normalize_line(line):
     """OCR reads "……" as ".." / "..." / a lone "." after a Chinese character, and "——"
-    as "一一". Only rewrite 一一 at a line edge or next to punctuation: inside a sentence
-    it can be the word "one by one"."""
-    return _DASH.sub("——", _LONE_DOT.sub("……", _ELLIPSIS.sub("……", line)))
+    as "一一" (see ``_DASH``)."""
+    line = _DASH.sub("——", _LONE_DOT.sub("……", _ELLIPSIS.sub("……", line)))
+    line = re.sub(rf"^[.．·](?=[{_CJK}「])", "……", line)
+    return mend_brackets(re.sub(r"(?<=[」』】])2$", "？", line))
+
+
+def mend_brackets(line):
+    """OCR takes a small 」 for 】 and 「 for 【 or 『. A pair that does not match is 「」, and so
+    is a 【 or 】 left alone: the dialogue does not use them."""
+    chars, opened = list(line), []
+    if line.count("【") != line.count("】"):
+        chars = list(line.replace("【", "「").replace("】", "」"))
+        line = "".join(chars)
+    for i, char in enumerate(line):
+        if char in "「『【":
+            opened.append(i)
+        elif char in "」』】" and opened:
+            start = opened.pop()
+            if "「『【".index(line[start]) != "」』】".index(char):
+                chars[start], chars[i] = "「", "」"
+    return "".join(chars)
 
 
 def _join(parts):
@@ -284,7 +343,7 @@ def _rows(results, floor):
 def assemble(results, width, height, confidence=0.75, *, speaker_allowed=True):
     """Return (Subtitle, zoom_from_y). zoom_from_y is set when only a name was found."""
     floor = min(confidence, RELAXED)
-    every = _rows(results, floor)
+    every = _rows([r for r in results or [] if not _DISTANCE.fullmatch(str(r[1]).strip())], floor)
     if any(_KEY_LABEL.fullmatch(r["text"]) for r in every):
         return Subtitle(), None
     rows = [r for r in every
@@ -347,6 +406,10 @@ def meaningful(subtitle):
     rules out stray letters ("D") and reward numbers ("5000"). Narration of four
     characters or fewer with no punctuation is a UI label ("开始营业"), not a sentence."""
     if subtitle.speaker:
+        if not re.search(rf"[{_CJK}A-Za-z？?]", subtitle.speaker):
+            return False  # "10000" over "3315 20 1/8": the numbers of a fight
+        if re.fullmatch(rf"[{_CJK}]", subtitle.line.strip()):
+            return False  # the first character of a reveal; "嗯。" and "嗯……" have their marks
         return bool(_WORD.search(subtitle.line) or _PAUSE.fullmatch(subtitle.line.strip()))
     line = subtitle.line.strip()
     if len(line) <= 4 and not re.search(rf"[{_PUNCT}]", line):
@@ -410,11 +473,57 @@ def ellipsis_below(frame, top, size):
     return abs((xs[0] + xs[-1]) / 2 - width / 2) <= CENTRE_TOLERANCE * width
 
 
+def _finish(line, image, results):
+    """Put back the "……" or "——" that closes the line in the picture. OCR sometimes drops
+    them, and takes a lone "……" for "口": the words are all there but the tone is gone, and
+    the line looks cut off. In the game's font the dots are h/9 wide and
+    h/4.5 apart, h being the height of the text box; the dash is two bars that almost touch."""
+    import numpy as np
+
+    if not cut_off(line):
+        return line
+    ends = [box for box, text, _ in results or [] if str(text).strip()[-1:] == line[-1]]
+    if not ends:
+        return line
+    box = max(ends, key=lambda b: max(p[1] for p in b))
+    right, top, bottom = max(p[0] for p in box), int(min(p[1] for p in box)), int(max(p[1] for p in box))
+    size = bottom - top
+    left = max(0, int(right - 2.4 * size))
+    band = np.asarray(image[max(0, top):bottom, left:int(right + 2.4 * size)]).mean(axis=2) > 170
+    if band.sum() > 0.45 * band.size:
+        return line  # scenery as bright as the text
+    dots, bars, dashes, glyphs = [], [], [], []
+    for x, y, w, h, area in sorted(_blobs(band)):
+        if area > 1 and w <= 0.18 * size and h <= 0.18 * size:
+            dots.append((x, y))
+        elif w >= 0.5 * size and h <= 0.18 * size:
+            if bars and 0 <= x - bars[-1][1] <= 0.15 * size:
+                dashes.append(bars[-1][0])
+            bars.append((x, x + w))
+        elif w > 0.3 * size and h > 0.3 * size:
+            glyphs.append(x)
+    run = []  # the longest row of evenly spaced dots
+    for start in dots:
+        row = [start]
+        for dot in dots:
+            if 0.12 * size < dot[0] - row[-1][0] < 0.32 * size and abs(dot[1] - start[1]) <= 0.07 * size + 1:
+                row.append(dot)
+        run = max(run, row, key=len)
+    if len(run) >= 3 and not any(x > run[0][0] for x in glyphs):
+        # Alone, they come out as anything small: "口", "08000", "OD".
+        alone = len(line) <= 6 and not glyphs
+        return "……" if alone else line.rstrip(",，、·.．") + "……"
+    if dashes and not any(x > dashes[-1] for x in glyphs):
+        return line.rstrip("一-—") + "——"
+    return line
+
+
 def read_subtitle(frame, engine, confidence=0.75):
     """OCR one frame; a lone name triggers one 2× zoomed read of the area below it."""
     height, width = frame.shape[:2]
     results = engine(frame)[0]
     subtitle, zoom_from = assemble(results, width, height, confidence)
+    subtitle = Subtitle(subtitle.speaker, _finish(subtitle.line, frame, results))
     if zoom_from is not None and height - int(zoom_from) >= 16:
         import numpy as np
         from PIL import Image
@@ -423,9 +532,9 @@ def read_subtitle(frame, engine, confidence=0.75):
         # the 2× image stays under the detector's size limit instead of being shrunk back.
         below = Image.fromarray(np.ascontiguousarray(frame[int(zoom_from):, width // 4: width - width // 4]))
         big = np.asarray(below.resize((below.width * 2, below.height * 2), Image.Resampling.BICUBIC))
-        line, _ = assemble(engine(big)[0], big.shape[1], big.shape[0], RELAXED,
-                           speaker_allowed=False)
-        subtitle = Subtitle(subtitle.speaker, line.line)
+        zoomed = engine(big)[0]
+        line, _ = assemble(zoomed, big.shape[1], big.shape[0], RELAXED, speaker_allowed=False)
+        subtitle = Subtitle(subtitle.speaker, _finish(line.line, big, zoomed))
         if not line.line:
             name = max((box for box, _, _ in results or [] if max(p[1] for p in box) == zoom_from),
                        key=lambda box: max(p[1] for p in box) - min(p[1] for p in box), default=None)
@@ -509,7 +618,9 @@ def _blocks(boxes, size):
 
 
 HOLD = 1.5  # seconds a line must stay unextended before it is saved
-CONTINUE_HOLD = 6.0  # a page that stops mid-sentence waits this long for its second page
+# A line that stops mid-sentence waits this long for the rest of it, or for its second page.
+# Half a line in the story stays there; a whole one without punctuation is only shown later.
+CONTINUE_HOLD = 6.0
 MIN_PAGE = 16  # pages break long lines; a shorter unpunctuated line is a whole line
 _FINAL = "。！？!?.…~～♪」』”\"）)】"
 _PARTICLES = "吧呢吗啊呀哦嘛啦哈哇呗噢喔咯哟啵了"
@@ -549,9 +660,9 @@ class LineCommitter:
 
     A read becomes pending; a longer read that extends it (a paused typewriter
     reveal) replaces it. The pending line is saved when the next line arrives, the
-    text box clears (``clear``), or it has held for ``HOLD`` seconds. A page that
-    stops mid-sentence waits up to ``CONTINUE_HOLD`` for the same speaker's next page
-    and is saved together with it, as one line. Re-reads of the line just saved are
+    text box clears (``clear``), or it has held for ``HOLD`` seconds. A line that
+    stops mid-sentence waits up to ``CONTINUE_HOLD``; the same speaker's next page
+    is saved together with it, as one line. Re-reads of the line just saved are
     dropped until the box clears, so a lingering subtitle is saved once.
     """
 
@@ -586,7 +697,7 @@ class LineCommitter:
                 head = self.pending.line[:len(self.pending.line) - len(self.page.line)]
                 self.pending, self.page, self.since = Subtitle(name, head + subtitle.line), subtitle, now
                 return None
-            if _similar(subtitle.text, self.page.text) or _similar(subtitle.text, self.pending.text):
+            if any(_same_line(subtitle.text, old) for old in (self.page.text, self.pending.text)):
                 return None
             if (name == self.pending.speaker and _unfinished(self.pending.line)
                     and len(self.page.line) >= MIN_PAGE and now - self.since <= CONTINUE_HOLD):
@@ -594,15 +705,19 @@ class LineCommitter:
                 self.page, self.since = subtitle, now
                 return None
         done = self.flush()
-        if not (_similar(subtitle.text, self.last) or _similar(subtitle.text, self.last_page)):
+        if not any(_same_line(subtitle.text, old) for old in (self.last, self.last_page)):
             self.pending, self.page, self.since = subtitle, subtitle, now
         return done
+
+    def half(self, now):
+        """The pending line has held still, about to be saved, and stops mid-sentence."""
+        return bool(self.pending) and cut_off(self.pending.line) and now - self.since >= HOLD
 
     def due(self, now):
         """Save the pending line once it has held still long enough."""
         if not self.pending:
             return None
-        hold = CONTINUE_HOLD if _unfinished(self.pending.line) and len(self.page.line) >= MIN_PAGE else HOLD
+        hold = CONTINUE_HOLD if _unfinished(self.pending.line) else HOLD
         return self.flush() if now - self.since >= hold else None
 
     def flush(self):
@@ -617,6 +732,15 @@ def _similar(a, b, threshold=0.88):
     from difflib import SequenceMatcher
 
     return a == b or (bool(a and b) and SequenceMatcher(None, a, b).ratio() >= threshold)
+
+
+def _same_line(new, old):
+    """``new`` is the line ``old`` read again: its brackets and dots come out differently every
+    time (one short line was saved four times), and a line fading out loses its end."""
+    if _similar(new, old):
+        return True
+    new, old = ("".join(_WORD.findall(text)) for text in (new, old))
+    return len(new) >= 4 and (_similar(new, old) or old.startswith(new))
 
 
 # ------------------------------------------------------------------ offline replay

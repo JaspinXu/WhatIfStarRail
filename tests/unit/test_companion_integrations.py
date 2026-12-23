@@ -279,6 +279,30 @@ def test_a_dialogue_is_known_by_its_hairline(tmp_path):
     assert seen == [False, True, True, True, False]  # a camera cut hides the line for up to 2.8 s
 
 
+def test_scenery_rushing_past_is_not_read(tmp_path, monkeypatch):
+    # Every sample of a moving scene looks like a line replaced before it held still.
+    monkeypatch.setattr("astral_agents.subtitles.HOLD", .3)
+    reads, frames, talk = [], [], dialogue()
+    talk[106:130, 500:900] = 255
+    for n in range(8):  # bright shapes that never hold still
+        scene = np.zeros((259, 1459, 3), np.uint8)
+        scene[40:200, 150 * n:150 * n + 140] = 250
+        frames.append(scene)
+    script = [talk] * 3 + frames + [talk] * 3
+
+    def read(image):
+        reads.append(bool(dialogue_rule(image) > .75))
+        return LINES[1]
+
+    service = CaptureService(tmp_path / "scenery.sqlite", lambda: script.pop(0) if len(script) > 1 else script[0], read)
+    try:
+        service.start(fast_profile())
+        assert wait_until(lambda: len(script) == 1 and service.status()["saved"])
+        assert reads and all(reads)
+    finally:
+        service.close()
+
+
 def test_capture_says_when_a_dialogue_is_on_screen(tmp_path):
     service = CaptureService(tmp_path / "dialogue.sqlite", dialogue, lambda image: Subtitle())
     try:
@@ -336,6 +360,32 @@ def test_a_fuller_frame_replaces_its_half_line_while_it_waits_for_ocr(tmp_path, 
         service.start(fast_profile())
         assert wait_until(lambda: service.status()["saved"] == 3), [n["content"] for n in service.store.nodes()]
         assert [n["content"] for n in service.store.nodes()] == [said[n].text for n in (1, 5, 2)]
+    finally:
+        service.close()
+
+
+@pytest.mark.parametrize("wait", [True, False])
+def test_the_last_characters_are_looked_at_before_half_a_line_is_saved(tmp_path, monkeypatch, wait):
+    # Second live playtest: "冒充「神明」。" stood on screen for five seconds and "冒充「" was saved,
+    # because the last characters moved the mask by less than RECHECK. Read once more when the
+    # line is about to be saved, or when the player clicks on before that.
+    monkeypatch.setattr("astral_agents.subtitles.HOLD", .6)
+    said = {1: LINES[1], 4: Subtitle("三月七", "它们竟也能冒充「"), 5: Subtitle("三月七", "它们竟也能冒充「神明」。"), 2: LINES[2]}
+    full = typed(5, 50)
+    full[20:22, 60:62] = 255  # one more lit pixel of the mask: 0.1%
+    script = [typed(1, 24)] * 2 + [typed(4, 50)] * 3 + [full] * (12 if wait else 2) + [typed(2, 90)]
+    reads = []
+
+    def read(image):
+        reads.append(int(image[0, 0, 0]))
+        return said[reads[-1]]
+
+    service = CaptureService(tmp_path / "tail.sqlite", lambda: script.pop(0) if len(script) > 1 else script[0], read)
+    try:
+        service.start(fast_profile())
+        assert wait_until(lambda: service.status()["saved"] == 3), [n["content"] for n in service.store.nodes()]
+        assert [n["content"] for n in service.store.nodes()] == [said[n].text for n in (1, 5, 2)]
+        assert reads == [1, 4, 5, 2]  # one extra look, and only for the line that stopped short
     finally:
         service.close()
 
