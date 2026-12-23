@@ -12,7 +12,7 @@
 <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white" alt="Python 3.11+">
 <img src="https://img.shields.io/badge/Windows-悬浮助手-0078D4?logo=windows&logoColor=white" alt="Windows overlay">
 <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue" alt="MIT License"></a>
-<a href="https://github.com/JaspinXu/WhatIfStarRail/stargazers"><img src="https://img.shields.io/github/stars/JaspinXu/WhatIfStarRail?style=flat&logo=github&label=Stars&color=E9C46A" alt="GitHub stars"></a>
+<a href="https://github.com/JaspinXu/WhatIfStarRail"><img src="https://img.shields.io/github/stars/JaspinXu/WhatIfStarRail?style=flat&logo=github&label=Stars&color=E9C46A" alt="GitHub stars"></a>
 </p>
 
 <a href="#快速开始"><b>快速开始</b></a> ·
