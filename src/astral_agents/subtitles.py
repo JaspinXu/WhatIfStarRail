@@ -155,6 +155,56 @@ def words_mask(frame):
     return kept, rows
 
 
+# Rows of a cut-scene's captions in ``screen_owner.CAPTION_BOX``: the upper of two lines, and
+# the lower one, which is always there. The game centres them within 1% of the width.
+CAPTION_LINES, CAPTION_CENTRE = ((0.04, 0.455), (0.455, 0.90)), 0.02
+
+
+def caption(strip, shape):
+    """A cut-scene's caption as a frame of ``shape`` (the dialogue box's): the text where a
+    dialogue prints its line, black everywhere else. None when the strip shows no caption:
+    white, centred, as tall as a line of text. A fight puts its numbers in the same rows, but
+    left and right; the scene behind is dimmed so that its moving lights are not taken for text."""
+    import numpy as np
+    from PIL import Image, ImageFilter
+
+    height, width = strip.shape[:2]
+    ink = strip.min(axis=2) > 205
+    lines = [(round(height * a), round(height * b)) for a, b in CAPTION_LINES]
+    found = [_centred(ink[top:bottom]) for top, bottom in lines]
+    if not found[1]:
+        return None
+    frame = np.zeros((*shape[:2], 3), np.uint8)
+    top = round(shape[0] * 0.45)
+    if shape[1] != width or top + height > shape[0]:
+        return None
+    for (first, last), cols in zip(lines, found, strict=True):
+        if cols:
+            part = (slice(first, last), slice(max(0, cols[0] - 8), cols[1] + 9))
+            near = np.asarray(Image.fromarray(ink[part]).convert("L").filter(ImageFilter.MaxFilter(5))) > 0
+            frame[top:top + height][part] = np.where(near[..., None], strip[part], strip[part] // 3)
+    return frame
+
+
+def _centred(ink):
+    """First and last column of the line of text across the middle, or None."""
+    import numpy as np
+
+    tall, width = ink.shape
+    cols = np.flatnonzero(ink.any(axis=0))
+    if not cols.size:
+        return None
+    # Words stand closer together than a line is tall; a light further off is not part of them.
+    for run in np.split(cols, np.flatnonzero(np.diff(cols) > tall) + 1):
+        first, last = int(run[0]), int(run[-1])
+        if abs((first + last) / 2 / width - 0.5) > CAPTION_CENTRE or last - first < 1.5 * tall:
+            continue
+        rows = np.flatnonzero(ink[:, first:last + 1].any(axis=1))
+        if rows[-1] - rows[0] >= 0.5 * tall and 0.03 < ink[:, first:last + 1].mean() < 0.45:
+            return first, last
+    return None
+
+
 def _part(image, rows, cols):
     height, width = image.shape[:2]
     return (slice(round(height * rows[0]), round(height * rows[1])),
@@ -581,8 +631,11 @@ def read_subtitle(frame, engine, confidence=0.75):
     height, width = frame.shape[:2]
     results = engine(frame)[0]
     found = layout(frame)
+    # Black where names stand, and nothing read there (a ``caption``): nobody is named.
+    top = round(NAME_ZONE * height)
+    named = bool(frame[:top].any()) or any(min(p[1] for p in row[0]) < top for row in results or [])
     subtitle, zoom_from = (assemble_placed(results, width, height, found) if found
-                           else assemble(results, width, height, confidence))
+                           else assemble(results, width, height, confidence, speaker_allowed=named))
     subtitle = Subtitle(subtitle.speaker, _finish(subtitle.line, frame, results))
     if zoom_from is not None and height - int(zoom_from) >= 16:
         import numpy as np

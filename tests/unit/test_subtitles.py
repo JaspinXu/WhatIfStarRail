@@ -7,6 +7,7 @@ from astral_agents.subtitles import (
     Subtitle,
     assemble,
     canonical_speaker,
+    caption,
     meaningful,
     normalize_line,
     normalize_name,
@@ -490,6 +491,46 @@ def scene():
     for x in (704, 730):
         frame[108:130, x:x + 20] = 245
     return frame
+
+
+def caption_strip(words=((800, 0.68),), scene=60, height=76):
+    """The strip a cut-scene prints its captions in: (width, middle row) of each centred line."""
+    strip = np.full((height, W, 3), scene, np.uint8)
+    for width, row in words:
+        for x in range(round(W / 2 - width / 2), round(W / 2 + width / 2), 30):  # 26 px letters, thin strokes
+            for stroke in (0, 11, 23):
+                strip[round(height * row) - 13:round(height * row) + 13, x + stroke:x + stroke + 3] = 250
+    return strip
+
+
+def test_a_cut_scene_caption_is_moved_to_where_lines_are_read():
+    one = caption(caption_strip(), (H, W, 3))
+    assert one.shape == (H, W, 3) and one.max() == 250
+    assert not one[:round(.4 * H)].any(), "nothing where a name stands"
+    two = caption(caption_strip(((1100, .25), (160, .68))), (H, W, 3))
+    assert (two == 250).sum() > (one == 250).sum() and two[round(.45 * H) + 19].any()
+    gate = FrameGate()  # the scene moves behind it, the caption is read once
+    frames = [caption(caption_strip(scene=scene), (H, W, 3)) for scene in (60, 110, 170, 90)]
+    assert [gate.check(*words_mask(frame)) for frame in frames] == [None, "read", None, None]
+
+
+def test_what_else_shows_in_those_rows_is_no_caption():
+    shape = (H, W, 3)
+    assert caption(caption_strip(()), shape) is None
+    assert caption(caption_strip(((25, .68),)), shape) is None  # an icon
+    assert caption(np.roll(caption_strip(), 90, axis=1), shape) is None  # off centre: health, skill points
+    assert caption(caption_strip(scene=240), shape) is None  # a white flash
+    assert caption(caption_strip(((1100, .25),)), shape) is None  # only the upper row: not where one line goes
+    lights = caption_strip()
+    lights[40:60, 40:60] = lights[45:70, 1300:1330] = 255  # sparks at the sides
+    assert caption(lights, shape) is not None
+
+
+def test_a_caption_of_two_lines_has_no_speaker():
+    # "你是……" under a longer line, or a short first line, must not turn into a name and its line.
+    results = [box("再见了，拉格沃克。", .50, .53, .20, 34), box("记得要给我们写信啊。", .50, .63, .22, 28)]
+    frame = caption(caption_strip(((300, .25), (320, .68))), (H, W, 3))
+    assert read_subtitle(frame, lambda image: (results, None)) == Subtitle("", "再见了，拉格沃克。记得要给我们写信啊。")
 
 
 def test_what_moves_behind_the_words_is_not_a_new_line():

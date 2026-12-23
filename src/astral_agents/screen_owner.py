@@ -101,14 +101,22 @@ def covering_program(
 # the box the player framed by hand on 1920x1080 was (230, 756, 1459, 259). A wider
 # window keeps the dialogue in its middle 16:9; height always counts in full.
 SUBTITLE_BOX = (0.12, 0.70, 0.76, 0.24)
+# Cut-scenes print their captions lower, across the bottom edge of that box: one line at rows
+# 0.922-0.953, or two from 0.893 (20 screens of the second live playtest).
+CAPTION_BOX = (0.12, 0.89, 0.76, 0.07)
 
 
-def subtitle_region(window: Region) -> Region:
+def caption_region(window: Region) -> Region:
+    """Where a cut-scene prints its captions."""
+    return subtitle_region(window, CAPTION_BOX)
+
+
+def subtitle_region(window: Region, box=SUBTITLE_BOX) -> Region:
     """The subtitle box inside the game's client area (physical pixels)."""
     width, height = window["width"], window["height"]
     view = min(width, round(height * 16 / 9))
     left = window["left"] + (width - view) // 2
-    x, y, w, h = SUBTITLE_BOX
+    x, y, w, h = box
     return {"left": left + round(view * x), "top": window["top"] + round(height * y),
             "width": round(view * w), "height": round(height * h)}
 

@@ -13,16 +13,23 @@ from uuid import uuid4
 from astral_agents.choices import ChoiceWatch, ScreenChoices, pick, player_name
 from astral_agents.companion import StoryStore, refresh_recaps
 from astral_agents.companion_models import CaptureProfile, IngestEvent
-from astral_agents.screen_owner import covering_program, game_window, subtitle_region
+from astral_agents.screen_owner import (
+    caption_region,
+    covering_program,
+    game_window,
+    subtitle_region,
+)
 from astral_agents.subtitles import (
     RECHECKS,
     RULED,
     FrameGate,
     LineCommitter,
+    caption,
     cut_off,
     dialogue_rule,
     extends,
     grab,
+    layout,
     ocr_engine,
     read_subtitle,
     spoken,
@@ -144,11 +151,12 @@ class CaptureService:
     """
 
     def __init__(self, database: Path, grab_frame=None, read_frame=None, region_blocker=None, owner="工作室",
-                 choices=None, locate_game=None):
+                 choices=None, locate_game=None, grab_caption=None):
         self.store = StoryStore(database)
         self.owner = owner
         self._process_lock = ProcessLock(Path(f"{database}.capture.lock"))
         self._grab = grab_frame
+        self._grab_caption = grab_caption  # the strip under it where cut-scenes print their captions
         self._read = read_frame
         # The dialogue options: the real screen unless tests pass their own (see ScreenChoices).
         self._choices = choices
@@ -270,10 +278,14 @@ class CaptureService:
                 choices = self._choices
                 if choices is None and profile.choices and not self._grab and region:
                     choices = ScreenChoices(region, engine, window)
-                return (self._grab or (lambda: grab(region))), choices, (ChoiceWatch(choices.layout) if choices else None)
+                below = self._grab_caption
+                if window and not self._grab:
+                    below = below or (lambda: grab(caption_region(window)))
+                return ((self._grab or (lambda: grab(region))), below, choices,
+                        ChoiceWatch(choices.layout) if choices else None)
 
             region, window = self.where(profile)
-            grab_frame, choices, watch = bind(region, window)
+            grab_frame, below, choices, watch = bind(region, window)
             looked = time.monotonic()
             with self._lock:
                 self._live = (committer, profile, timeline)
@@ -294,7 +306,7 @@ class CaptureService:
                     found, found_window = self.where(profile)
                     if found != region:
                         region, window = found, found_window
-                        grab_frame, choices, watch = bind(region, window)
+                        grab_frame, below, choices, watch = bind(region, window)
                         gate.reset()
                         last = self._fuller = None
                 if region is None:  # the game is not open (or minimised) yet
@@ -338,6 +350,7 @@ class CaptureService:
                     self._stop.wait(profile.interval)
                     continue
                 failing = None
+                frame = self._with_caption(frame, below, window, games)
                 mask, rows = words_mask(frame)
                 serial, decision = gate.serial, gate.check(mask, rows)
                 seen = time.monotonic()
@@ -406,6 +419,20 @@ class CaptureService:
                     else:
                         self._status.update(state="stopped", backlog=0)
                     self._process_lock.release()
+
+    def _with_caption(self, frame, below, window, games):
+        """The box as grabbed, or in its place the caption a cut-scene prints across its lower
+        edge. An extra: whatever goes wrong down there leaves the dialogue as it is."""
+        if below is None or layout(frame):
+            return frame
+        try:
+            found = caption(below(), frame.shape)
+            if found is not None and window and self._region_blocker and self._region_blocker(
+                    caption_region(window), games):
+                return frame  # something else covers that strip
+        except Exception:
+            return frame
+        return frame if found is None else found
 
     def _read_loop(self, frames, read, committer, profile, timeline, failed, choices=None):
         """OCR queued frames in order; save lines as the committer releases them. After

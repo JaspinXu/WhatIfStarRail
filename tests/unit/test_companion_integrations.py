@@ -10,7 +10,7 @@ from astral_agents.capture_service import CaptureService, replay_session
 from astral_agents.companion import StoryStore
 from astral_agents.companion_models import CaptureProfile, CharacterCard, IngestEvent
 from astral_agents.screen_owner import covering_program, probe_points, region_owners
-from astral_agents.subtitles import Subtitle, dialogue_rule, extends
+from astral_agents.subtitles import Subtitle, dialogue_rule, extends, layout
 
 
 def event(**overrides):
@@ -714,6 +714,41 @@ def test_capture_waits_for_the_game_window_and_follows_it(tmp_path):
     # A profile framed by hand never asks where the window is.
     manual = CaptureProfile(left=10, top=20, width=800, height=200, auto=False)
     assert service.where(manual) == (manual.region(), None)
+
+
+def test_a_cut_scene_caption_below_the_box_is_saved_and_dialogue_comes_first(tmp_path):
+    from test_subtitles import caption_strip, scene
+
+    shown = {"box": np.full((259, 1459, 3), 40, np.uint8), "strip": caption_strip()}
+    service = CaptureService(tmp_path / "caption.sqlite", lambda: shown["box"],
+                             lambda frame: (LINES[2] if layout(frame) else  # a caption stands alone on black
+                                            LINES[3] if frame.any(axis=2).mean() < .5 else Subtitle()),
+                             grab_caption=lambda: shown["strip"])
+    saved = lambda: [node["content"] for node in service.store.nodes()]  # noqa: E731
+    try:
+        service.start(fast_profile())
+        assert wait_until(lambda: LINES[3].text in saved()), service.status()
+        shown["box"] = scene()  # a dialogue: the strip is not looked at, whatever it shows
+        assert wait_until(lambda: LINES[2].text in saved()), service.status()
+        assert saved() == [LINES[3].text, LINES[2].text]
+    finally:
+        service.close()
+
+    def broken():
+        raise OSError("BitBlt")
+
+    dark = np.zeros((259, 1459, 3), np.uint8)
+    assert service._with_caption(dark, broken, None, []) is dark  # an extra: never an error
+
+
+def test_a_window_over_the_caption_strip_is_not_read(tmp_path):
+    from test_subtitles import caption_strip
+
+    window, box = {"left": 0, "top": 0, "width": 1920, "height": 1080}, np.full((259, 1459, 3), 40, np.uint8)
+    for owner in ("chrome.exe", None):
+        service = CaptureService(tmp_path / f"{owner}.sqlite", lambda: box, lambda frame: Subtitle(),
+                                 region_blocker=lambda region, games, owner=owner: owner)
+        assert (service._with_caption(box, caption_strip, window, ["StarRail.exe"]) is box) == bool(owner)
 
 
 def test_capture_errors_tell_the_player_what_to_do():
