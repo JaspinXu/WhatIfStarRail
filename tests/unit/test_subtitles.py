@@ -15,6 +15,7 @@ from astral_agents.subtitles import (
     replay_changes,
     spoken,
     text_mask,
+    words_mask,
 )
 
 W, H = 1459, 259  # the capture strip measured in the live playtest
@@ -400,6 +401,8 @@ def test_a_lone_ellipsis_is_not_a_character():
     ("说清楚，你是谁一一你想要什么？", "说清楚，你是谁——你想要什么？"),
     ("这副玩具的力量只怕十不存一一一不过够用了。", "这副玩具的力量只怕十不存一——不过够用了。"),
     ("一，二，三一-", "一，二，三——"),
+    ("扫描中—一监测到未知访客。", "扫描中——监测到未知访客。"),
+    ("「收容所」.这名字怪吓人的！", "「收容所」……这名字怪吓人的！"),
     ("这是唯一一次机会，别一一道来了。", "这是唯一一次机会，别一一道来了。"),
 ])
 def test_brackets_and_marks_are_mended(raw, clean):
@@ -477,3 +480,72 @@ def test_people_talking_while_walking_have_a_shorter_line():
     assert spoken(frame) == 0
     frame[33, 364:648] = frame[33, 812:1095] = 120
     assert spoken(frame) > .9
+
+
+def scene():
+    """A standing dialogue: its hairline, a gold name and two characters of the line."""
+    frame = np.full((H, W, 3), 40, np.uint8)
+    frame[93, 26:1434] = 110
+    frame[52:78, 700:726] = frame[52:78, 734:760] = (150, 190, 255)  # BGR
+    for x in (704, 730):
+        frame[108:130, x:x + 20] = 245
+    return frame
+
+
+def test_what_moves_behind_the_words_is_not_a_new_line():
+    # Second live playtest: 56% of the OCR in the busiest ten minutes read the line on screen
+    # again, and lines clicked through quickly were saved up to 29 s late.
+    frames = [scene() for _ in range(4)]
+    for n, frame in enumerate(frames):  # a bright floor rising, a light passing over the name
+        frame[230 - 10 * n:] = 230
+        frame[:30, 300 * n:300 * n + 300] = 230
+    gate = FrameGate()
+    assert [gate.check(*words_mask(frame)) for frame in frames] == [None, "read", None, None]
+
+
+def test_a_name_ocr_missed_is_read_from_its_own_place():
+    # "三月七" over her own skirt, and "？？？", came out as lines nobody spoke.
+    calls = []
+
+    def engine(image):
+        calls.append(image.shape)
+        return ([box("我们这次，可得多加小心啊。", .50, .46, .40, 31)] if len(calls) == 1
+                else [box("???", .5, .5, .1, 60, .74)], None)
+
+    assert read_subtitle(scene(), engine) == Subtitle("？？？", "我们这次，可得多加小心啊。")
+    assert len(calls) == 2 and calls[1][0] < H  # only the name, not the box again
+    calls.clear()
+    plain = np.zeros((H, W, 3), np.uint8)  # narration on black has no name to look for
+    assert read_subtitle(plain, engine).speaker == "" and len(calls) == 1
+
+
+def test_a_full_stop_that_came_last_is_added_to_the_line():
+    committer = LineCommitter()
+    committer.offer(Subtitle("丹恒", "无论如何，先尽量配合他吧"), 0)
+    assert committer.offer(Subtitle("丹恒", "论如何，先尽量配合他吧。"), 1) is None
+    assert committer.due(2).line == "无论如何，先尽量配合他吧。"
+
+
+def test_a_line_said_while_walking_is_not_taken_for_a_name():
+    # It is printed where a standing dialogue has its name, and OCR had missed the name.
+    frame = np.full((H, W, 3), 60, np.uint8)
+    frame[33, 364:648] = frame[33, 812:1095] = 120
+    reads = iter([[box("前面的路，断了？", .4976, .297, .138, 30), box("停止追踪", .90, .30, .07, 32)],
+                  [box("三月七", .5, .5, .3, 60)]])
+    assert read_subtitle(frame, lambda image: (next(reads), None)) == Subtitle("三月七", "前面的路，断了？")
+
+
+def test_a_faint_pair_in_the_right_places_is_a_line():
+    results = [box("???", 724 / W, 66 / H, 99 / W, 38, .64), box("你是....", 730 / W, 119 / H, 101 / W, 38, .65)]
+    assert read_subtitle(scene(), lambda image: (results, None)) == Subtitle("？？？", "你是……")
+    # A long line in two pieces is one line; a choice on the right is not part of it.
+    results = [box("姬子", .5, .25, .04, 38), box("先讨论到这吧。", .40, .46, .20, 30),
+               box("信息有限。", .58, .46, .14, 30), box("好的。", .85, .60, .06, 30)]
+    assert read_subtitle(scene(), lambda image: (results, None)) == Subtitle("姬子", "先讨论到这吧。信息有限。")
+    results[2] = box("信息有限。", .68, .46, .14, 30)  # a golden word between them went unread
+    assert read_subtitle(scene(), lambda image: (results, None)).line == "先讨论到这吧。信息有限。"
+
+
+def test_a_panel_with_a_rule_of_its_own_is_not_a_dialogue():
+    reads = iter([[box("奖励预览", .29, .46, .06, 27), box("40", .60, .46, .02, 27)], []])
+    assert read_subtitle(scene(), lambda image: (next(reads), None)) == Subtitle()

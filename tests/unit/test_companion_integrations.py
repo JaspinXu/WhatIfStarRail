@@ -332,8 +332,13 @@ def test_lines_clicked_through_faster_than_ocr_are_all_saved(tmp_path, monkeypat
 
 
 def typed(marker, width):
+    """A line as wide as it is typed out (4 and 5 are the same one). Each line has a gap of its
+    own, as glyphs do: without it a longer line contained the one before it, which was then
+    skipped as a half-typed frame whenever the machine stalled for 0.2 s."""
     image = np.zeros((40, 100, 3), np.uint8)
     image[10:30, :width] = 255
+    gap = {1: 4, 4: 14, 5: 14}.get(marker, 30)
+    image[10:30, gap:gap + 8] = 0
     image[0, 0] = marker
     return image
 

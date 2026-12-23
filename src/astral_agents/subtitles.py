@@ -122,11 +122,43 @@ RULE_ROW, RULE_ENDS = 0.359, (0.018, 0.983)
 # People talking while the player walks get a shorter line, level with the name, which stands
 # in its gap (51 of 53 such frames of the second live playtest).
 WALK_ROW, WALK_SPANS = 0.129, ((0.254, 0.384), (0.617, 0.747))
+RULED = 0.75  # a dialogue is on screen from this share of its hairline
+# Where each layout prints: rows of the name (always centred), rows and columns of the line.
+STAND_TEXT, WALK_TEXT, NAME_COLS = (0.385, 0.72), (0.22, 0.60), (0.3, 0.7)
+STAND, WALK = ((0.15, 0.345), STAND_TEXT, (0, 1)), ((0.05, 0.21), WALK_TEXT, (0.24, 0.76))
 
 
 def dialogue_rule(frame):
     """Share of that hairline that is there, 0 to 1: brighter than what is just above and below."""
     return _hairline(frame, RULE_ROW, ((RULE_ENDS[0] + 0.012, RULE_ENDS[1] - 0.013),))
+
+
+def layout(frame):
+    """STAND or WALK if a dialogue's hairline is there, else None."""
+    if dialogue_rule(frame) > RULED:
+        return STAND
+    return WALK if _hairline(frame, WALK_ROW, WALK_SPANS) > RULED else None
+
+
+def words_mask(frame):
+    """``text_mask`` of only the name and the line, once a dialogue shows where they are, and
+    the rows of the line. A bright coat or a light moving behind the words is not a new line:
+    more than half of the OCR in the second live playtest read the same line again for that."""
+    mask = text_mask(frame)
+    found = layout(frame)
+    if not found:
+        return mask, STAND_TEXT
+    name, rows, cols = found
+    kept = mask & False
+    for part in (_part(mask, name, NAME_COLS), _part(mask, rows, cols)):
+        kept[part] = mask[part]
+    return kept, rows
+
+
+def _part(image, rows, cols):
+    height, width = image.shape[:2]
+    return (slice(round(height * rows[0]), round(height * rows[1])),
+            slice(round(width * cols[0]), round(width * cols[1])))
 
 
 def spoken(frame):
@@ -168,10 +200,10 @@ def extends(older, newer):
     return (older[box] ^ newer[box]).sum() <= 0.1 * ink
 
 
-def replaced(older, newer):
+def replaced(older, newer, rows=STAND_TEXT):
     """True if most of ``older``'s words are gone: another line, however short. Looks only at
     the rows the line is printed on; what shines through the box elsewhere says nothing."""
-    rows = slice(round(older.shape[0] * 0.4), round(older.shape[0] * 0.66))
+    rows = slice(*(round(older.shape[0] * row) for row in rows))
     ink = older[rows].sum()
     return bool((older[rows] & newer[rows]).sum() < 0.6 * ink) if ink else bool(newer[rows].any())
 
@@ -197,11 +229,11 @@ class FrameGate:
         """Forget motion history, e.g. after the game was covered."""
         self.previous = self.glimpse = None
 
-    def check(self, mask):
+    def check(self, mask, rows=STAND_TEXT):
         """Return "read", "clear" (the text box is gone), "refresh" (the same line settled a
         little differently: a fuller frame for a read that may still wait in the queue),
         "glimpse" (read the previous sample: its line was replaced before it held still)
-        or None."""
+        or None. ``rows``: where the line is printed (see ``words_mask``)."""
         still = change(mask, self.previous) < STILL
         self.previous, self.fuller = mask, False
         if not still:
@@ -213,7 +245,7 @@ class FrameGate:
             return "clear" if cleared else None
         moved = change(mask, self.read)
         # One short line after another ("这是……", "完蛋了，是身体在报警！") stays below NEW.
-        if moved > NEW or (moved > RECHECK and replaced(self.read, mask)):
+        if moved > NEW or (moved > RECHECK and replaced(self.read, mask, rows)):
             self.serial, self.read = self.serial + 1, mask
             return "read"
         if moved > RECHECK and mask.sum() >= self.read.sum():  # settling or fading in, not fading out
@@ -257,14 +289,14 @@ def normalize_name(name):
 
 
 _ELLIPSIS = re.compile(r"(?:…+[.．]+|\.{2,}|。{2,}|…+|·{3,})")
-_LONE_DOT = re.compile(rf"(?<=[{_CJK}])[.．](?=[{_CJK}]|$)")
+_LONE_DOT = re.compile(rf"(?<=[{_CJK}」』])[.．](?=[{_CJK}]|$)")
 _PUNCT = "，。！？、；：「」『』“”‘’（）…—,.!?;:"
 # "——" comes out as "一一". All 29 of them in 615 lines saved from the game were dashes, so it
 # stays 一一 only where the words say so: 唯一一次, 万一一个, 一一对应, 一一道来.
 _ONE_BY_ONE = ("对应|列举|列出|道来|说明|解释|介绍|告知|奉告|排查|检查|核对|验证|应验|击破|击败|解决|回答|作答|"
                "答复|记下|记录|拜访|道别|告别|过目|清点|实现|兑现|细数|拆解|化解|转达|问候|归还|归位|呈现|浮现|"
                "展示|展现|见证|破解|找回|回应|回复|满足|照办")
-_DASH = re.compile(rf"(?<![唯万统第逐之同专单均划合独如初其])一一(?!一|{_ONE_BY_ONE})|一-+|-+一|--+")
+_DASH = re.compile(rf"(?<![唯万统第逐之同专单均划合独如初其])一一(?!一|{_ONE_BY_ONE})|一-+|-+一|--+|一—(?!—)|(?<!—)—一")
 
 
 def normalize_line(line):
@@ -375,6 +407,32 @@ def assemble(results, width, height, confidence=0.75, *, speaker_allowed=True):
             # A lone name in the upper part: the line is not shown yet, or too small to detect.
             return Subtitle(normalize_name(first["text"]), ""), first["bottom"]
     return Subtitle("", _join([r["text"] for r in sure])), None
+
+
+def assemble_placed(results, width, height, found):
+    """``assemble`` for a known layout (see ``layout``): the name and the line are where the
+    game prints them, so nothing is guessed from size or centring, and being there is worth
+    more than OCR's confidence. Walking, a line whose name was missed used to pass for the
+    name ("前面的路，断了？" at 0.99 was dropped); a short pair at 0.65 was dropped too."""
+    (rows, text_rows, cols), names, lines = found, [], []
+    for box, text, score in results or []:
+        text, middle = str(text).strip(), sum(p[1] for p in box) / len(box) / height
+        left, right = min(p[0] for p in box) / width, max(p[0] for p in box) / width
+        if not text or float(score) < RELAXED or _DISTANCE.fullmatch(text) or _KEY_LABEL.fullmatch(text):
+            continue
+        if rows[0] <= middle <= rows[1] and NAME_COLS[0] <= (left + right) / 2 <= NAME_COLS[1]:
+            names += [(box, text)] if float(score) >= FAINT_NAME else []
+        elif text_rows[0] <= middle <= text_rows[1] and cols[0] <= left and right <= cols[1]:
+            lines.append((box, text, score))
+    name = normalize_name("".join(text for _, text in sorted(names, key=lambda n: n[0][0][0])))
+    # Lines are centred and print from the left: a row with nothing left of the middle is UI.
+    pieces = _rows(lines, RELAXED)
+    starts = [piece for piece in pieces if piece["x0"] <= width / 2]
+    line = _join([piece["text"] for piece in pieces
+                  if any(abs(piece["middle"] - s["middle"]) < s["height"] / 2 for s in starts)])
+    if line:
+        return Subtitle(name, line), None
+    return Subtitle(name, ""), max((p[1] for box, _ in names for p in box), default=height * (found[0][0] + 0.18))
 
 
 def canonical_speaker(name, known, threshold=0.8):
@@ -522,7 +580,9 @@ def read_subtitle(frame, engine, confidence=0.75):
     """OCR one frame; a lone name triggers one 2× zoomed read of the area below it."""
     height, width = frame.shape[:2]
     results = engine(frame)[0]
-    subtitle, zoom_from = assemble(results, width, height, confidence)
+    found = layout(frame)
+    subtitle, zoom_from = (assemble_placed(results, width, height, found) if found
+                           else assemble(results, width, height, confidence))
     subtitle = Subtitle(subtitle.speaker, _finish(subtitle.line, frame, results))
     if zoom_from is not None and height - int(zoom_from) >= 16:
         import numpy as np
@@ -538,11 +598,33 @@ def read_subtitle(frame, engine, confidence=0.75):
         if not line.line:
             name = max((box for box, _, _ in results or [] if max(p[1] for p in box) == zoom_from),
                        key=lambda box: max(p[1] for p in box) - min(p[1] for p in box), default=None)
-            size = max(p[1] for p in name) - min(p[1] for p in name) if name else 0
+            size = max(p[1] for p in name) - min(p[1] for p in name) if name else 0.16 * height if found else 0
             if ellipsis_below(frame, zoom_from, size):
                 subtitle = Subtitle(subtitle.speaker, "……")
     subtitle = Subtitle(subtitle.speaker, normalize_line(subtitle.line))
+    if found and subtitle.line and not subtitle.speaker:
+        subtitle = Subtitle(_name_above(frame, engine, found[0]), subtitle.line)
+        if not subtitle.speaker:  # a panel with a rule of its own ("奖励预览")
+            line = assemble(results, width, height, confidence)[0].line
+            subtitle = Subtitle("", normalize_line(_finish(line, frame, results)))
     return subtitle if meaningful(subtitle) else Subtitle()
+
+
+def _name_above(frame, engine, rows):
+    """Every line with a dialogue's hairline has a name, but OCR misses it over a busy scene,
+    and "？？？" nearly always: lines ended up as narration nobody spoke. Read the gold letters
+    alone, black on white and twice as large (16 of 16 in the second live playtest)."""
+    import numpy as np
+    from PIL import Image
+
+    crop = frame[_part(frame, rows, NAME_COLS)].astype(np.int16)
+    red, blue = crop[..., 2], crop[..., 0]
+    letters = Image.fromarray((255 - np.clip((red - blue - 20) * 4, 0, 255) * (red > 150)).astype(np.uint8))
+    letters = letters.resize((letters.width * 2, letters.height * 2), Image.Resampling.BICUBIC)
+    page = Image.new("RGB", (letters.width + 80, letters.height + 80), "white")
+    page.paste(letters, (40, 40))
+    read = [(str(text).strip(" ，,。、"), float(score)) for _, text, score in engine(np.asarray(page))[0] or []]
+    return normalize_name("".join(text for text, score in read if score >= RELAXED))
 
 
 _UID = re.compile(r"UID", re.IGNORECASE)
@@ -698,6 +780,9 @@ class LineCommitter:
                 self.pending, self.page, self.since = Subtitle(name, head + subtitle.line), subtitle, now
                 return None
             if any(_same_line(subtitle.text, old) for old in (self.page.text, self.pending.text)):
+                if cut_off(self.pending.line) and not cut_off(subtitle.line):  # its "。" came last
+                    mark = re.search(rf"[{re.escape(_FINAL)}]+$", subtitle.line)[0]
+                    self.pending = Subtitle(self.pending.speaker, self.pending.line + mark)
                 return None
             if (name == self.pending.speaker and _unfinished(self.pending.line)
                     and len(self.page.line) >= MIN_PAGE and now - self.since <= CONTINUE_HOLD):

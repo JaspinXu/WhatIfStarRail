@@ -16,6 +16,7 @@ from astral_agents.companion_models import CaptureProfile, IngestEvent
 from astral_agents.screen_owner import covering_program, game_window, subtitle_region
 from astral_agents.subtitles import (
     RECHECKS,
+    RULED,
     FrameGate,
     LineCommitter,
     cut_off,
@@ -25,7 +26,7 @@ from astral_agents.subtitles import (
     ocr_engine,
     read_subtitle,
     spoken,
-    text_mask,
+    words_mask,
 )
 
 LOCK_RETRIES, LOCK_RETRY_WAIT = 5, 0.1
@@ -43,10 +44,10 @@ FOLLOW_EVERY = 1.0  # seconds between looks at where the game window is (an auto
 # A dialogue is on screen from this share of its hairline (see ``dialogue_rule``), and until
 # it has been gone this long: camera cuts hide it for 0.8-2.8 s, a real pause is 8 s or more.
 # A moving scene looks like a player clicking through lines: up to a third of the OCR in the
-# second live playtest went to scenery, and none of the 241 such frames checked held any text. So once this
-# hairline has been seen, a line gone after one sample is read only if it may have been there
-# (651 of 654 frames of dialogue have it at 0.75 or more, in one of its two layouts).
-RULED, UNRULED, DIALOGUE_LINGERS = 0.75, 0.5, 4.0
+# second live playtest went to scenery, and none of the 241 such frames checked held any
+# text. So once this hairline has been seen, a line gone after one sample is read only if it
+# may have been there (651 of 654 frames of dialogue have it, in one of its two layouts).
+UNRULED, DIALOGUE_LINGERS = 0.5, 4.0
 
 
 def _people():
@@ -337,8 +338,8 @@ class CaptureService:
                     self._stop.wait(profile.interval)
                     continue
                 failing = None
-                mask = text_mask(frame)
-                serial, decision = gate.serial, gate.check(mask)
+                mask, rows = words_mask(frame)
+                serial, decision = gate.serial, gate.check(mask, rows)
                 seen = time.monotonic()
                 shown = (frame, mask, seen)
                 if decision == "glimpse" and self._ruled is not None and spoken(last[0]) < UNRULED:
