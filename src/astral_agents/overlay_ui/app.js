@@ -625,7 +625,7 @@
       text.append(el("b", "", s.name), el("small", "", s.note));
       li.append(el("i", "", s.done ? "✓" : String(i + 1)), text);
       if (!s.done && s.act) {
-        const go = el("button", "", s.act[0]);
+        const go = el("button", i === now ? "" : "later", s.act[0]);  // one gold button: the step to take now
         go.type = "button";
         go.addEventListener("click", s.act[1]);
         li.append(go);

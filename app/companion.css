@@ -14,7 +14,7 @@
   --wf-wash: rgba(123, 92, 255, .07);
   --wf-ink: #1b1d3a;
   --wf-ink-2: #454a6e;
-  --wf-ink-3: #7f84a3;
+  --wf-ink-3: #5c6183;  /* small print: 4.5:1 even on the lilac panes */
   --wf-line: rgba(27, 29, 58, .08);
   --wf-line-2: rgba(27, 29, 58, .15);
   --wf-night: #151842;
@@ -97,7 +97,7 @@
 
 /* the hero: the key art inside a gold menu frame, the title lettering over its open left side */
 .wf-hero {position:relative;overflow:hidden;border-radius:28px;height:clamp(220px, 24vw, 320px);
- background:var(--wf-night) no-repeat 64% 34% / cover;
+ background:var(--wf-night) no-repeat 64% 34% / cover;transition:height .3s ease;
  box-shadow:inset 0 1px 0 rgba(255, 255, 255, .35), 0 34px 70px -34px rgba(91, 61, 220, .65), 0 20px 40px -26px rgba(255, 61, 139, .45)}
 .wf-hero:before {content:"";position:absolute;inset:0;
  background:linear-gradient(90deg, rgba(15, 17, 52, .55) 0, rgba(15, 17, 52, .18) 38%, rgba(15, 17, 52, 0) 52%)}
@@ -111,6 +111,13 @@
  text-shadow:0 1px 12px rgba(10, 12, 40, .7)}
 .wf-hero .hero-note {position:absolute;right:28px;bottom:24px;margin:0;color:rgba(255, 255, 255, .86)!important;font-size:12px;
  padding:4px 12px;border-radius:999px;background:rgba(15, 17, 52, .38);backdrop-filter:blur(8px);box-shadow:inset 0 0 0 1px rgba(242, 213, 138, .35)}
+
+/* with a story open the work comes first: the same picture as a strip */
+.wf-hero.slim {height:112px;border-radius:24px;background-position:50% 27%}
+.wf-hero.slim:after {inset:8px;border-radius:17px}
+.wf-hero.slim .hero-logo {left:28px;transform:translateY(-50%);width:210px}
+.wf-hero.slim .hero-line {display:none}
+.wf-hero.slim .hero-note {right:22px;bottom:18px}
 
 /* status: four glass tiles, one colour each, an orbit in the corner */
 .status-grid {display:grid;grid-template-columns:repeat(4, minmax(0, 1fr));gap:14px;margin:16px 0 4px}
@@ -285,4 +292,9 @@ button[kind=primary]:hover, button[kind=primaryFormSubmit]:hover, [class*="st-ke
 @media (max-width:1100px) {.status-grid {grid-template-columns:repeat(2, minmax(0, 1fr))}}
 @media (max-width:800px) {
  .wf-hero {height:200px}.wf-hero .hero-logo {width:62%}.wf-hero .hero-line, .wf-hero .hero-note {display:none}
+ .wf-hero.slim {height:96px}.wf-hero.slim .hero-logo {width:170px}
+ .status-grid {gap:10px}.status-grid > div {padding:12px;gap:10px}.status-grid .icon {width:36px;height:36px;border-radius:12px;font-size:17px}
+ .status-grid .value {font-size:16px}.status-grid .hint {white-space:normal}
+ .st-key-wf_view [role=radiogroup] {flex-wrap:nowrap;max-width:100%;overflow-x:auto;scrollbar-width:none}
+ .st-key-wf_view [role=radiogroup] label {flex:none;padding:8px 14px}.st-key-wf_view [role=radiogroup] label p {white-space:nowrap}
  .persona {min-height:150px}.guide img {width:110px;height:110px}}

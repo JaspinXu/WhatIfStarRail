@@ -263,7 +263,8 @@ def render(database: Path):
     nodes = store.nodes()
     by_id = {n["id"]: n for n in nodes}
     live, node = sidebar(store, nodes, by_id)
-    hero()
+    # The full key art greets a first visit; once there is a story to work on, it steps back to a strip.
+    hero(slim=bool(nodes) or st.session_state.get("wf_view", CONSOLE) != CONSOLE)
     ready = model_ready(store)
     # Poll only while the capture thread runs; an idle page should not rerun every 2 s.
     # Another process (the overlay) capturing into this database also changes what the page shows.
@@ -328,10 +329,10 @@ def sidebar(store, nodes, by_id):
     return live, node
 
 
-def hero():
+def hero(slim=False):
     art = media(str(ART_DIR / "keyart.webp"), 1920, 80)
     logo = media(str(ROOT / "app/assets/ui/logo.webp"), 960, 90)
-    st.markdown(f'<div class="wf-hero" style="background-image:url(\'{art}\')">'
+    st.markdown(f'<div class="wf-hero{" slim" if slim else ""}" style="background-image:url(\'{art}\')">'
                 f'<img class="hero-logo" src="{logo}" alt="星铁如果说 WhatIfStarRail">'
                 '<p class="hero-line">如果你能在那一刻开口，故事会不会不一样？</p>'
                 '<p class="hero-note">《崩坏：星穹铁道》非官方同人伴游 · 只在本机运行</p></div>',
@@ -365,7 +366,8 @@ def capture_console(store, service, node, refresh):
     left, right = st.columns([1.65, 1], gap="large")
     with left:
         section("LIVE / 现场记录", "剧情正在发生")
-        st.fragment(capture_status, run_every=refresh)(service, store)
+        if node or refresh or service.status()["error"]:  # counters of a recorder nobody has started say nothing
+            st.fragment(capture_status, run_every=refresh)(service, store)
         if node:
             scene(node)
             a, b = st.columns(2)
@@ -374,20 +376,28 @@ def capture_console(store, service, node, refresh):
             if b.button("⑂ 改写这一刻", width="stretch", key="console_fork"):
                 jump(node["id"], STORY)
         else:
-            # The same figure the player picked for the overlay.
-            if store.setting("overlay_figure") == "march":
-                who, picture = "三月七", ART_DIR / "sticker-march-7th.webp"
-                says = "还没有剧情呢！挑下面一段开局，马上就能聊；想边玩边记，打开游戏和悬浮助手就会自动记下字幕。自己写一段也行，在「从零创建」里。"
-            else:
-                who, picture = "艾利欧", UI_DIR / "elio.webp"
-                says = "剧本还是空白的。挑下面一段开局，马上就能聊；打开游戏和悬浮助手，字幕会自动记下来；想自己写，在「从零创建」里。"
-            guide = media(str(picture), 320, 88)
-            st.markdown(f'<div class="guide"><img src="{guide}" alt=""><div class="bubble"><b>{who}</b>'
-                        f'<p>{says}</p></div></div>', unsafe_allow_html=True)
+            guide(store,
+                  elio="剧本还是空白的。挑下面一段开局，马上就能聊；打开游戏和悬浮助手，字幕会自动记下来；想自己写，在「从零创建」里。",
+                  march="还没有剧情呢！挑下面一段开局，马上就能聊；想边玩边记，打开游戏和悬浮助手就会自动记下字幕。自己写一段也行，在「从零创建」里。")
     with right:
         section("SETUP / 接入", "接上游戏，或自己写")
         capture_settings(store, service)
         create_node(store)
+    starters(store)
+
+
+def guide(store, elio, march):
+    """The figure the player picked for the overlay, saying what comes next on an empty page."""
+    if store.setting("overlay_figure") == "march":
+        who, picture, says = "三月七", ART_DIR / "sticker-march-7th.webp", march
+    else:
+        who, picture, says = "艾利欧", UI_DIR / "elio.webp", elio
+    st.markdown(f'<div class="guide"><img src="{media(str(picture), 320, 88)}" alt=""><div class="bubble"><b>{who}</b>'
+                f'<p>{says}</p></div></div>', unsafe_allow_html=True)
+
+
+def starters(store):
+    """The three openings: one click from an empty page to a conversation."""
     section("QUICK START / 改变从这里开始", "选一段未写完的故事")
     for column, (index, (title, cast, content)) in zip(st.columns(3, gap="medium"), enumerate(STARTERS), strict=True):
         body = content.replace("【原创开局】", "")
@@ -563,6 +573,13 @@ def capture_status(service, store):
 
 def story_library(store, nodes, by_id, node, live):
     section("ARCHIVE / 故事档案", "找回那个想要改变的瞬间")
+    if not node:  # nothing to search yet: say what will be here, and offer a way to begin
+        guide(store,
+              elio="档案还是空的。你经历过的每一幕、写下的每一个「如果」，都会收在这里。先挑一段开局，或者导入以前的归档。",
+              march="这里会放你经历过的每一幕，还有写过的每一个「如果」！现在还是空的，先挑一段开局吧，有以前的归档也能导进来。")
+        import_panel(store)
+        starters(store)
+        return
     search, category = st.columns([3, 1])
     query = search.text_input("搜索剧情、人物或标题", placeholder="输入关键词，例如：三月七、车门、信", key="library_query")
     kind = category.selectbox("来源", ["全部", *KINDS.values()])
@@ -570,7 +587,7 @@ def story_library(store, nodes, by_id, node, live):
     found = [n for n in reversed(nodes) if needle in (n["title"] + n["content"] + n["cast"]).casefold()
              and (kind == "全部" or KINDS[n["kind"]] == kind)]
     st.caption(f"找到 {len(found)} 个节点 · 选择节点可查看祖先、比较改写或继续故事")
-    with st.expander("检索结果", expanded=bool(needle) or kind != "全部" or not node):
+    with st.expander("检索结果", expanded=bool(needle) or kind != "全部"):
         if not found:
             st.caption("没有匹配的节点。")
         for n in found[:40]:
@@ -583,10 +600,6 @@ def story_library(store, nodes, by_id, node, live):
                 jump(n["id"])
         if len(found) > 40:
             st.caption("显示前 40 条，请输入更精确的关键词。")
-    if not node:
-        st.info("从伴游控制台选择开局，或者在下方导入已有故事归档。")
-        import_panel(store)
-        return
     branch = store.lineage(node["id"])
     children = store.children(node["id"])
     story_map(nodes, branch)
@@ -778,7 +791,11 @@ def import_panel(store):
 
 def character_chat(store, node, live):
     if not node:
-        st.info("先在伴游控制台选一段开局或接入字幕，再邀请其中的人物与你对话。")
+        section("CROSS-SCREEN / 跨屏通讯", "和故事里的人说话")
+        guide(store,
+              elio="还没有人在场。挑一段开局，里面的人马上就能听见你；打开游戏，台词里的人也会来到这里。",
+              march="还没有人在场呢！挑一段开局，里面的人马上就能和你聊；打开游戏，剧情里说话的人也会过来。")
+        starters(store)
         return
     actors = split_cast(node["cast"])
     if st.session_state.get("chat_actor") not in actors:

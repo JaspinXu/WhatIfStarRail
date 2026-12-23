@@ -69,6 +69,23 @@ def test_default_workbench_starters_and_public_cards(tmp_path, monkeypatch):
         view(app, label)
 
 
+def test_an_empty_library_says_what_comes_next_on_every_page(tmp_path, monkeypatch):
+    """No story yet: each page has the figure's advice and the openings, never a dead end."""
+    app = open_app(tmp_path, monkeypatch, "empty.sqlite")
+    shown = lambda: " ".join(m.value for m in app.markdown)  # noqa: E731
+    assert 'class="wf-hero"' in shown()  # the whole key art greets a first visit
+    assert 'class="capture-line' not in shown()  # no row of zeros for a recorder nobody has started
+    for label in ("⑂ 故事档案", "✧ 跨屏对话"):
+        view(app, label)
+        assert 'class="guide"' in shown() and 'class="wf-hero slim"' in shown()
+        assert not app.info and not app.text_input  # nothing to search, no bare notice
+        assert any(b.key == "begin_列车启程前" for b in app.button)
+    next(b for b in app.button if b.key == "begin_列车启程前").click().run()
+    assert not app.exception
+    view(app, "◉ 伴游控制台")
+    assert 'class="wf-hero slim"' in shown()  # with a story open the work comes first
+
+
 def test_prompt_chip_navigation_and_leaf_delete(tmp_path, monkeypatch):
     from astral_agents.companion import StoryStore
 

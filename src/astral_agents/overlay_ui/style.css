@@ -17,7 +17,7 @@
   --wash: rgba(255, 255, 255, .07);
   --ink: #eef0ff;
   --ink-2: #b9bde2;
-  --ink-3: #8287b3;
+  --ink-3: #9499c4;
   --rule: rgba(255, 255, 255, .08);
   --rule-2: rgba(255, 255, 255, .16);
   --edge: inset 0 1px 0 rgba(255, 255, 255, .07), inset 0 0 0 1px rgba(255, 255, 255, .05);
@@ -210,7 +210,7 @@ button { cursor: pointer; border: 0; background: none; }
 .setup .send { min-width: 92px; }
 .setup .send.is-done { background: #82dd5f; color: #0d2a12; --lip: #4f9f33; }
 .setup-foot { margin: 14px 0 0; color: var(--ink-3); font-size: 11px; text-align: center; }
-.msg.system button { margin-left: 6px; padding: 0; font-weight: 700; color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
+.msg.system button { margin-left: 6px; padding: 4px 0; font-weight: 700; color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
 
 /* ------------------------------------------------------- the moment card */
 .moment { --accent: var(--gold-2); position: relative; padding: 10px 20px 14px; text-align: center; max-height: 42vh; overflow-y: auto; }
@@ -253,7 +253,7 @@ button { cursor: pointer; border: 0; background: none; }
 
 .terms { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 12px; margin-top: 8px; }
 .terms:empty { display: none; }
-.term { padding: 1px 0; font-size: 12px; color: var(--ink-2); border-bottom: 1.5px dotted var(--gold-2); }
+.term { padding: 3px 0; min-width: 24px; min-height: 24px; font-size: 12.5px; color: var(--ink-2); border-bottom: 1.5px dotted var(--gold-2); }
 .term:hover, .term[aria-expanded="true"] { color: var(--ink); border-bottom-style: solid; }
 .term-note {
   margin: 8px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--card); box-shadow: var(--lift);
@@ -401,8 +401,9 @@ button { cursor: pointer; border: 0; background: none; }
 .start li.is-done b { color: var(--ink-3); }
 .start li button { padding: 7px 16px; border-radius: 999px; font-size: 13px; font-weight: 700; color: #2a1e05; background: var(--confirm); }
 .start li button:hover { filter: brightness(1.08); }
+.start li button.later { color: var(--ink); background: rgba(255, 255, 255, .1); --lip: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px var(--rule-2), 0 3px 0 var(--lip); }
 .start-else { margin: 12px 4px 0; font-size: 12px; line-height: 1.6; color: var(--ink-3); }
-.start-else button { padding: 0; font-weight: 700; color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
+.start-else button { padding: 4px 0; font-weight: 700; color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
 
 .hint { color: var(--ink-3); font-size: 12.5px; line-height: 1.75; text-align: center; margin: auto 12px; text-wrap: balance; }
 .hint button { color: var(--link); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; padding: 0; }
@@ -445,7 +446,7 @@ textarea:focus { outline: none; border-color: var(--accent); background: rgba(25
 .quick button, .who, .provider, .icon, .step, .follow, .whatif-toggle, .untaken button { transition: scale .12s ease-out, background-color .16s ease-out, color .16s ease-out; }
 .quick button:active, .who:active, .provider:active, .icon:active, .step:active:not(:disabled), .follow:active, .whatif-toggle:active, .untaken button:active { scale: .95; }
 .send:disabled { opacity: .4; cursor: default; }
-.note { margin: 7px 0 0; color: var(--ink-3); font-size: 11px; text-align: center; }
+.note { margin: 7px 0 0; color: var(--ink-3); font-size: 11.5px; text-align: center; }
 
 /* Bottom-right corner: drag to make the panel wider, narrower, taller or shorter. */
 .grip {
