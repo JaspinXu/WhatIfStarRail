@@ -25,7 +25,7 @@ from astral_agents.storage.repository import SQLiteRepository  # noqa: E402
 
 st.set_page_config(
     page_title="WhatIfStarRail · 星铁如果说",
-    page_icon="✦",
+    page_icon=str(ROOT / "app" / "assets" / "ui" / "icon.ico"),
     layout="wide",
     initial_sidebar_state="expanded",
 )

@@ -287,6 +287,7 @@ class Tray:
             set_autostart(True)
         if ICON.is_file():
             image = Image.open(ICON)
+            image.size = (32, 32)  # drawn for the tray's 16-24 px; the 256 px picture shrinks to mud
         else:  # pragma: no cover - a source checkout without app/ assets
             image = Image.new("RGBA", (64, 64))
             ImageDraw.Draw(image).ellipse((4, 4, 60, 60), fill="#7b5cff")

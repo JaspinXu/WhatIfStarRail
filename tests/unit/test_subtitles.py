@@ -549,3 +549,11 @@ def test_a_faint_pair_in_the_right_places_is_a_line():
 def test_a_panel_with_a_rule_of_its_own_is_not_a_dialogue():
     reads = iter([[box("奖励预览", .29, .46, .06, 27), box("40", .60, .46, .02, 27)], []])
     assert read_subtitle(scene(), lambda image: (next(reads), None)) == Subtitle()
+
+
+@pytest.mark.parametrize(("text", "kept"), [
+    ("狸狸福利66狸狸福利", False), ("福利等级达到90级后", False),
+    ("天才俱乐部#81号会员，生命领域的大师。", True), ("天空中漂浮着的一道道身影", True)])
+def test_the_numbers_of_a_menu_are_not_narration(text, kept):
+    page = np.zeros((H, W, 3), np.uint8)
+    assert bool(read_subtitle(page, lambda image: ([box(text, .5, .5, .3, 30)], None)).line) is kept

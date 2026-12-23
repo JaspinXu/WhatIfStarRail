@@ -607,6 +607,8 @@ def read_subtitle(frame, engine, confidence=0.75):
         if not subtitle.speaker:  # a panel with a rule of its own ("奖励预览")
             line = assemble(results, width, height, confidence)[0].line
             subtitle = Subtitle("", normalize_line(_finish(line, frame, results)))
+    if not found and re.search(r"\d", subtitle.line) and not re.search(rf"[{_PUNCT}]", subtitle.line):
+        return Subtitle()  # a menu ("狸狸福利66", "福利等级达到90级后"): sentences have marks
     return subtitle if meaningful(subtitle) else Subtitle()
 
 
