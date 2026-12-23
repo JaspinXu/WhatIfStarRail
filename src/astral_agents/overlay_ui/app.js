@@ -102,6 +102,20 @@
     const badge = $("orb").querySelector(".orb-badge");
     badge.toggleAttribute("hidden", !kind);
     badge.dataset.kind = kind;
+    orbPose();
+  }
+
+  // Which picture of March 7th stands in the corner. What the player asked for comes first, then
+  // what capture is doing. A new line never changes it: only the player's own actions, the game
+  // opening or closing, and trouble do.
+  function poseOf(badge, capture) {
+    return badge || { waiting: "waiting", paused: "asleep", stopped: "asleep", error: "error" }[capture] || "";
+  }
+
+  function orbPose() {
+    const pose = poseOf($("orb").querySelector(".orb-badge").dataset.kind, $("orb").dataset.state);
+    const src = pose ? `orb-${pose}.webp` : "orb.webp", art = $("orb").querySelector(".orb-art");
+    if (art.getAttribute("src") !== src) art.src = src;
   }
 
   function setMode(expanded) {
@@ -324,6 +338,7 @@
   function renderCapture(c) {
     const state_ = c.running ? c.state : (c.error ? "error" : "stopped");
     $("orb").dataset.state = state_;
+    orbPose();
     const button = $("capture");
     button.dataset.state = state_;
     let text;
@@ -600,7 +615,7 @@
     other.append(studio);
     // The sticker says how far along things are; the words are this project's, not the game's.
     const guide = el("div", "start-guide"), face = el("img");
-    face.src = "orb.webp"; face.alt = "";
+    face.src = now === 0 ? "orb.webp" : now === 1 ? "orb-waiting.webp" : "orb-ready.webp"; face.alt = "";
     guide.append(face, el("p", "", now === 0 ? "三步就能开始。\n先让我能开口说话吧。" : now === 1 ? "可以说话了！\n接下来打开游戏。" : "都准备好了！\n去推进一句剧情。"));
     const card = el("section", "start");
     card.append(guide, list, other, el("p", "note", "非官方同人推演，只用你已经看过的剧情"));

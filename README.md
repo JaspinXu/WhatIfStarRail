@@ -1,6 +1,9 @@
 <div align="center">
 
-<img src="docs/assets/readme/hero.webp" alt="WhatIfStarRail · 星铁如果说：三月七举着手机回头，身后的星轨分岔成金、粉、紫、青几道光带，左侧是彩色的「星铁如果说」标题字" width="100%">
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme/hero.webp">
+  <img src="docs/assets/readme/hero-live.webp" alt="WhatIfStarRail · 星铁如果说：三月七举着手机回头，身后的星轨分岔成金、粉、紫、青几道光带，左侧是彩色的「星铁如果说」标题字" width="100%">
+</picture>
 
 <h3>如果你能在那一刻开口，故事会不会不一样？</h3>
 
@@ -75,7 +78,13 @@ iex ([Text.Encoding]::UTF8.GetString((iwr https://cdn.jsdelivr.net/gh/JaspinXu/W
 
 ## 边玩边聊，不用切屏
 
-收起时只有一张三月七的小贴纸待在屏幕边上，点一下展开面板。剧情放到哪一句，面板顶部就是哪一句，说话的人的立绘也一起换上。
+收起时只有一张三月七的小贴纸待在屏幕边上，看她的样子就知道现在怎么样：
+
+| <img src="src/astral_agents/overlay_ui/orb.webp" alt="三月七举着相机挥手" width="110"> | <img src="src/astral_agents/overlay_ui/orb-waiting.webp" alt="三月七手搭凉棚张望" width="110"> | <img src="src/astral_agents/overlay_ui/orb-asleep.webp" alt="三月七抱着相机坐着睡着，鼻尖冒泡" width="110"> | <img src="src/astral_agents/overlay_ui/orb-writing.webp" alt="三月七吐着舌头在本子上写字" width="110"> | <img src="src/astral_agents/overlay_ui/orb-ready.webp" alt="三月七举着亮起消息的手机跳起来" width="110"> | <img src="src/astral_agents/overlay_ui/orb-error.webp" alt="三月七眼睛转圈、冒着汗，相机冒烟" width="110"> |
+|:-:|:-:|:-:|:-:|:-:|:-:|
+| 正在记录 | 在等游戏 | 暂停，睡着了 | 在写回复 | 有新消息 | 出错了 |
+
+点一下展开面板。剧情放到哪一句，面板顶部就是哪一句，说话的人的立绘也一起换上。
 
 - **点谁，就和谁说**：这一幕开过口的人都在名牌上，头像旁的小徽记是 TA 走的命途（剧情揭示之前不显示）。TA 只知道这条分支里已经发生的事，记得自己说过的话。
 - **写一句「如果」**：「如果我当时没有上车」，模型把它当作已经发生的事写出后果，存成一条新的分支；原来的剧情不变。停在一次选择上时，你没选的回答会列出来，点一下就是「如果我当时这样说」。

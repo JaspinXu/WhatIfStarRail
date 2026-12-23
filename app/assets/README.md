@@ -12,11 +12,12 @@
 
 2026-12-12 用即梦（Dreamina）的图像模型为本项目绘制，生成后用 PIL 重新保存（去掉生成工具写入的元数据）：
 
-- `art/keyart.webp`：主视觉。三月七收到屏幕外的消息，身后的星轨分岔成各色的「如果」。以本目录的三月七官方立绘为人物参考（保持初始形态）。工作室头图直接用它，README 头图由它和标题字合成（`docs/assets/readme/src/hero.py`）。
+- `art/keyart.webp`：主视觉。三月七收到屏幕外的消息，身后的星轨分岔成各色的「如果」。以本目录的三月七官方立绘为人物参考（保持初始形态）。工作室头图直接用它，README 头图和它的循环动图由它和标题字合成（`docs/assets/readme/src/hero.py`）。
 - `ui/logo.webp`：「星铁如果说」标题字，即梦抠图后为透明底。
 - `art/starter-departure.webp`、`starter-letter.webp`、`starter-signal.webp`：三段原创开局的插画，不含人物。`starter-departure` 也是 README 悬浮助手配图里代替游戏画面的背景。
 - `art/sim-thalassa.webp`：多人物模拟「静默航线」的场景（失联运输舰的指挥舱），不含人物。
 - `art/sticker-march-7th.webp`：三月七的 Q 版贴纸，工作室没有剧情时的引导，以官方立绘为参考。`src/astral_agents/overlay_ui/orb.webp` 是同一张贴纸补上白色贴纸边、缩到 324 像素高，悬浮助手收起时就是它，还没有剧情时也由它在面板里引导。
+- `overlay_ui/orb-waiting.webp`、`orb-asleep.webp`、`orb-writing.webp`、`orb-ready.webp`、`orb-error.webp`（2026-12-23）：同一张贴纸的另外五个姿势，即梦的图像模型以 `sticker-march-7th.webp` 为参考画的，灰底上生成，本地抠图、补白边，缩到和 `orb.webp` 一样的画布。
 
 三月七是 HoYoverse 的角色，这些是非商业的同人插画。它们替换了之前用官方立绘斜切拼成的横幅（`ui/studio-banner.webp`）和官方世界图。
 

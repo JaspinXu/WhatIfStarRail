@@ -66,7 +66,8 @@ button { cursor: pointer; border: 0; background: none; }
 
 /* ------------------------------------------------------------------ orb */
 /* The March 7th sticker on a see-through window (overlay.py, _see_through). The picture itself never
-   moves; what capture is doing and whether a reply waits are said by two marks beside it. */
+   moves; what capture is doing and whether a reply waits are said by two marks beside it, and by
+   which pose she is in (orbPose in app.js). */
 .orb { display: none; }
 .is-orb, .is-orb body { background: transparent; }
 .is-orb .panel { display: none; }

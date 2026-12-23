@@ -52,3 +52,26 @@ process.stdout.write(JSON.stringify(results));
     got = json.loads(done.stdout)
     for (text, _, expected), result in zip(CASES, got, strict=True):
         assert result == expected, text
+
+
+POSES = [
+    # (bubble beside the sticker, capture state, picture)
+    ("", "running", "orb.webp"),              # the story moving on never changes her
+    ("", "stopping", "orb.webp"),
+    ("", "waiting", "orb-waiting.webp"),
+    ("", "paused", "orb-asleep.webp"),
+    ("", "stopped", "orb-asleep.webp"),
+    ("", "error", "orb-error.webp"),
+    ("writing", "running", "orb-writing.webp"),
+    ("ready", "error", "orb-ready.webp"),     # a waiting reply comes before what capture is doing
+]
+
+
+def test_the_sticker_shows_what_is_going_on():
+    page = (UI_DIR / "app.js").read_text(encoding="utf-8")
+    start = page.index("  function poseOf(")
+    script = page[start:page.index("\n  }\n", start) + len("\n  }\n")] + f"""
+console.log(JSON.stringify({json.dumps([[b, c] for b, c, _ in POSES])}.map(([b, c]) => poseOf(b, c))));"""
+    out = subprocess.run([NODE, "-e", script], capture_output=True, text=True, encoding="utf-8", check=True).stdout
+    assert [f"orb-{pose}.webp" if pose else "orb.webp" for pose in json.loads(out)] == [p for *_, p in POSES]
+    assert all((UI_DIR / picture).exists() for *_, picture in POSES)
