@@ -5,7 +5,8 @@ the page is served with a stand-in pywebview bridge that returns those snapshots
 headless Edge (WebView2's engine) shoots the open panel where it sits in play: over the
 game, at the left edge above the subtitles. The "game" behind it is a stand-in: the
 departure illustration drawn for this project (app/assets/art) and a subtitle drawn like the
-game's. Re-run after UI changes:
+game's. Two frames, as it goes in play: the March 7th sticker waiting at the edge, then the
+panel after a click; it plays three times and rests on the panel. Re-run after UI changes:
 
     python docs/assets/readme/src/overlay.py
 """
@@ -54,8 +55,8 @@ if (location.search.includes("panel")) setTimeout(() => {
 else document.head.insertAdjacentHTML("beforeend", "<style>html, body { background: transparent !important; }</style>");
 </script>"""
 
-# The page inside is light: give the frame page the same color scheme, or Chrome backs
-# the iframe with an opaque canvas.
+# The collapsed page is see-through only when its iframe has the page's own color scheme (dark);
+# otherwise Chrome backs it with an opaque canvas.
 SHOT = """<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><style>
 :root { color-scheme: light; }
 html, body { margin: 0; width: 1280px; height: 720px; overflow: hidden; background: #0b0d1c; }
@@ -68,11 +69,16 @@ body { position: relative; font-family: "HarmonyOS Sans SC", "Microsoft YaHei UI
 .subtitle p { margin: 0; font-size: 21px; line-height: 1.6; letter-spacing: .04em; text-shadow: 0 1px 3px rgba(0, 0, 0, .8); }
 .panel { position: absolute; left: 28px; top: 28px; width: 392px; height: 664px; border: 0; border-radius: 16px;
          box-shadow: 0 24px 60px rgba(0, 0, 0, .45); }
-</style></head><body>
+.orb { position: absolute; left: 14px; top: 300px; width: 96px; height: 130px; border: 0; color-scheme: dark; }
+.pointer { position: absolute; left: 84px; top: 388px; width: 34px; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .5)); }
+body.closed .panel, body.open .orb, body.open .pointer { display: none; }
+</style></head><body class="STATE">
 <img class="scene" src="scene.webp">
 <div class="shade"></div>
 <div class="subtitle"><b>三月七</b><p>等等！我的相机刚刚收到一条消息……好像是从屏幕外面发来的？</p></div>
 <iframe class="panel" src="index.html?panel"></iframe>
+<iframe class="orb" src="index.html" allowtransparency="true"></iframe>
+<svg class="pointer" viewBox="0 0 24 24"><path d="M4 2l15 11.5-6.6.9L9 21z" fill="#111" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>
 </body></html>"""
 
 
@@ -107,7 +113,8 @@ def main():
         index = (site / "index.html").read_text(encoding="utf-8")
         bridge = BRIDGE % (json.dumps(snap, ensure_ascii=False), json.dumps(chats, ensure_ascii=False))
         (site / "index.html").write_text(index.replace("</body>", bridge + "\n</body>"), encoding="utf-8")
-        (site / "shot.html").write_text(SHOT, encoding="utf-8")
+        for state in ("closed", "open"):
+            (site / f"{state}.html").write_text(SHOT.replace("STATE", state), encoding="utf-8")
         shutil.copy(SCENE, site / "scene.webp")
 
         def handler(*args):
@@ -116,16 +123,20 @@ def main():
         http.server.SimpleHTTPRequestHandler.log_message = lambda *a: None
         server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
         threading.Thread(target=server.serve_forever, daemon=True).start()
-        png = tmp / "overlay.png"
+        frames = []
         try:
-            subprocess.run([str(browser), "--headless=new", f"--user-data-dir={tmp / 'profile'}",
-                            "--hide-scrollbars", "--force-device-scale-factor=2", "--window-size=1280,720",
-                            "--virtual-time-budget=4000", f"--screenshot={png}",
-                            f"http://127.0.0.1:{server.server_port}/shot.html"],
-                           check=True, capture_output=True, timeout=90)
+            for state in ("closed", "open"):
+                png = tmp / f"{state}.png"
+                subprocess.run([str(browser), "--headless=new", f"--user-data-dir={tmp / 'profile'}",
+                                "--hide-scrollbars", "--force-device-scale-factor=2", "--window-size=1280,720",
+                                "--virtual-time-budget=4000", f"--screenshot={png}",
+                                f"http://127.0.0.1:{server.server_port}/{state}.html"],
+                               check=True, capture_output=True, timeout=90)
+                frames.append(Image.open(png).convert("RGB").resize((1600, 900), Image.LANCZOS))
         finally:
             server.shutdown()
-        Image.open(png).convert("RGB").save(OUT, "WEBP", quality=88, method=6)
+        frames[0].save(OUT, "WEBP", save_all=True, append_images=frames[1:], duration=[1800, 5200], loop=3,
+                       quality=86, method=6)
     print(f"{OUT.relative_to(ROOT)}  {Image.open(OUT).size}")
 
 

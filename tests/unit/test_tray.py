@@ -78,7 +78,7 @@ def test_the_menu_shows_the_update_only_when_there_is_one(tmp_path):
     assert visible[0].startswith("星铁如果说 v") and not any(t.startswith("更新到") for t in visible)
     helper.settings["latest"] = "v99.0.0"
     assert any(i.text == "更新到 v99.0.0" and i.visible for i in items)
-    popup = next(i for i in items if i.text == "游戏启动时弹出悬浮球")
+    popup = next(i for i in items if i.text == "游戏启动时自动出现")
     assert popup.checked
     helper.toggle_popup()
     assert not popup.checked and tray.load_settings(tmp_path / "tray.json")["popup"] is False

@@ -16,7 +16,7 @@
 - `ui/logo.webp`：「星铁如果说」标题字，即梦抠图后为透明底。
 - `art/starter-departure.webp`、`starter-letter.webp`、`starter-signal.webp`：三段原创开局的插画，不含人物。`starter-departure` 也是 README 悬浮助手配图里代替游戏画面的背景。
 - `art/sim-thalassa.webp`：多人物模拟「静默航线」的场景（失联运输舰的指挥舱），不含人物。
-- `art/sticker-march-7th.webp`：三月七的 Q 版贴纸，工作室没有剧情时的引导，以官方立绘为参考。
+- `art/sticker-march-7th.webp`：三月七的 Q 版贴纸，工作室没有剧情时的引导，以官方立绘为参考。`src/astral_agents/overlay_ui/orb.webp` 是同一张贴纸补上白色贴纸边、缩到 324 像素高，悬浮助手收起时就是它，还没有剧情时也由它在面板里引导。
 
 三月七是 HoYoverse 的角色，这些是非商业的同人插画。它们替换了之前用官方立绘斜切拼成的横幅（`ui/studio-banner.webp`）和官方世界图。
 

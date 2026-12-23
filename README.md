@@ -16,7 +16,7 @@
 </p>
 
 <a href="#快速开始"><b>快速开始</b></a> ·
-<a href="#边玩边聊不用切屏"><b>悬浮助手</b></a> ·
+<a href="#边玩边聊不用切屏"><b>能做什么</b></a> ·
 <a href="#工作原理"><b>工作原理</b></a> ·
 <a href="docs/companion.zh-CN.md"><b>使用指南</b></a> ·
 <a href="docs/changelog.zh-CN.md"><b>版本记录</b></a>
@@ -26,11 +26,56 @@
 > [!NOTE]
 > 非官方同人项目，在你自己的电脑上运行。它只读屏幕上已经显示的文字，不修改游戏、客户端或存档；人物的回答和改写的剧情都是同人推演，不是官方剧情。
 
+<img src="docs/assets/readme/overlay.webp" alt="两个画面：先是列车站台的插画（代替游戏画面）左边缘站着一张三月七的小贴纸，点一下之后，左侧浮出深色半透明的悬浮助手面板：顶部是三月七的立绘和刚识别到的台词，下面是像游戏短信一样的黄白气泡对话；画面底部是同一句字幕" width="100%">
+
+## 快速开始
+
+需要 64 位 Windows 10 或 11。打开 PowerShell，粘贴这一行，回车：
+
+```powershell
+irm https://raw.githubusercontent.com/JaspinXu/WhatIfStarRail/main/install.ps1 | iex
+```
+
+不用先装 Python，也不需要管理员权限。装完面板会自己打开，三步就能开始：
+
+1. **接上 AI 模型**：选一家服务，贴上密钥，模型自动挑好、试一句通了才保存。还没有密钥，面板里有申请入口。
+2. **打开《崩坏：星穹铁道》**：三月七会自己出现在屏幕左边，自动找到字幕位置开始记录。
+3. **推进一句剧情**：说话的人出现在面板上，点名字就能聊。
+
+以后直接开游戏就行，三月七跟着游戏来，也跟着游戏走。现在不玩游戏？在工作室里选一张原创开局，也能写一段故事。
+
+<details>
+<summary><b>打不开 GitHub，或者想用安装包</b></summary>
+
+用 jsDelivr 上的同一个脚本（这时源码也会从 jsDelivr 下载）：
+
+```powershell
+iex ([Text.Encoding]::UTF8.GetString((iwr https://cdn.jsdelivr.net/gh/JaspinXu/WhatIfStarRail@main/install.ps1 -UseBasicParsing).RawContentStream.ToArray()))
+```
+
+也可以在 [Releases](https://github.com/JaspinXu/WhatIfStarRail/releases) 下载源码 zip，解压后双击 `install.cmd`。
+
+</details>
+
+<details>
+<summary><b>它装了什么，怎么更新和卸载</b></summary>
+
+- **装在哪**：自带的 Python、依赖和文字识别模型都在 `%LOCALAPPDATA%\WhatIfStarRail`，不改系统里的 Python 和 PATH；连不上 PyPI 或 GitHub 时自动换国内镜像。第一次下载约 200 MB，装好约占 700 MB。桌面上会有「星铁如果说」，任务栏右下角多一个托盘图标，开机后在后台待命（右键可关）。
+- **更新**：有新版本时托盘会提醒，右键选「更新到 …」；也可以再运行一次同一行命令。故事和模型设置都会保留，更新失败会自动换回原来的版本。
+- **卸载**：开始菜单「星铁如果说」文件夹里的「卸载星铁如果说」，故事库移到回收站。
+
+</details>
+
+<details>
+<summary><b>没有识别到字幕</b></summary>
+
+全屏、无边框和窗口化都行，独占全屏可能截到黑屏，换成无边框再试。改过游戏的界面缩放时，在工作室（开始菜单「星铁如果说 · 工作室」）的「字幕区域与后台采集」里关掉自动，自己框选。
+
+</details>
+
 ## 边玩边聊，不用切屏
 
-<img src="docs/assets/readme/overlay.webp" alt="列车站台的插画（代替游戏画面）左侧浮着深色半透明的悬浮助手面板：顶部是三月七的立绘和刚识别到的台词，下面是像游戏短信一样的黄白气泡对话；画面底部是同一句字幕" width="100%">
-
-游戏开着，屏幕边上有一个悬浮球。剧情放到哪一句，面板顶部就是哪一句，说话的人的立绘也一起换上。
+收起时只有一张三月七的小贴纸待在屏幕边上，点一下展开面板。剧情放到哪一句，面板顶部就是哪一句，说话的人的立绘也一起换上。
 
 - **点谁，就和谁说**：这一幕开过口的人都在名牌上，头像旁的小徽记是 TA 走的命途（剧情揭示之前不显示）。TA 只知道这条分支里已经发生的事，记得自己说过的话。
 - **写一句「如果」**：「如果我当时没有上车」，模型把它当作已经发生的事写出后果，存成一条新的分支；原来的剧情不变。停在一次选择上时，你没选的回答会列出来，点一下就是「如果我当时这样说」。
@@ -39,6 +84,16 @@
 - **随手查设定，不怕剧透**：台词里提到的人物、组织、地点可以点开看说明，只显示你已经玩到的部分。
 
 设计取舍与已知限制见 [悬浮助手](docs/overlay.zh-CN.md)，真实试玩记录见 [试玩报告](docs/playtest.zh-CN.md)。
+
+### 可以这样玩
+
+| 你想做什么 | 怎么做 |
+| --- | --- |
+| 问问丹恒此刻在想什么 | 面板里点丹恒的名牌，或者直接打「丹恒，你在想什么？」 |
+| 如果三月七留了下来呢 | 打「如果三月七留了下来」，读完分支再和分支里的人聊 |
+| 加载页、信件、任务说明也想存下来 | 按 `Ctrl+Shift+Z` 读一下画面，12 秒内可以撤销 |
+| 比较另一种可能 | 工作室的分支地图里回到同一个节点，写第二个「如果」 |
+| 写一段完全不同的星铁故事 | 工作室里选一张原创开局卡片，或者自己建一个开局 |
 
 ## 和星海里的每个人聊聊「如果」
 
@@ -55,55 +110,6 @@
 - **角色档案与设定图谱**：编辑人物的身份、语气和知识边界；按你的进度查看人物和组织之间的关系，也能导出成 [SillyTavern](https://github.com/SillyTavern/SillyTavern) 的世界书和角色卡。
 - **连接任意模型**：DeepSeek、通义千问、本地 Ollama 或其他 OpenAI 兼容服务，在面板或工作室里贴上密钥就能用，一键测试连接；不接模型也能离线走一遍流程。
 - **故事库**：看故事存在哪、有多大，随时备份一份；悬浮助手每天第一次打开时也会自动备份。
-
-## 快速开始
-
-需要 64 位 Windows 10 或 11。在 PowerShell 里运行这一行，不用先装 Python，也不需要管理员权限：
-
-```powershell
-irm https://raw.githubusercontent.com/JaspinXu/WhatIfStarRail/main/install.ps1 | iex
-```
-
-打不开 GitHub 时用 jsDelivr 上的同一个脚本（这时源码也会从 jsDelivr 下载）：
-
-```powershell
-iex ([Text.Encoding]::UTF8.GetString((iwr https://cdn.jsdelivr.net/gh/JaspinXu/WhatIfStarRail@main/install.ps1 -UseBasicParsing).RawContentStream.ToArray()))
-```
-
-也可以在 [Releases](https://github.com/JaspinXu/WhatIfStarRail/releases) 下载源码 zip，解压后双击 `install.cmd`。
-
-安装器把自带的 Python、依赖和文字识别模型都放进 `%LOCALAPPDATA%\WhatIfStarRail`，不改系统里的 Python、PATH 和注册表；连不上 PyPI 或 GitHub 时自动换国内镜像。第一次下载约 200 MB、装好约占 700 MB，完成后桌面上会有「星铁如果说」，任务栏右下角多一个托盘图标。
-
-1. 直接开游戏（全屏、无边框或窗口化都行，独占全屏可能截到黑屏）。托盘在后台待命，游戏一启动悬浮球就自己出来，找到游戏窗口和字幕位置开始记录剧情；窗口挪动、改大小也会跟上。游戏关掉后悬浮球也会自己退出。不想自动弹出，就在托盘图标上右键取消勾选。
-2. 第一次展开面板（点屏幕左边的小圆球，或按 `Ctrl+Shift+X`）时，选一个模型服务、粘贴密钥。程序列出这个密钥能用的模型，自动挑一个，试一句通了再保存。没有密钥可以先离线体验。
-3. 推进剧情，想说话时展开面板；屏幕上别的文字（信件、任务说明）按 `Ctrl+Shift+Z` 读一下。
-
-更新：有新版本时托盘会提醒，右键选「更新到 …」；也可以再运行一次同一行命令。故事和模型设置都会保留，更新失败会自动换回原来的版本。卸载：开始菜单「星铁如果说」文件夹里的「卸载星铁如果说」，故事库移到回收站。字幕框没对准（比如改过游戏的界面缩放）时，在工作室（开始菜单「星铁如果说 · 工作室」）的「字幕区域与后台采集」里关掉自动，自己框选。
-
-| 你想做什么 | 怎么做 |
-| --- | --- |
-| 问问丹恒此刻在想什么 | 面板里点丹恒的名牌，或者直接打「丹恒，你在想什么？」 |
-| 如果三月七留了下来呢 | 打「如果三月七留了下来」，读完分支再和分支里的人聊 |
-| 加载页、信件、任务说明也想存下来 | 按 `Ctrl+Shift+Z` 读一下画面，12 秒内可以撤销 |
-| 比较另一种可能 | 工作室的分支地图里回到同一个节点，写第二个「如果」 |
-| 写一段完全不同的星铁故事 | 工作室里选一张原创开局卡片，或者自己建一个开局 |
-
-<details>
-<summary><b>从源码运行（开发）</b></summary>
-
-需要 Python 3.11 或更高（本地 OCR 依赖的 onnxruntime 目前支持到 3.14）。
-
-```bash
-git clone https://github.com/JaspinXu/WhatIfStarRail.git
-cd WhatIfStarRail
-python -m pip install -e ".[capture,llm,overlay]"
-whatifstarrail overlay   # 悬浮助手：Ctrl+Shift+X 展开 / 收起，Ctrl+Shift+Z 读一下画面
-whatifstarrail ui        # 工作室（只监听 127.0.0.1，因为它能启动屏幕捕捉）
-```
-
-用 `pythonw` 启动（没有控制台窗口）时，输出写到 `runs/whatifstarrail.log`，启动失败会弹窗提示。
-
-</details>
 
 ## 工作原理
 
@@ -124,6 +130,23 @@ whatifstarrail ui        # 工作室（只监听 127.0.0.1，因为它能启动�
 | 存储 | SQLite（WAL）故事图，对话按节点与人物隔离 |
 
 ## 配置
+
+<details>
+<summary><b>从源码运行（开发）</b></summary>
+
+需要 Python 3.11 或更高（本地 OCR 依赖的 onnxruntime 目前支持到 3.14）。
+
+```bash
+git clone https://github.com/JaspinXu/WhatIfStarRail.git
+cd WhatIfStarRail
+python -m pip install -e ".[capture,llm,overlay]"
+whatifstarrail overlay   # 悬浮助手：Ctrl+Shift+X 展开 / 收起，Ctrl+Shift+Z 读一下画面
+whatifstarrail ui        # 工作室（只监听 127.0.0.1，因为它能启动屏幕捕捉）
+```
+
+用 `pythonw` 启动（没有控制台窗口）时，输出写到 `runs/whatifstarrail.log`，启动失败会弹窗提示。
+
+</details>
 
 模型在悬浮助手的面板或工作室的「连接与设置」里接上就行：DeepSeek、通义千问、本机 Ollama，或者任何 OpenAI 兼容服务。密钥只存在项目目录的 `.env` 里，只发给你选的服务。也可以手动把 `.env.example` 复制为 `.env` 填写，启动时自动读取（终端里已设置的同名变量优先）：
 

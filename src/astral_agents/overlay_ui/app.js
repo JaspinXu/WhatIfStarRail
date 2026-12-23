@@ -97,13 +97,22 @@
     orb.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); api.toggle_panel(); } });
   }
 
+  // The bubble beside the sticker: "writing" while a reply is on its way, "ready" once it waits.
+  function orbBadge(kind) {
+    const badge = $("orb").querySelector(".orb-badge");
+    badge.toggleAttribute("hidden", !kind);
+    badge.dataset.kind = kind;
+  }
+
   function setMode(expanded) {
     state.expanded = expanded;
     document.documentElement.className = expanded ? "is-panel" : "is-orb";
     if (expanded) {
-      $("orb").querySelector(".orb-badge").hidden = true;
+      orbBadge("");
       state.moved = 0;
       refresh();  // no focus(): the text box takes the keyboard only when clicked
+    } else {
+      orbBadge(state.request ? "writing" : "");
     }
   }
 
@@ -187,17 +196,17 @@
     const taken = snap.hotkeys_taken || [];
     if (taken.length && !state.hotkeysNoted) {
       state.hotkeysNoted = true;
-      $("orb").title = `${taken.join("、")} 被别的程序占用了：点这个小圆球展开面板，拖动换位置`;
+      $("orb").title = `${taken.join("、")} 被别的程序占用了：点三月七展开面板，拖动换位置`;
     }
     if (state.expanded) {
       if (taken.length && !state.hotkeysToasted) {
         state.hotkeysToasted = true;
-        toast(`快捷键 ${taken.join("、")} 被别的程序占用了（可能是另一份星铁如果说开着），先用鼠标点悬浮球。`);
+        toast(`快捷键 ${taken.join("、")} 被别的程序占用了（可能是另一份星铁如果说开着），先用鼠标点屏幕边上的三月七。`);
       }
       renderPanel(snap);
       stepAside(snap);
-      // The first time the panel opens without a model, offer to connect one.
-      if (snap.offer_setup && !state.setupOffered) { state.setupOffered = true; openSetup(); }
+      // A story but no model yet: offer to connect one, once. Before the first line it is step one of the list.
+      if (snap.offer_setup && snap.node && !state.setupOffered) { state.setupOffered = true; openSetup(); }
     }
   }
 
@@ -217,6 +226,8 @@
     $("api-key").value = "";
     $("model-name").value = info.current.model || "";
     $("base-url").value = info.current.provider === "custom" ? info.current.base_url : "";
+    $("setup-connect").textContent = "连接";
+    $("setup-connect").classList.remove("is-done");
     $("setup").hidden = false;
     chooseProvider(current, true);
   }
@@ -292,6 +303,8 @@
       if (state.setup !== setup) return;
       if (!r.ok) { setupStatus(r.error, "error"); return; }
       setupStatus(`已连接 ${r.model}（${(r.latency / 1000).toFixed(1)} 秒回复）。`, "ok");
+      go.textContent = "连上了";
+      go.classList.add("is-done");
       $("api-key").value = "";
       state.threadKey = "";  // the offline notice goes away
       setTimeout(() => { if (state.setup === setup) closeSetup(); refresh(); }, 900);
@@ -348,7 +361,7 @@
     const node = snap.node;
     const moment = $("moment");
     const options = (node && node.options) || [];
-    moment.classList.toggle("is-empty", !node);
+    $("panel").classList.toggle("is-start", !node);  // nothing to talk about yet: only the three steps show
     moment.classList.toggle("is-fork", !!node && node.kind !== "capture");
     moment.classList.toggle("is-screen", !!node && node.kind === "capture" && node.speaker === SCREEN);
     moment.classList.toggle("is-choice", options.length > 0);
@@ -358,19 +371,12 @@
     if (!node) {
       $("speaker").textContent = "";
       showArt("");
-      $("line").textContent = !snap.capture.running
-        ? "还没有记下台词。点左上角开始记录，游戏里的对白会出现在这里。"
-        : snap.capture.state === "waiting"
-          ? "打开《崩坏：星穹铁道》，进入剧情后，对白会自动出现在这里。"
-          : "还没有记下台词。推进剧情，对白会出现在这里。";
-      $("whatif-toggle").hidden = true;
-      $("prev").disabled = $("next").disabled = true;
+      $("line").textContent = "";
       renderCast([]);
       renderTerms([]);
-      renderThreadEmpty();
+      renderStart(snap);
       return;
     }
-    $("whatif-toggle").hidden = false;
     $("prev").disabled = !node.prev;
     $("next").disabled = !node.next;
     state.nodeId = node.id;
@@ -559,6 +565,49 @@
     return card;
   }
 
+  // No story yet: what is left to do, ticked off live as the model answers and the game opens.
+  function renderStart(snap) {
+    const c = snap.capture;
+    const found = c.running && c.state !== "waiting" && c.state !== "stopping";
+    const steps = [
+      { done: snap.live, name: "接上 AI 模型", note: snap.live ? snap.model : "人物靠它开口，贴一个密钥就行", act: ["去接", openSetup] },
+      { done: found, name: "打开《崩坏：星穹铁道》",
+        note: found ? "已经找到游戏" : c.running ? "正在等游戏，找到后自动开始记录" : "现在没在记录",
+        act: c.running ? null : ["开始记录", () => $("capture").click()] },
+      { done: false, name: "推进一句剧情", note: "说话的人会出现在上面，点名字就能聊" },
+    ];
+    const now = steps.findIndex((s) => !s.done);
+    const key = `start|${steps.map((s) => `${s.done}${s.note}`).join("|")}`;
+    if (key === state.threadKey) return;
+    state.threadKey = key;
+    const list = el("ol");
+    list.append(...steps.map((s, i) => {
+      const li = el("li", s.done ? "is-done" : i === now ? "is-now" : "");
+      const text = el("span");
+      text.append(el("b", "", s.name), el("small", "", s.note));
+      li.append(el("i", "", s.done ? "✓" : String(i + 1)), text);
+      if (!s.done && s.act) {
+        const go = el("button", "", s.act[0]);
+        go.type = "button";
+        go.addEventListener("click", s.act[1]);
+        li.append(go);
+      }
+      return li;
+    }));
+    const other = el("p", "start-else", "现在不玩游戏？"), studio = el("button", "", "去工作室写一段原创开局");
+    studio.type = "button";
+    studio.addEventListener("click", () => api.open_studio());
+    other.append(studio);
+    // The sticker says how far along things are; the words are this project's, not the game's.
+    const guide = el("div", "start-guide"), face = el("img");
+    face.src = "orb.webp"; face.alt = "";
+    guide.append(face, el("p", "", now === 0 ? "三步就能开始。\n先让我能开口说话吧。" : now === 1 ? "可以说话了！\n接下来打开游戏。" : "都准备好了！\n去推进一句剧情。"));
+    const card = el("section", "start");
+    card.append(guide, list, other, el("p", "note", "非官方同人推演，只用你已经看过的剧情"));
+    $("thread").replaceChildren(card);
+    $("thread").scrollTop = 0;
+  }
+
   function renderThreadEmpty() {
     const hint = el("p", "hint", "这一刻还没有识别到人物。等有人开口，或者在工作室里手动建立一个开局。");
     $("thread").replaceChildren(hint);
@@ -729,11 +778,12 @@
           body.textContent = payload.answer;
         }
         state.moved = 0;  // a fresh reply gets read before the panel steps aside
-        if (!state.expanded) $("orb").querySelector(".orb-badge").hidden = false;  // a reply is waiting
+        if (!state.expanded) orbBadge("ready");  // a reply is waiting
       } else if (kind === "error") {
         // In a group round the failing reply may not have opened yet: keep the finished ones.
         const open = state.streamBody && state.streamBody.parentElement.classList.contains("is-streaming");
         const body = finish();
+        if (!state.expanded) orbBadge("ready");  // what went wrong is waiting to be read
         if (body && open) {
           body.parentElement.classList.add("is-error");
           body.textContent = payload;
@@ -872,6 +922,8 @@
   window.addEventListener("pywebviewready", () => {
     api = window.pywebview.api;
     wire();
+    // First launch opens the panel from Python, maybe before this page could hear it.
+    api.snapshot(null, true).then((snap) => { if (snap.expanded && !state.expanded) setMode(true); }).catch(() => {});
     loop();
   });
 })();

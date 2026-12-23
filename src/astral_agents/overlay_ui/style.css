@@ -65,32 +65,33 @@ button { cursor: pointer; border: 0; background: none; }
 [hidden] { display: none !important; }
 
 /* ------------------------------------------------------------------ orb */
-/* A dark glass bead with a gold rim; the ring inside still says what capture is doing. */
+/* The March 7th sticker on a see-through window (overlay.py, _see_through). The picture itself never
+   moves; what capture is doing and whether a reply waits are said by two marks beside it. */
 .orb { display: none; }
+.is-orb, .is-orb body { background: transparent; }
 .is-orb .panel { display: none; }
-.is-orb .orb {
-  display: grid; place-items: center; position: fixed; inset: 0; border-radius: 50%;
-  background:
-    radial-gradient(circle at 32% 24%, rgba(255, 255, 255, .22), transparent 42%),
-    radial-gradient(circle at 70% 85%, rgba(123, 92, 255, .45), transparent 60%),
-    radial-gradient(circle at 50% 50%, #252a66, #10123a 74%);
-  box-shadow: inset 0 0 0 1.5px rgba(222, 186, 110, .7), inset 0 0 0 3px rgba(14, 16, 41, .6);
-  touch-action: none;
-}
-.orb svg { width: 80%; height: 80%; overflow: visible; }
-.orb-ring { fill: none; stroke: rgba(255, 255, 255, .26); stroke-width: 2.4; transition: stroke .3s; }
-.orb-rail { fill: none; stroke: url(#orb-spectrum); stroke-width: 1.8; stroke-linecap: round; opacity: .75; }
-.orb-star { fill: url(#orb-spectrum); }
-.orb:hover .orb-star { filter: brightness(1.15); }
-.orb[data-state="running"] .orb-ring { stroke: var(--cyan); }
-.orb[data-state="paused"] .orb-ring { stroke: var(--gold-2); stroke-dasharray: 5 4; }
-/* capture is on, the game is not open yet: a dotted ring, still no motion */
-.orb[data-state="waiting"] .orb-ring { stroke: var(--cyan); stroke-dasharray: 1.5 3.5; }
-.orb[data-state="error"] .orb-ring { stroke: var(--red); }
-.orb-badge {
-  position: absolute; top: 7px; right: 7px; width: 10px; height: 10px; border-radius: 50%;
-  background: var(--pink); box-shadow: 0 0 0 2px var(--deep);
-}
+.is-orb .orb { display: block; position: fixed; inset: 0; padding: 0; touch-action: none; user-select: none; }
+.orb:focus-visible { outline-offset: -3px; border-radius: 26px; }
+.orb-art { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.orb:hover .orb-art { filter: brightness(1.06); }
+.orb:active .orb-art { filter: brightness(.94); }
+.orb-lens { position: absolute; right: 5px; bottom: 10px; width: 21px; height: 21px; overflow: visible; }
+.orb-lens > * { display: none; }
+.orb-lens .lens-body { display: block; fill: #171a45; stroke: #e6c583; stroke-width: 2; }
+.lens-on { fill: var(--ink-3); }
+.lens-wait { fill: none; stroke: var(--cyan); stroke-width: 2.4; stroke-dasharray: 2.6 2.2; }
+.lens-pause { stroke: var(--gold-2); stroke-width: 2.8; stroke-linecap: round; }
+.lens-error { stroke: #fff; stroke-width: 2.8; stroke-linecap: round; }
+.orb .lens-on { display: block; }
+.orb[data-state="running"] .lens-on { fill: var(--cyan); }
+.orb[data-state="waiting"] .lens-on, .orb[data-state="paused"] .lens-on, .orb[data-state="error"] .lens-on { display: none; }
+.orb[data-state="waiting"] .lens-wait, .orb[data-state="paused"] .lens-pause, .orb[data-state="error"] .lens-error { display: block; }
+.orb[data-state="error"] .lens-body { fill: var(--red); }
+.orb-badge { position: absolute; right: 2px; top: 6px; width: 30px; height: 26px; overflow: visible; }
+.orb-badge .bubble { fill: var(--pink); stroke: #fff; stroke-width: 2; stroke-linejoin: round; }
+.orb-badge .dots { stroke: #fff; stroke-width: 3.2; stroke-linecap: round; }
+.orb-badge[data-kind="writing"] .bubble { fill: #fff; stroke: var(--violet); }
+.orb-badge[data-kind="writing"] .dots { stroke: var(--violet); }
 
 /* ---------------------------------------------------------------- panel */
 .panel {
@@ -205,7 +206,8 @@ button { cursor: pointer; border: 0; background: none; }
 .setup-actions { display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
 .setup-skip { font-size: 13px; font-weight: 700; color: var(--ink-3); padding: 0 6px; }
 .setup-skip:hover { color: var(--ink); }
-.setup .send { background: var(--spectrum); color: #fff; text-shadow: 0 1px 6px rgba(60, 20, 120, .4); }
+.setup .send { min-width: 92px; }
+.setup .send.is-done { background: #82dd5f; color: #0d2a12; --lip: #4f9f33; }
 .setup-foot { margin: 14px 0 0; color: var(--ink-3); font-size: 11px; text-align: center; }
 .msg.system button { margin-left: 6px; padding: 0; font-weight: 700; color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
 
@@ -238,7 +240,6 @@ button { cursor: pointer; border: 0; background: none; }
 }
 .moment.is-fork .moment-line { font-size: 14px; color: var(--ink-2); }
 .moment.is-screen .moment-line { text-align: left; font-size: 13px; line-height: 1.7; color: var(--ink-2); text-wrap: pretty; }
-.moment.is-empty .moment-line { color: var(--ink-3); font-size: 13px; }
 
 /* The replies the player did not pick: each one is a ready "what if". */
 .untaken { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 10px; }
@@ -359,6 +360,39 @@ button { cursor: pointer; border: 0; background: none; }
 .recap button { margin-top: 6px; padding: 0; font-size: 12px; font-weight: 700; color: var(--link); }
 .recap button:hover { color: var(--pink-ink); }
 
+/* Before the first line: the sticker, and three steps ticked off as they come true. The rest of the
+   panel (line, cast, text box) has nothing to act on yet, so it stays away. */
+.panel.is-start { grid-template-rows: auto minmax(0, 1fr); }
+.is-start .moment, .is-start .cast, .is-start .composer { display: none; }
+.is-start .thread { -webkit-mask: none; mask: none; }
+.start { margin: auto 4px; }
+.start-guide { display: flex; align-items: center; gap: 14px; margin: 0 4px 18px; }
+.start-guide img { width: 104px; flex: none; }
+.start-guide p {
+  position: relative; margin: 0; padding: 12px 16px; border-radius: 18px; background: var(--solid); color: var(--night);
+  font-size: 16px; font-weight: 700; line-height: 1.5; white-space: pre-line;
+}
+.start-guide p::before { content: ""; position: absolute; left: -9px; top: 50%; border: 8px solid transparent; border-left: 0; border-right: 10px solid var(--solid); transform: translateY(-50%); }
+.start .note { margin-top: 14px; }
+.start ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.start li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 14px; }
+.start li > i {
+  width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-weight: 800; font-size: 13px;
+  color: var(--ink-3); box-shadow: inset 0 0 0 2px var(--rule-2);
+}
+.start li b { display: block; font-size: 14px; color: var(--ink-2); }
+.start li small { display: block; margin-top: 1px; font-size: 12px; line-height: 1.5; color: var(--ink-3); }
+.start li.is-now { background: rgba(255, 255, 255, .08); }
+.start li.is-now b { color: var(--ink); }
+.start li.is-now small { color: var(--ink-2); }
+.start li.is-now > i { color: #2a1e05; background: var(--confirm); box-shadow: none; }
+.start li.is-done > i { color: #0d2a12; background: #82dd5f; box-shadow: none; }
+.start li.is-done b { color: var(--ink-3); }
+.start li button { padding: 7px 16px; border-radius: 999px; font-size: 13px; font-weight: 700; color: #2a1e05; background: var(--confirm); }
+.start li button:hover { filter: brightness(1.08); }
+.start-else { margin: 12px 4px 0; font-size: 12px; line-height: 1.6; color: var(--ink-3); }
+.start-else button { padding: 0; font-weight: 700; color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
+
 .hint { color: var(--ink-3); font-size: 12.5px; line-height: 1.75; text-align: center; margin: auto 12px; text-wrap: balance; }
 .hint button { color: var(--link); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; padding: 0; }
 
@@ -393,6 +427,12 @@ textarea:focus { outline: none; border-color: var(--accent); background: rgba(25
 }
 .composer.is-whatif .send { background: var(--whatif); color: #fff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 8px 18px -10px rgba(255, 61, 139, .7); }
 .send:hover:not(:disabled) { filter: brightness(1.08); }
+/* The buttons that do something stand on a lip and sink onto it when pressed; the rest just give a little. */
+.send, .start li button { --lip: #b08a3e; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), 0 3px 0 var(--lip); translate: 0 -1px; transition: translate .12s ease-out, box-shadow .12s ease-out, filter .16s ease-out; }
+.composer.is-whatif .send { --lip: #7a2f9c; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 3px 0 var(--lip); }
+.send:active:not(:disabled), .start li button:active { translate: 0 2px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), 0 0 0 var(--lip); }
+.quick button, .who, .provider, .icon, .step, .follow, .whatif-toggle, .untaken button { transition: scale .12s ease-out, background-color .16s ease-out, color .16s ease-out; }
+.quick button:active, .who:active, .provider:active, .icon:active, .step:active:not(:disabled), .follow:active, .whatif-toggle:active, .untaken button:active { scale: .95; }
 .send:disabled { opacity: .4; cursor: default; }
 .note { margin: 7px 0 0; color: var(--ink-3); font-size: 11px; text-align: center; }
 
@@ -406,4 +446,5 @@ textarea:focus { outline: none; border-color: var(--accent); background: rgba(25
 
 @media (prefers-reduced-motion: reduce) {
   .msg.is-streaming .body::after, .icon.is-busy, .toast { animation: none; }
+  .quick button, .who, .provider, .icon, .step, .follow, .whatif-toggle, .untaken button { scale: none !important; }
 }

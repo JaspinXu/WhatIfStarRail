@@ -659,7 +659,7 @@ def overlay(
     with_game: Annotated[bool, typer.Option(
         "--with-game", help="随游戏退出：游戏关掉 30 秒后、面板收起时自己关闭（托盘在游戏启动时这样打开它）。")] = False,
 ) -> None:
-    """启动游戏悬浮助手：悬浮球 + 侧边对话面板，不用切屏和人物对话（Windows）。"""
+    """启动游戏悬浮助手：屏幕边上的三月七 + 对话面板，不用切屏和人物对话（Windows）。"""
     import importlib.util
 
     if importlib.util.find_spec("webview") is None:
@@ -679,7 +679,7 @@ def overlay(
 def tray(
     open_now: Annotated[bool, typer.Option("--open", help="同时打开悬浮助手（桌面快捷方式就是这样启动的）。")] = False,
 ) -> None:
-    """在任务栏通知区域待命：游戏一启动就弹出悬浮球（Windows）。已经在待命时只打开悬浮助手。"""
+    """在任务栏通知区域待命：游戏一启动就打开悬浮助手（Windows）。已经在待命时只打开悬浮助手。"""
     import importlib.util
 
     if importlib.util.find_spec("pystray") is None:

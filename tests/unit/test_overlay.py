@@ -409,9 +409,27 @@ def test_the_orb_starts_left_and_the_panel_stays_above_the_subtitles(tmp_path, o
     assert y + h <= 756 - 12 and h == 640  # the game's own subtitle stays readable
     store.save_setting("capture_profile", CaptureProfile(left=100, top=500, width=1000, height=200).model_dump())
     assert api._panel_rect()[1:] == (12, 392, 476)  # shorter rather than covering the line
-    store.save_setting("overlay_orb", {"x": 1850, "y": 410})
+    store.save_setting("overlay_orb", {"x": 1700, "y": 410})
     x, *_ = api._panel_rect()
-    assert x == 1850 + 58 - 392  # opens towards the middle, clear of the region on the right
+    assert x == 1700 + 80 - 392  # opens towards the middle, clear of the region on the right
+
+
+def test_the_panel_opens_itself_only_on_the_very_first_launch(tmp_path, offline, monkeypatch):
+    from types import SimpleNamespace
+
+    api, store, focused, front = windowed(tmp_path, monkeypatch)
+    api._window.events = SimpleNamespace(shown=SimpleNamespace(wait=lambda timeout: True))
+    front["hwnd"] = 111  # a new window takes the foreground: the game gets it straight back
+    api._welcome(before=222)
+    assert focused == [222] and not api._expanded  # there is a story already: nothing to explain
+    api._store = StoryStore(tmp_path / "new.sqlite")
+    api._welcome(before=222, with_game=True)
+    assert not api._expanded  # opened by the tray over the running game: never in the way
+    api._welcome(before=222)
+    assert api._expanded and api._store.setting("overlay_welcomed") is True
+    api.collapse()
+    api._welcome(before=222)
+    assert not api._expanded
 
 
 def test_reading_the_screen_saves_a_note_that_can_be_taken_back(tmp_path, offline, monkeypatch):

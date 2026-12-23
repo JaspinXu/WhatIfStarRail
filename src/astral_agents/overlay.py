@@ -49,7 +49,7 @@ from astral_agents.lore import branch_progress, default_lore, glossary, path_of
 from astral_agents.screen_owner import covering_program, friendly_name, running
 from astral_agents.subtitles import grab, ocr_engine, screen_lines
 
-ORB = 58
+ORB = (80, 108)  # the collapsed assistant: the March 7th sticker, not a round button
 PANEL = (392, 640)
 MIN_PANEL_HEIGHT = 420
 MIN_PANEL_WIDTH = 320
@@ -485,7 +485,7 @@ class OverlayApi:
             window.move(x, y)
         else:
             x, y = self._orb_position()
-            window.resize(ORB, ORB)
+            window.resize(*ORB)
             window.move(x, y)
             _shape(window, "orb")
         if ours:
@@ -518,10 +518,22 @@ class OverlayApi:
         if current and current != self._own_handle():
             self._outside = current
 
+    def _welcome(self, before=None, with_game=False):
+        """Once the window is up: hand the keyboard back to whatever was in front (a new window
+        takes it, and Star Rail mutes itself in the background). The very first time, with no
+        story yet and no game to cover, open the panel: it lists the three steps to start."""
+        self._window.events.shown.wait(10)
+        if before and self._focused():
+            _focus_handle(before)
+        if with_game or self._store.setting("overlay_welcomed", False) or self._store.latest("capture"):
+            return
+        self._store.save_setting("overlay_welcomed", True)
+        self._set_expanded(True)
+
     def _settle(self):
         """Windows widens a new window to its minimum track size; shrink it back into the orb."""
         if self._window and not self._expanded:
-            self._window.resize(ORB, ORB)
+            self._window.resize(*ORB)
             _shape(self._window, "orb")
 
     def _orb_position(self):
@@ -529,7 +541,7 @@ class OverlayApi:
         width, height = self._screen
         x = saved.get("x", ORB_HOME[0])
         y = saved.get("y", int(height * ORB_HOME[1]))
-        return (min(max(0, x), width - ORB), min(max(0, y), height - ORB))
+        return (min(max(0, x), width - ORB[0]), min(max(0, y), height - ORB[1]))
 
     def _panel_rect(self):
         """Where the panel opens: towards the middle of the screen from the orb, and above
@@ -538,7 +550,7 @@ class OverlayApi:
         x, y = self._orb_position()
         saved = self._store.setting("overlay_panel") or {}
         panel_w, panel_h = self._clamp_panel(saved.get("width", PANEL[0]), saved.get("height", PANEL[1]))
-        px = x + ORB - panel_w if x + ORB / 2 > width / 2 else x
+        px = x + ORB[0] - panel_w if x + ORB[0] / 2 > width / 2 else x
         px = min(max(MARGIN, px), width - panel_w - MARGIN)
         floor = height - MARGIN
         region = self._subtitle_region()
@@ -588,8 +600,8 @@ class OverlayApi:
     def drag_by(self, dx, dy):
         if self._window and self._drag_origin and not self._expanded:
             width, height = self._screen
-            x = min(max(0, self._drag_origin[0] + int(dx)), width - ORB)
-            y = min(max(0, self._drag_origin[1] + int(dy)), height - ORB)
+            x = min(max(0, self._drag_origin[0] + int(dx)), width - ORB[0])
+            y = min(max(0, self._drag_origin[1] + int(dy)), height - ORB[1])
             self._window.move(x, y)
 
     def drag_end(self):
@@ -692,14 +704,16 @@ def launch(database, *, hotkey=HOTKEY, read_hotkey=READ_HOTKEY, capturable=False
     x, y = api._orb_position()
     window = webview.create_window(
         OVERLAY_TITLE, url=str(UI_DIR / "index.html"), js_api=api,
-        width=ORB, height=ORB, x=x, y=y, min_size=(ORB, ORB), frameless=True, easy_drag=False,
+        width=ORB[0], height=ORB[1], x=x, y=y, min_size=ORB, frameless=True, easy_drag=False,
         on_top=True, resizable=False, shadow=False, background_color="#0e1029")
     api._window = window
+    before = _foreground()  # the game, when the tray opens the assistant over it
     window.events.before_show += lambda: _prepare(window, capturable)
     window.events.shown += lambda: api._settle()
     stop_hotkey = threading.Event()
 
     def started():
+        api._welcome(before, with_game)
         api._autostart()
         threading.Thread(target=_backup_quietly, args=(api._store,), daemon=True).start()
         if with_game:
@@ -731,27 +745,64 @@ def _prepare(window, capturable=False):
     user32 = ctypes.windll.user32
     if not capturable:
         user32.SetWindowDisplayAffinity(ctypes.c_void_p(hwnd), 0x11)  # WDA_EXCLUDEFROMCAPTURE
+    with contextlib.suppress(Exception):  # without it the sticker sits on a dark tile: still usable
+        _see_through(window, hwnd)
     style = user32.GetWindowLongW(ctypes.c_void_p(hwnd), -20)  # GWL_EXSTYLE
     user32.SetWindowLongW(ctypes.c_void_p(hwnd), -20, (style | 0x80) & ~0x40000)  # TOOLWINDOW, no APPWINDOW
 
 
+def _see_through(window, hwnd):
+    """Per-pixel alpha, so the sticker has no box around it: DWM honours the window's alpha once
+    blur-behind is on with an empty region, and WebView2 paints nothing where the page does not.
+    Not pywebview's ``transparent=True``: that activates the window on every navigation, which
+    takes the keyboard from the game."""
+    import ctypes
+    from ctypes import wintypes
+
+    from System.Drawing import Color  # pythonnet, which pywebview has already loaded
+
+    class BlurBehind(ctypes.Structure):
+        _fields_ = [("flags", wintypes.DWORD), ("enable", wintypes.BOOL),
+                    ("region", ctypes.c_void_p), ("on_maximized", wintypes.BOOL)]
+
+    gdi32 = ctypes.windll.gdi32
+    gdi32.CreateRectRgn.restype = ctypes.c_void_p
+    region = gdi32.CreateRectRgn(0, 0, -1, -1)
+    try:
+        options = BlurBehind(0x1 | 0x2, True, region, False)  # DWM_BB_ENABLE | DWM_BB_BLURREGION
+        if ctypes.windll.dwmapi.DwmEnableBlurBehindWindow(ctypes.c_void_p(hwnd), ctypes.byref(options)):
+            return
+    finally:
+        gdi32.DeleteObject(ctypes.c_void_p(region))
+    window.native.webview.DefaultBackgroundColor = Color.Transparent
+    window.native.BackColor = Color.Black  # GDI black has alpha 0 on such a window
+
+
 def _shape(window, kind):
-    """A round orb; the panel keeps Windows 11's rounded corners."""
+    """The collapsed assistant takes clicks only around the sticker: its empty corners belong to
+    the game. The panel keeps Windows 11's rounded corners."""
     hwnd = _hwnd(window)
     if not hwnd or sys.platform != "win32":
         return
     import ctypes
 
     user32, gdi32 = ctypes.windll.user32, ctypes.windll.gdi32
+
+    def dwm(attribute, value):
+        value = ctypes.c_uint(value)
+        ctypes.windll.dwmapi.DwmSetWindowAttribute(ctypes.c_void_p(hwnd), attribute, ctypes.byref(value), 4)
+
+    # Windows 11 draws a hairline around every window: fine on the panel, a box around the sticker.
+    dwm(34, 0xFFFFFFFE if kind == "orb" else 0xFFFFFFFF)  # DWMWA_BORDER_COLOR: none / default
+    dwm(33, 1 if kind == "orb" else 2)  # corners: DWMWCP_DONOTROUND / DWMWCP_ROUND
     if kind == "orb":
         scale = user32.GetDpiForWindow(ctypes.c_void_p(hwnd)) / 96 or 1
-        size = round(ORB * scale)
-        region = gdi32.CreateEllipticRgn(0, 0, size + 1, size + 1)
+        width, height = (round(side * scale) for side in ORB)
+        gdi32.CreateRoundRectRgn.restype = ctypes.c_void_p
+        region = gdi32.CreateRoundRectRgn(0, 0, width + 1, height + 1, round(width * .7), round(height * .5))
         user32.SetWindowRgn(ctypes.c_void_p(hwnd), ctypes.c_void_p(region), True)
     else:
         user32.SetWindowRgn(ctypes.c_void_p(hwnd), None, True)
-        preference = ctypes.c_int(2)  # DWMWCP_ROUND
-        ctypes.windll.dwmapi.DwmSetWindowAttribute(ctypes.c_void_p(hwnd), 33, ctypes.byref(preference), 4)
 
 
 def _foreground():

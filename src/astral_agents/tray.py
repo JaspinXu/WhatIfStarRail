@@ -225,7 +225,7 @@ class Tray:
             self.settings["welcomed"] = True
             save_settings(self.settings, self.settings_path)
             with contextlib.suppress(Exception):  # a notification is a nicety
-                icon.notify("游戏一启动，悬浮球就会自己出来。右键这里可以打开工作室、关掉自动弹出。", "星铁如果说在这里待命")
+                icon.notify("游戏一启动，三月七就会出现在屏幕左边。右键这里可以打开工作室、关掉自动弹出。", "星铁如果说在这里待命")
         while not self.stop.is_set():
             self.tick()
             self.check_update()
@@ -253,7 +253,7 @@ class Tray:
             item("打开悬浮助手", lambda *_: self.open_overlay(), default=True),
             item("打开工作室", self.open_studio),
             pystray.Menu.SEPARATOR,
-            item("游戏启动时弹出悬浮球", self.toggle_popup, checked=lambda _: self.popup),
+            item("游戏启动时自动出现", self.toggle_popup, checked=lambda _: self.popup),
             item("开机后在后台待命", self.toggle_autostart, checked=lambda _: autostart_enabled()),
             pystray.Menu.SEPARATOR,
             item("退出（不再自动弹出）", self.quit),
