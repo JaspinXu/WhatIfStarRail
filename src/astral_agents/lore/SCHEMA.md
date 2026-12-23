@@ -17,6 +17,8 @@ entities:
       - {text: "……", since: "2.0"}
     relations:                 # 可选：指向其他实体的 id
       - {type: member_of, target: astral-express, since: "1.0"}
+    forms:                     # 可选：同一个人的其他形态，各有自己的头像和命途
+      - {id: march-7th-the-hunt, name: 三月七·巡猎, since: "2.4", path: path-the-hunt}
     sources: ["https://…"]     # 至少一个出处
 ```
 
@@ -25,4 +27,6 @@ entities:
 规则：
 - 不复制原文段落，只用自己的话概括；单条引语不超过 15 字。
 - 不确定的事实不写；`since` 拿不准时，写能确认的较晚版本，宁可晚揭示也不剧透。
+- 形态的名字不用再写进 `aliases`；`follows` 只写本人初始形态的命途，形态的命途写在 `path`。形态的 `id` 用官方英文名，头像文件就叫这个名字。
+- 联动角色的 `summary` 以「联动角色，来自《……》」开头，只写他们在星铁里的事。
 - 剧情篇章（arc）的 `since` 是该篇章开始的版本，并用 `facts` 按版本记录关键转折。

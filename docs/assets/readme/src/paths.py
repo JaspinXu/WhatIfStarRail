@@ -1,7 +1,7 @@
-"""Render docs/assets/readme/paths.webp: everyone the lore knows with an avatar, by the path they walk.
+"""Render docs/assets/readme/paths.webp: every character on the official site, by the path they walk.
 
-Read from the lore (``follows`` / ``aeon_of``, latest version), drawn with the overlay's own
-avatars and path glyphs. Re-run after adding people to the lore or refreshing avatars:
+A person and each of their forms (三月七 and 三月七·巡猎) stand on their own path. Read from the
+lore (``follows`` / ``aeon_of`` / ``forms``), drawn with the overlay's own avatars and path glyphs. Re-run after adding people to the lore or refreshing avatars:
 
     python docs/assets/readme/src/paths.py
 """
@@ -9,7 +9,7 @@ from collections import defaultdict
 
 from render import ROOT, UI, glyphs, shoot
 
-from astral_agents.lore import default_lore, path_of
+from astral_agents.lore import default_lore, path_of, version_key
 
 OUT = ROOT / "docs" / "assets" / "readme" / "paths.webp"
 EVERYTHING = "99.0"  # the README shows the whole map, not one player's progress
@@ -44,7 +44,7 @@ header p b { color: #1b1d3a; font-weight: 800; }
 .people img { width: 34px; height: 34px; border-radius: 50%; background: #efeef8; box-shadow: 0 0 0 2px #fff, 0 2px 6px rgba(27, 29, 58, .12); }
 </style></head><body>
 {GLYPHS}
-<header><h1>命途星图</h1><p>设定库里有官方头像的 <b>{PEOPLE} 位人物</b>，按各自行于的命途排列。每一位都可以在你看过的剧情里被问一个「如果」。</p></header>
+<header><h1>命途星图</h1><p>到 4.8 版本的 <b>{PEOPLE} 位角色</b>，同一个人的不同形态各站各的命途。每一位都可以在你看过的剧情里被问一个「如果」。</p></header>
 <div class="map">{COLUMNS}</div>
 </body></html>"""
 
@@ -52,25 +52,29 @@ header p b { color: #1b1d3a; font-weight: 800; }
 def main():
     lore = default_lore()
     avatars = {p.stem for p in (UI / "avatars").glob("*.webp")}
-    walkers, rulers = defaultdict(list), {}
+    walkers, rulers = defaultdict(list), {}  # path -> (version, name, face id)
     for entity in lore.entities.values():
-        entity_id, path = path_of(lore, entity.name, EVERYTHING)
-        if entity.type == "aeon" and path:
-            rulers[path] = entity.name
-        elif entity.type == "character" and path and entity_id in avatars:
-            walkers[path].append(entity)
+        _, own = path_of(lore, entity.name, EVERYTHING)
+        if entity.type == "aeon" and own:
+            rulers[own] = entity.name
+        for one, since in [(entity, entity.since)] + [(f, f.since) for f in entity.forms]:
+            face, path = path_of(lore, one.name, EVERYTHING)
+            if face in avatars:
+                walkers[path].append((version_key(since), one.name, face))
     columns = []
     for path, light in PATHS:
-        people = sorted(walkers[path], key=lambda e: (float(e.since), e.name))
-        name = lore.find(f"path-{path}").name
-        faces = "".join(f'<img src="avatars/{e.id}.webp" alt="{e.name}" title="{e.name}">' for e in people)
+        people = sorted(walkers[path])
+        faces = "".join(f'<img src="avatars/{face}.webp" alt="{name}" title="{name}">' for _, name, face in people)
         columns.append(
             f'<section class="path" style="--light: {light}">'
             f'<div class="medal"><svg aria-hidden="true"><use href="#path-{path}"/></svg></div>'
-            f'<h2>{name}</h2><p class="aeon">星神 · {rulers.get(path, "？")}</p>'
-            f'<p class="count">{len(people)} 人</p><div class="people">{faces}</div></section>')
+            f'<h2>{lore.entities[f"path-{path}"].name}</h2><p class="aeon">星神 · {rulers.get(path, "？")}</p>'
+            f'<p class="count">{len(people)} 位</p><div class="people">{faces}</div></section>')
+    placed = sum(len(walkers[p]) for p, _ in PATHS)
+    if placed != len(avatars):
+        raise SystemExit(f"{len(avatars)} avatars, but only {placed} of them stand on a path")
     page = (PAGE.replace("{GLYPHS}", glyphs())
-            .replace("{PEOPLE}", str(sum(len(walkers[p]) for p, _ in PATHS))).replace("{COLUMNS}", "".join(columns)))
+            .replace("{PEOPLE}", str(placed)).replace("{COLUMNS}", "".join(columns)))
     shoot(page, (1280, 520), OUT)
 
 

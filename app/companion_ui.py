@@ -134,16 +134,22 @@ def portrait_path(name):
 
 def avatar_path(name):
     """The official avatar the overlay shows for anyone in the lore (no full portrait needed)."""
-    entity = default_lore().find(name)
-    path = AVATARS / f"{entity.id}.webp" if entity else None
-    return path if path and path.exists() else None
+    path = AVATARS / f"{path_of(default_lore(), name, '1.0')[0]}.webp"
+    return path if path.exists() else None
+
+
+def form_chip(lore, form):
+    """Another form of a person: its own face, its path and the version it came in."""
+    face = avatar_path(form.name)
+    img = f'<img src="{media(str(face), 64)}" alt="">' if face else ""
+    walks = f"{lore.entities[form.path].name} · " if form.path else ""
+    return f"<span>{img}<b>{esc(form.name)}</b>{esc(walks)}{form.since}</span>"
 
 
 def splash_path(name):
     """The official splash art the overlay shows for anyone in the lore, else a bundled portrait."""
-    entity = default_lore().find(name)
-    path = ART / f"{entity.id}.webp" if entity else None
-    return path if path and path.exists() else portrait_path(name)
+    path = ART / f"{path_of(default_lore(), name, '1.0')[0]}.webp"
+    return path if path.exists() else portrait_path(name)
 
 
 def tint(name):
@@ -958,6 +964,9 @@ def lore_atlas(store, node):
         st.markdown(f'<div class="atlas-head">{face}<div><b>{esc(entity.name)}</b> · {note["kind"]}{walks}'
                     f' · {entity.since} 起' + (f" · {esc(entity.en)}" if entity.en else "") + "</div></div>",
                     unsafe_allow_html=True)
+        if forms := entity.forms_at(progress):
+            chips = "".join(form_chip(lore, f) for f in forms)
+            st.markdown(f'<div class="atlas-forms">{chips}</div>', unsafe_allow_html=True)
         st.write(note["note"])
         if note.get("voice"):
             st.caption("说话方式：" + note["voice"])

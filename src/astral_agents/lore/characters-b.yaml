@@ -14,7 +14,7 @@ entities:
     since: '2.2'
   - text: 她曾师从匹诺康尼的旧日明星卡什女士学习歌唱。
     since: '2.2'
-  - text: 4.5 版本出现记忆命途的变体「知更鸟•晴歌」。
+  - text: 到千星城的海边为新歌采风；「知更鸟·晴歌」是她这时的形态，行于记忆命途。
     since: '4.5'
   relations:
   - type: member_of
@@ -29,7 +29,13 @@ entities:
   - type: family
     target: sunday
     since: '2.2'
+  forms:
+  - id: robin-summeretto
+    name: 知更鸟·晴歌
+    since: '4.5'
+    path: path-remembrance
   sources:
+  - https://hsr.hoyoverse.com/zh-cn/character
   - https://wiki.biligame.com/sr/知更鸟
   - https://wiki.biligame.com/sr/知更鸟/资料
 - id: sunday
@@ -100,6 +106,8 @@ entities:
   facts:
   - text: 在「石心十人」里，他对应的基石是砂金石。
     since: '2.1'
+  - text: 升到 P46 后去千星城休假，暗中仍带着任务；「砂金·戏浪」是他这时的形态，行于欢愉命途。
+    since: '4.5'
   relations:
   - type: member_of
     target: interastral-peace-corporation
@@ -110,7 +118,13 @@ entities:
   - type: ally
     target: topaz
     since: '2.1'
+  forms:
+  - id: aventurine-waveflair
+    name: 砂金·戏浪
+    since: '4.5'
+    path: path-elation
   sources:
+  - https://hsr.hoyoverse.com/zh-cn/character
   - https://wiki.biligame.com/sr/砂金
 - id: gallagher
   type: character
@@ -821,3 +835,98 @@ entities:
     since: '4.6'
   sources:
   - https://wiki.biligame.com/sr/亚婆离
+- id: saber
+  type: character
+  name: Saber
+  en: Saber
+  aliases: []
+  since: '3.4'
+  summary: 联动角色，来自《Fate》系列。少女模样的骑士之王，被一场特别的「圣杯战争」召唤而来，奉持剑守护御主为己任，心里还压着未了的愿望。
+  relations:
+  - type: follows
+    target: path-destruction
+    since: '3.4'
+  - type: rival
+    target: gilgamesh
+    since: '4.4'
+  sources:
+  - https://hsr.hoyoverse.com/zh-cn/character
+- id: archer
+  type: character
+  name: Archer
+  en: Archer
+  aliases: []
+  since: '3.4'
+  summary: 联动角色，来自《Fate》系列。披着红衣的弓兵，见过太多理想落空，说话带刺，却始终站在正义这一边，不容别人拿理想编织假象。
+  relations:
+  - type: follows
+    target: path-the-hunt
+    since: '3.4'
+  - type: ally
+    target: rin-tohsaka
+    since: '4.4'
+  sources:
+  - https://hsr.hoyoverse.com/zh-cn/character
+- id: rin-tohsaka
+  type: character
+  name: 远坂凛
+  en: Rin Tohsaka
+  aliases:
+  - 远坂
+  - 凛
+  since: '4.4'
+  summary: 联动角色，来自《Fate》系列。出身冬木市魔术世家的当家，年纪轻轻就在「时钟塔」求学，为了交实习课题在各个世界之间跑，擅用宝石魔术。
+  relations:
+  - type: follows
+    target: path-erudition
+    since: '4.4'
+  sources:
+  - https://hsr.hoyoverse.com/zh-cn/character
+  - https://wiki.biligame.com/sr/远坂凛
+- id: gilgamesh
+  type: character
+  name: 吉尔伽美什
+  en: Gilgamesh
+  aliases:
+  - 英雄王
+  since: '4.4'
+  summary: 联动角色，来自《Fate》系列。自认天下财宝都归自己的最古之王，半神半人，高傲又爱大笑，因旧怨被卷到这片银河，打算把王的一切拿回来。
+  relations:
+  - type: follows
+    target: path-destruction
+    since: '4.4'
+  sources:
+  - https://hsr.hoyoverse.com/zh-cn/character
+  - https://wiki.biligame.com/sr/吉尔伽美什
+- id: ellen-joe
+  type: character
+  name: 艾莲
+  en: Ellen
+  aliases:
+  - 艾莲·乔
+  since: '4.8'
+  summary: 联动角色，来自《绝区零》。新艾利都维多利亚家政的打工女仆，还在念书，长着鲨鱼尾巴，总是犯困，动起手来却毫不含糊；这趟给旅行团当保镖。
+  relations:
+  - type: follows
+    target: path-destruction
+    since: '4.8'
+  - type: ally
+    target: astra-yao
+    since: '4.8'
+  sources:
+  - https://hsr.hoyoverse.com/zh-cn/character
+  - https://wiki.biligame.com/sr/艾莲
+- id: astra-yao
+  type: character
+  name: 耀嘉音
+  en: Astra Yao
+  aliases: []
+  since: '4.8'
+  summary: 联动角色，来自《绝区零》。新艾利都当红的歌手，舞台上光芒四射，私下随性自在，趁假期到二相乐园游玩，也愿意为每个听众单独唱上一首。
+  relations:
+  - type: follows
+    target: path-harmony
+    since: '4.8'
+  sources:
+  - https://hsr.hoyoverse.com/zh-cn/character
+  - https://wiki.biligame.com/sr/耀嘉音

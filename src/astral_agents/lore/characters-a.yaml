@@ -63,7 +63,6 @@ entities:
   - 三月
   - 小三月
   - 三月七·存护
-  - 三月七·巡猎
   since: '1.0'
   summary: 星穹列车的成员，曾沉睡于恒冰，醒来后对身世一无所知，把重获新生的日期当作自己的名字。活泼爱拍照、话多，用冰系力量保护同伴。
   voice: 元气话痨、爱感叹和撒娇，逞强时嘴硬，常念叨拍照与吃的
@@ -77,15 +76,17 @@ entities:
   - type: follows
     target: path-preservation
     since: '1.0'
-  - type: follows
-    target: path-the-hunt
-    since: '2.4'
   - type: ally
     target: trailblazer
     since: '1.0'
   - type: ally
     target: dan-heng
     since: '1.0'
+  forms:
+  - id: march-7th-the-hunt
+    name: 三月七·巡猎
+    since: '2.4'
+    path: path-the-hunt
   sources:
   - https://wiki.biligame.com/sr/三月七
   - https://wiki.biligame.com/sr/三月七•巡猎
@@ -93,8 +94,7 @@ entities:
   type: character
   name: 丹恒
   en: Dan Heng
-  aliases:
-  - 丹恒·腾荒
+  aliases: []
   since: '1.0'
   summary: 星穹列车的护卫，使一杆名为「击云」的长枪，性情清冷、话不多，从不愿提及过去。他随列车远行，是想逃开自己当年亲手酿成的后果。
   voice: 冷静寡言，短句，偶尔一句干巴巴的冷吐槽
@@ -119,6 +119,11 @@ entities:
   - type: ally
     target: trailblazer
     since: '1.0'
+  forms:
+  - id: dan-heng-permansor-terrae
+    name: 丹恒·腾荒
+    since: '3.6'
+    path: path-preservation
   sources:
   - https://wiki.biligame.com/sr/丹恒
   - https://wiki.biligame.com/sr/丹恒•腾荒
@@ -160,7 +165,6 @@ entities:
   name: 姬子
   en: Himeko
   aliases:
-  - 姬子·启行
   - 姬子小姐
   since: '1.0'
   summary: 星穹列车的领航员，少女时代遇见搁浅的列车，多年后亲手修复它驶入群星。成熟可靠，富有冒险精神，用微笑与幽默照顾伙伴，同时掌握着不少隐情。
@@ -181,6 +185,11 @@ entities:
   - type: ally
     target: pom-pom
     since: '1.0'
+  forms:
+  - id: himeko-nova
+    name: 姬子·启行
+    since: '4.4'
+    path: path-erudition
   sources:
   - https://wiki.biligame.com/sr/姬子
   - https://wiki.biligame.com/sr/姬子•启行
@@ -237,7 +246,6 @@ entities:
   - 黑塔女士
   - 人偶黑塔
   - 天才俱乐部83号
-  - 大黑塔
   since: '1.0'
   summary: 天才俱乐部83号会员，黑塔空间站的真正主人，头脑超群，只肯做自己有兴趣的事，兴趣一过转身就走；平日多由她遥控的人偶出面。
   voice: 懒散傲慢，嫌麻烦，一句话打发，对有趣的事才多说
@@ -251,6 +259,11 @@ entities:
   - type: follows
     target: path-erudition
     since: '1.0'
+  forms:
+  - id: the-herta
+    name: 大黑塔
+    since: '3.0'
+    path: path-erudition
   sources:
   - https://wiki.biligame.com/sr/黑塔
   - https://wiki.biligame.com/sr/大黑塔
@@ -645,7 +658,6 @@ entities:
   name: 银狼
   en: Silver Wolf
   aliases:
-  - 银狼LV.999
   - 银狼小姐
   since: '1.0'
   summary: 星核猎手的超级骇客，把宇宙当作游戏，再棘手的防御系统都能轻松破解；与天才俱乐部螺丝咕姆的数据攻防战是骇客界传说。
@@ -660,19 +672,23 @@ entities:
   - type: ally
     target: kafka
     since: '1.0'
+  forms:
+  - id: silver-wolf-lv999
+    name: 银狼LV.999
+    since: '4.2'
+    path: path-elation
   sources:
   - https://wiki.biligame.com/sr/银狼
   - https://wiki.biligame.com/sr/银狼LV.999
   - https://wiki.biligame.com/sr/星核猎手
   facts:
-  - text: 「银狼LV.999」是欢愉赛季的回归形态，以无敌玩家自居
+  - text: 「银狼LV.999」是欢愉赛季的回归形态，行于欢愉命途，以无敌玩家自居
     since: '4.2'
 - id: blade
   type: character
   name: 刃
   en: Blade
   aliases:
-  - 千冶·刃
   - 刃先生
   since: '1.2'
   summary: 星核猎手成员，剑客，把自身当作锋刃使用，来历与本名不明，听命于「命运的奴隶」；能飞快自愈，握着一柄满是裂纹的古剑，被仙舟罗浮通缉。
@@ -682,7 +698,7 @@ entities:
     since: '1.4'
   - text: 身为短生种却受赐长生并成为魔阴身，常因此陷入癫狂
     since: '1.2'
-  - text: 「千冶·刃」是他的新形态，围绕累世宿怨展开
+  - text: 为了断累世宿怨，他重铸己身，以「千冶·刃」之名行于虚无命途
     since: '4.3'
   relations:
   - type: member_of
@@ -700,6 +716,11 @@ entities:
   - type: ally
     target: dan-heng-imbibitor-lunae
     since: '1.4'
+  forms:
+  - id: blade-mortenax
+    name: 千冶·刃
+    since: '4.3'
+    path: path-nihility
   sources:
   - https://wiki.biligame.com/sr/刃
   - https://wiki.biligame.com/sr/千冶•刃

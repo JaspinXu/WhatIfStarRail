@@ -7,6 +7,7 @@ from astral_agents.lore import (
     Chapter,
     Entity,
     Fact,
+    Form,
     Lore,
     Relation,
     default_lore,
@@ -14,6 +15,7 @@ from astral_agents.lore import (
     path_of,
     world_context,
 )
+from astral_agents.overlay import ART, AVATARS
 
 
 def entity(id, name, since="1.0", type="character", **extra):
@@ -148,3 +150,39 @@ def test_chapter_list_must_be_in_version_order():
     chapters = [Chapter("一", "甲", "1.2"), Chapter("一", "乙", "1.0"), Chapter("一", "乙", "x")]
     problems = " ".join(Lore([entity("a", "甲甲")], chapters).validate())
     assert "排在更晚版本的章节后面" in problems and "版本号格式不对" in problems and "重复" in problems
+
+
+def test_a_form_has_its_own_face_and_path_and_waits_for_its_version():
+    lore = Lore([entity("robin", "知更鸟", since="2.0", relations=(Relation("follows", "path-harmony", "2.2"),),
+                        forms=(Form("robin-summeretto", "知更鸟·晴歌", "4.5", "path-remembrance"),)),
+                 entity("path-harmony", "同谐", type="path"), entity("path-remembrance", "记忆", type="path")])
+    assert path_of(lore, "知更鸟", "4.8") == ("robin", "harmony")
+    assert path_of(lore, "知更鸟•晴歌", "4.8") == ("robin-summeretto", "remembrance")  # the game's own dot
+    assert path_of(lore, "知更鸟·晴歌", "4.4") == ("robin-summeretto", "")
+    assert lore.find("知更鸟·晴歌").id == "robin" and lore.form("知更鸟") is None
+    assert [e.id for e in lore.link("知更鸟•晴歌走上沙滩。")] == ["robin"]
+    assert lore.entities["robin"].forms_at("4.4") == []
+
+
+def test_the_ordinary_name_keeps_the_path_its_face_shows():
+    lore = default_lore()
+    assert path_of(lore, "丹恒", "4.8") == ("dan-heng", "the-hunt")
+    assert path_of(lore, "丹恒·腾荒", "4.8") == ("dan-heng-permansor-terrae", "preservation")
+    assert path_of(lore, "三月七", "4.8") == ("march-7th", "preservation")
+    assert path_of(lore, "银狼LV.999", "4.8") == ("silver-wolf-lv999", "elation")
+    assert path_of(lore, "阿哈", "4.8") == ("aeon-aha", "elation")
+
+
+def test_validate_checks_forms():
+    broken = Lore([entity("a", "甲", since="2.0", forms=(Form("b", "甲·新", "1.0", "path-none"),)), entity("b", "乙")])
+    problems = "\n".join(broken.validate())
+    assert "重复" in problems and "早于实体本身" in problems and "path-none" in problems
+
+
+def test_every_shipped_face_belongs_to_someone_in_the_lore():
+    lore = default_lore()
+    known = set(lore.entities) | {f.id for e in lore.entities.values() for f in e.forms}
+    for folder in (AVATARS, ART):
+        faces = {p.stem for p in folder.glob("*.webp")}
+        assert faces <= known
+        assert {f.id for e in lore.entities.values() for f in e.forms} <= faces

@@ -252,6 +252,10 @@ div[data-testid=stGraphVizChart] {display:flex;justify-content:center;overflow-x
  background:linear-gradient(90deg, var(--tint), color-mix(in srgb, var(--tint) 20%, transparent))}
 .persona p {color:var(--wf-ink-2)!important;font-size:13px;line-height:1.75;text-shadow:0 0 10px #fff, 0 0 4px #fff}
 .atlas-head {display:flex;align-items:center;gap:12px;margin-bottom:6px}
+.atlas-forms {display:flex;flex-wrap:wrap;gap:6px 14px;margin:6px 0 12px}
+.atlas-forms span {display:inline-flex;align-items:center;gap:7px;font-size:13px;color:var(--wf-ink-3)}
+.atlas-forms b {font-weight:600;color:var(--wf-ink)}
+.atlas-forms img {width:32px;height:32px;border-radius:50%;box-shadow:0 0 0 2px #fff, 0 4px 10px -4px rgba(123, 92, 255, .5)}
 .atlas-head img {width:52px;height:52px;border-radius:50%;box-shadow:0 0 0 3px #fff, 0 0 0 5px var(--wf-gold), 0 10px 18px -8px rgba(255, 173, 20, .7)}
 .pill {display:inline-block;font-size:12px;font-weight:700;padding:2px 10px;border-radius:999px;margin-left:6px;vertical-align:middle}
 .pill.ok {color:#fff;background:linear-gradient(180deg, #7ad94a, var(--wf-lime));box-shadow:0 4px 10px -4px rgba(92, 199, 44, .7)}

@@ -3,9 +3,9 @@
 Source: the character list behind the official site's character page
 (https://hsr.hoyoverse.com/zh-cn/character), a public content API. Each entry
 has a framed thumbnail; this keeps the portrait inside the frame, 96 px square
-WebP, one file per lore entity (``overlay_ui/avatars/<id>.webp``). Characters
-the lore does not know (collaboration guests, alternate forms) are skipped; for
-a character with several forms the first released one is kept. The full splash
+WebP, one file per person and per form of a person, named by the lore
+(``overlay_ui/avatars/<id>.webp``: ``robin`` and ``robin-summeretto``). An entry the
+lore does not know is skipped and listed at the end: add it to the lore. The full splash
 art of the same entry becomes ``overlay_ui/art/<id>.webp``: its upper part, where
 the face is, 560 px wide with its transparent edges kept. The originals (2–3 MB
 each) are cached in the Git-ignored runs/posters. Re-run after a new version adds
@@ -38,6 +38,7 @@ SIZE = 96
 SPLASH = (0, 0, 1683, 1180)  # the splash art without its lowest fifth (feet and floor)
 ART_WIDTH = 560
 RENAMED = {"托帕&账账": "托帕"}  # the site lists the pair, the lore the person
+SECOND = {"三月七": "三月七·巡猎"}  # the site gives her two forms one name; the later entry is this one
 
 
 def fetch(url):
@@ -67,24 +68,28 @@ def main():
     entries = json.loads(fetch(API))["data"]["list"]
     OUT.mkdir(parents=True, exist_ok=True)
     ART.mkdir(parents=True, exist_ok=True)
-    kept, posters = {}, {}
-    for entry in reversed(entries):  # the API lists newest first: keep each person's first form
+    kept, posters, unknown = {}, {}, []
+    for entry in reversed(entries):  # the API lists newest first
         ext = json.loads(entry["sExt"])
         name = (ext.get("name") or entry["sTitle"]).replace("星神★", "").strip()
-        entity = lore.find(RENAMED.get(name, name))
+        name = SECOND[name] if name in SECOND and name in kept.values() else RENAMED.get(name, name)
+        entity = lore.find(name)
         thumb = (ext.get("avatarPC") or [{}])[0].get("url")
-        if not entity or not thumb or entity.id in kept:
+        face = getattr(lore.form(name) or entity, "id", "")
+        if not face or not thumb or face in kept:
+            unknown.append(name)
             continue
         picture = Image.open(io.BytesIO(fetch(thumb))).convert("RGBA").convert("RGB").crop(PORTRAIT)
-        picture.resize((SIZE, SIZE), Image.LANCZOS).save(OUT / f"{entity.id}.webp", quality=88, method=6)
-        kept[entity.id] = name
+        picture.resize((SIZE, SIZE), Image.LANCZOS).save(OUT / f"{face}.webp", quality=88, method=6)
+        kept[face] = name
         poster = (ext.get("posterPC") or [{}])[0].get("url")
         if poster:
-            posters[entity.id] = poster
+            posters[face] = poster
     with ThreadPoolExecutor(6) as pool:
         list(pool.map(splash, posters.items()))
     stale = [p.name for folder in (OUT, ART) for p in folder.glob("*.webp") if p.stem not in kept]
-    print(f"{len(kept)} avatars, {len(posters)} splash arts" + (f"; not on the site any more: {stale}" if stale else ""))
+    print(f"{len(kept)} avatars, {len(posters)} splash arts" + (f"; not on the site any more: {stale}" if stale else "")
+          + (f"; not in the lore: {unknown}" if unknown else ""))
 
 
 if __name__ == "__main__":

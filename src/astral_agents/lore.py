@@ -60,6 +60,15 @@ class Relation:
 
 
 @dataclass(frozen=True)
+class Form:
+    """Another form of the same person (三月七·巡猎, 银狼LV.999): its own name, face and path."""
+    id: str
+    name: str
+    since: str
+    path: str = ""  # a path entity's id; empty while the path is unknown
+
+
+@dataclass(frozen=True)
 class Chapter:
     """A Trailblaze Mission chapter as the game's mission log names it, and the version it came in."""
     act: str
@@ -83,18 +92,22 @@ class Entity:
     voice: str = ""
     facts: tuple[Fact, ...] = ()
     relations: tuple[Relation, ...] = ()
+    forms: tuple[Form, ...] = ()
     sources: tuple[str, ...] = ()
     file: str = ""
 
     @property
     def names(self) -> tuple[str, ...]:
-        return (self.name, *self.aliases)
+        return (self.name, *self.aliases, *(f.name for f in self.forms))
 
     def known(self, progress: str) -> bool:
         return version_key(self.since) <= version_key(progress)
 
     def facts_at(self, progress: str) -> list[str]:
         return [f.text for f in self.facts if version_key(f.since) <= version_key(progress)]
+
+    def forms_at(self, progress: str) -> list[Form]:
+        return [f for f in self.forms if version_key(f.since) <= version_key(progress)]
 
 
 def _entity(raw: dict, file: str) -> Entity:
@@ -105,6 +118,8 @@ def _entity(raw: dict, file: str) -> Entity:
         facts=tuple(Fact(f["text"], str(f.get("since", since))) for f in raw.get("facts") or ()),
         relations=tuple(Relation(r["type"], r["target"], str(r.get("since", since)))
                         for r in raw.get("relations") or ()),
+        forms=tuple(Form(f["id"], f["name"], str(f.get("since", since)), f.get("path") or "")
+                    for f in raw.get("forms") or ()),
         sources=tuple(raw.get("sources") or ()), file=file)
 
 
@@ -156,6 +171,11 @@ class Lore:
             return self.entities[name]
         hits = self.by_name.get(name.strip().translate(_DOTS), [])
         return hits[0] if len(hits) == 1 else None
+
+    def form(self, name: str) -> Form | None:
+        """The form a name (or form id) means; ``None`` for a person's ordinary name."""
+        entity, name = self.find(name), name.strip().translate(_DOTS)
+        return next((f for f in entity.forms if f.name.translate(_DOTS) == name), None) if entity else None
 
     def link(self, text: str) -> list[Entity]:
         """Entities named in ``text``, in order of first mention, each once."""
@@ -218,12 +238,22 @@ class Lore:
                 problems.append(f"{where} id 只能用小写字母、数字和连字符")
             if e.type not in TYPES:
                 problems.append(f"{where} 未知类型 {e.type}")
-            versions = [e.since, *(f.since for f in e.facts), *(r.since for r in e.relations)]
+            versions = [e.since, *(x.since for x in (*e.facts, *e.relations, *e.forms))]
             if bad := [v for v in versions if not _VERSION.match(v)]:
                 problems.append(f"{where} 版本号格式不对：{bad}")
                 continue
             if any(version_key(f.since) < version_key(e.since) for f in e.facts):
                 problems.append(f"{where} 有事实早于实体本身的 since")
+            for f in e.forms:
+                if f.id in seen:
+                    problems.append(f"{where} 的形态 {f.id} 与 {seen[f.id]} 重复")
+                seen[f.id] = f"{where}（{f.name}）"
+                if not _ID.match(f.id):
+                    problems.append(f"{where} 的形态 id 只能用小写字母、数字和连字符：{f.id}")
+                if version_key(f.since) < version_key(e.since):
+                    problems.append(f"{where} 的形态 {f.name} 早于实体本身的 since")
+                if f.path and getattr(self.entities.get(f.path), "type", "") != "path":
+                    problems.append(f"{where} 的形态 {f.name} 指向不存在的命途 {f.path}")
             if not e.summary or len(e.summary) > 160:
                 problems.append(f"{where} summary 为空或超过 160 字")
             if long := [f.text[:12] for f in e.facts if len(f.text) > 90]:
@@ -308,15 +338,20 @@ def glossary(branch, text, *, setting="", lore: Lore | None = None, limit=6, pro
 
 
 def path_of(lore: Lore, name: str, progress: str) -> tuple[str, str]:
-    """(entity id, path without the ``path-`` prefix) of a person or an Aeon.
+    """(id of the face, path without the ``path-`` prefix) of a person, one of their forms or an Aeon.
 
-    The path only once the story has revealed it: some people change paths later on.
+    The path only once the story has revealed it: some people change paths later on. A form's
+    name (银狼LV.999) means that form: its own face, and the path that form walks. The person's
+    ordinary name keeps the path of their first form, the one its face shows.
     """
     entity = lore.find(name)
     if not entity or entity.type not in ("character", "aeon"):
         return "", ""
+    if form := lore.form(name):
+        return form.id, form.path.removeprefix("path-") if version_key(form.since) <= version_key(progress) else ""
     walked = [r for r in entity.relations if r.type in ("follows", "aeon_of") and r.target.startswith("path-")
               and version_key(r.since) <= version_key(progress)]
+    walked = [r for r in walked if r.target not in {f.path for f in entity.forms}] or walked
     # Same version twice (the Trailblazer): the one listed last is the one walked later.
     latest = sorted(walked, key=lambda r: version_key(r.since))[-1] if walked else None
     return entity.id, latest.target.removeprefix("path-") if latest else ""

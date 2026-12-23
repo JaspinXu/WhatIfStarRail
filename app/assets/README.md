@@ -25,7 +25,7 @@
 
 ## 角色头像与立绘（悬浮助手、工作室、README 配图）
 
-`src/astral_agents/overlay_ui/avatars/<设定库 id>.webp` 是官方角色页（https://hsr.hoyoverse.com/zh-cn/character）角色列表接口里的头像缩略图：裁去外框，缩成 96 像素。由 `scripts/avatars.py` 生成，获取日期 2026-12-11。只收设定库里有的人物；联动角色、同一人物的其他形态不收。`overlay_ui/art/<设定库 id>.webp` 是同一条目的完整立绘（同一接口的 `posterPC`），去掉最下面五分之一、缩到 560 像素宽，用作悬浮助手「此刻」卡片顶部的横幅，同样由 `scripts/avatars.py` 生成。版权归 HoYoverse 所有，仅用于本项目的非商业界面与说明。
+`src/astral_agents/overlay_ui/avatars/<设定库 id>.webp` 是官方角色页（https://hsr.hoyoverse.com/zh-cn/character）角色列表接口里的头像缩略图：裁去外框，缩成 96 像素。由 `scripts/avatars.py` 生成，获取日期 2026-12-24，共 91 张：官方角色页上的每个角色，包括同一人物的其他形态和联动角色。`overlay_ui/art/<设定库 id>.webp` 是同一条目的完整立绘（同一接口的 `posterPC`），去掉最下面五分之一、缩到 560 像素宽，用作悬浮助手「此刻」卡片顶部的横幅，同样由 `scripts/avatars.py` 生成。版权归 HoYoverse 所有（联动角色另属各自作品的权利方），仅用于本项目的非商业界面与说明。
 
 命途徽记（`overlay_ui/index.html` 里的 `path-*` 符号）是本项目原创的线稿，不是游戏里的图标。
 
