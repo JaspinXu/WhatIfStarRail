@@ -105,6 +105,27 @@ def text_mask(frame):
     return frame.mean(axis=2)[::2, ::2] > 185
 
 
+# While a dialogue is on screen Star Rail rules a hairline between the speaker's name and the
+# line, nearly the whole width of the subtitle box. Row and ends as fractions of that box
+# (1459x259 on 1920x1080, playtest 2026-12-24: 677 frames at 0.9 or more, the rest under 0.6).
+RULE_ROW, RULE_ENDS = 0.359, (0.018, 0.983)
+
+
+def dialogue_rule(frame):
+    """Share of that hairline that is there, 0 to 1: brighter than what is just above and below."""
+    import numpy as np
+
+    height, width = frame.shape[:2]
+    scale = height / 259
+    row, reach, step = round(height * RULE_ROW), max(1, round(scale)), max(2, round(3 * scale))
+    left, right = (round(width * (end + inset)) for end, inset in zip(RULE_ENDS, (0.012, -0.013), strict=True))
+    if row - reach - step < 0 or row + reach + step >= height:
+        return 0.0
+    grey = frame[row - reach - step:row + reach + step + 1, left:right].astype(np.int16).mean(axis=2)
+    return max(float((2 * grey[y] - grey[y - step] - grey[y + step] > 6).mean())
+               for y in range(step, step + 2 * reach + 1))
+
+
 def change(a, b):
     return 1.0 if a is None or b is None or a.shape != b.shape else float((a != b).mean())
 

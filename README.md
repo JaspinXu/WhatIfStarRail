@@ -78,7 +78,7 @@ iex ([Text.Encoding]::UTF8.GetString((iwr https://cdn.jsdelivr.net/gh/JaspinXu/W
 
 ## 边玩边聊，不用切屏
 
-收起时只有一张小贴纸待在屏幕边上：「命运的奴隶」艾利欧，或者三月七。右键点一下就换。看它的样子就知道现在怎么样：
+收起时只有一张小贴纸待在屏幕边上：「命运的奴隶」艾利欧，或者三月七。右键点一下就换；对话时把它拖到名字下面那条线上，它会趴在那儿陪你看。看它的样子就知道现在怎么样：
 
 | <img src="src/astral_agents/overlay_ui/elio.webp" alt="黑猫艾利欧端坐着看向你" width="110"> | <img src="src/astral_agents/overlay_ui/elio-waiting.webp" alt="黑猫侧身坐着，抬头望向远处" width="110"> | <img src="src/astral_agents/overlay_ui/elio-asleep.webp" alt="黑猫蜷成一团睡着，暗色的雾盖在背上" width="110"> | <img src="src/astral_agents/overlay_ui/elio-writing.webp" alt="黑猫低头按着一张剧本，金线从爪下分成三条岔路" width="110"> | <img src="src/astral_agents/overlay_ui/elio-ready.webp" alt="黑猫叼着一封带金色星星的信走过来" width="110"> | <img src="src/astral_agents/overlay_ui/elio-error.webp" alt="黑猫弓背炸毛" width="110"> |
 |:-:|:-:|:-:|:-:|:-:|:-:|

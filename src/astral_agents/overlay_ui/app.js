@@ -90,8 +90,9 @@
     const end = () => {
       if (!start) return;
       start = null;
-      api.drag_end();
+      const settled = api.drag_end();
       if (!moved) api.toggle_panel();
+      else settled.then(refresh).catch(() => {});  // on the line or off it: the picture changes with it
     };
     orb.addEventListener("pointerup", end);
     orb.addEventListener("pointercancel", end);
@@ -113,8 +114,11 @@
     return badge || { waiting: "waiting", paused: "asleep", stopped: "asleep", error: "error" }[capture] || "";
   }
 
+  // On the dialogue's line it only lies there; the bubble still says when a reply waits.
   function orbPose() {
-    const pose = poseOf($("orb").querySelector(".orb-badge").dataset.kind, $("orb").dataset.state);
+    const side = (state.snap && state.snap.perched) || "";
+    $("orb").dataset.perched = side;
+    const pose = side ? "perch" : poseOf($("orb").querySelector(".orb-badge").dataset.kind, $("orb").dataset.state);
     const src = picture(pose), art = $("orb").querySelector(".orb-art");
     if (src && art.getAttribute("src") !== src) art.src = src;
   }
@@ -229,6 +233,7 @@
       state.hotkeysNoted = true;
       $("orb").title = `${taken.join("、")} 被别的程序占用了：点${figureName()}展开面板，拖动换位置，右键换形态`;
     }
+    $("perch").setAttribute("aria-pressed", String(!!snap.perch));
     if (state.expanded) {
       if (taken.length && !state.hotkeysToasted) {
         state.hotkeysToasted = true;
@@ -910,6 +915,11 @@
     });
     $("collapse").addEventListener("click", () => api.collapse());
     $("figure").addEventListener("click", () => pickFigure(otherFigure()));
+    $("perch").addEventListener("click", async () => {
+      const on = await api.set_perch($("perch").getAttribute("aria-pressed") !== "true");
+      $("perch").setAttribute("aria-pressed", String(!!on));
+      toast(on ? `剧情对话时，${figureName()}会趴在名字下面那条线上；也可以直接拖到线的另一头。` : `${figureName()}回到自己的位置，不再趴到对话线上。`);
+    });
     $("orb").addEventListener("contextmenu", (e) => { e.preventDefault(); pickFigure(otherFigure()); });
     $("studio").addEventListener("click", () => api.open_studio());
     $("read").addEventListener("click", readScreen);
@@ -969,7 +979,7 @@
   }
 
   function loop() {
-    refresh().catch(() => {}).finally(() => setTimeout(loop, state.expanded ? 1000 : 2000));
+    refresh().catch(() => {}).finally(() => setTimeout(loop, state.expanded || (state.snap && state.snap.perch) ? 1000 : 2000));
   }
 
   window.addEventListener("pywebviewready", () => {

@@ -10,7 +10,7 @@ from astral_agents.capture_service import CaptureService, replay_session
 from astral_agents.companion import StoryStore
 from astral_agents.companion_models import CaptureProfile, CharacterCard, IngestEvent
 from astral_agents.screen_owner import covering_program, probe_points, region_owners
-from astral_agents.subtitles import Subtitle, extends
+from astral_agents.subtitles import Subtitle, dialogue_rule, extends
 
 
 def event(**overrides):
@@ -255,6 +255,39 @@ def test_a_screen_grab_that_fails_for_a_moment_does_not_stop_capture(tmp_path, m
         assert service.status()["state"] == "running" and not service.status()["error"]
     finally:
         service.close()
+
+
+def dialogue(height=259, width=1459, end=.983):
+    """The subtitle box during a dialogue: a hairline under the speaker's name, a bright scene behind."""
+    image = np.linspace(60, 200, width, dtype=np.uint8)[None, :, None].repeat(height, 0).repeat(3, 2)
+    image[round(height * 93 / 259), round(width * .018):round(width * end)] += 25
+    return image
+
+
+def test_a_dialogue_is_known_by_its_hairline(tmp_path):
+    for size in ((259, 1459), (173, 973), (518, 2918)):  # 1080p, 720p, 4K
+        assert dialogue_rule(dialogue(*size)) > .95
+        assert dialogue_rule(dialogue(*size, end=.4)) < .5  # the edge of a table, not the line
+        assert dialogue_rule(np.zeros((*size, 3), np.uint8)) == 0
+    assert dialogue_rule(np.zeros((8, 8, 3), np.uint8)) == 0
+
+    service = CaptureService(tmp_path / "rule.sqlite", lambda: None, lambda image: Subtitle())
+    seen = []
+    for frame, now in ((None, 0), (dialogue(), 10), (np.zeros((259, 1459, 3), np.uint8), 12.8), (None, 13.9), (None, 14)):
+        service._note_dialogue(frame, now)
+        seen.append(service.status()["dialogue"])
+    assert seen == [False, True, True, True, False]  # a camera cut hides the line for up to 2.8 s
+
+
+def test_capture_says_when_a_dialogue_is_on_screen(tmp_path):
+    service = CaptureService(tmp_path / "dialogue.sqlite", dialogue, lambda image: Subtitle())
+    try:
+        service.start(fast_profile())
+        assert wait_until(lambda: service.status()["dialogue"])
+    finally:
+        service.close()
+    assert service.status()["dialogue"] is False
+
 
 def test_lines_clicked_through_faster_than_ocr_are_all_saved(tmp_path, monkeypatch):
     import time

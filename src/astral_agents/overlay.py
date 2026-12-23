@@ -47,12 +47,19 @@ from astral_agents.companion import (
 from astral_agents.companion_models import CaptureProfile, IngestEvent
 from astral_agents.lore import branch_progress, default_lore, glossary, path_of
 from astral_agents.screen_owner import covering_program, friendly_name, running
-from astral_agents.subtitles import grab, ocr_engine, screen_lines
+from astral_agents.subtitles import RULE_ENDS, RULE_ROW, grab, ocr_engine, screen_lines
 
 ORB = (80, 108)  # the collapsed assistant: a character sticker, not a round button
 # Who stands there (<figure>.webp and <figure>-<pose>.webp in overlay_ui). Elio first: he has
 # read every way the story can go, which is what this project lets the player do.
 FIGURES = ("elio", "march")
+# On the dialogue's hairline (<figure>-perch.webp), PERCH_ROW down the sticker: where the line's
+# left end falls in it, and how far in the tail or the legs reach below. The longest line of
+# dialogue starts 19 px in from that end, so no words are covered. At the right end the picture
+# is mirrored. Let go this close to the line and it settles at the nearer end.
+PERCH = {"elio": (6, 19), "march": (24, 39)}
+PERCH_ROW = 76
+SNAP = 60
 PANEL = (392, 640)
 MIN_PANEL_HEIGHT = 420
 MIN_PANEL_WIDTH = 320
@@ -95,6 +102,7 @@ class OverlayApi:
         self._own = None
         self._lineage = (None, [])  # (node id, root-to-node path); a node's lineage never changes
         self._drag_origin = None
+        self._perched = ""  # the end of the dialogue's hairline it lies on now: "", "left", "right"
         self._panel_size = None  # what the open panel measures now (logical pixels)
         self._resize_origin = None
         self._screen = (1920, 1080)
@@ -112,6 +120,7 @@ class OverlayApi:
         ``brief`` (the orb is collapsed) skips the scene: the orb only shows capture state.
         """
         self._note_foreground()
+        self._follow_dialogue()
         latest = self._store.latest("capture")
         node = self._find(node_id) or latest
         status = self._service.status()
@@ -137,6 +146,8 @@ class OverlayApi:
             "focused": self._focused(),
             "hotkeys_taken": self._hotkeys_taken,
             "figure": self._figure(),
+            "perch": self._perch(),  # the end the player chose, "" for none
+            "perched": self._perched,
         }
 
     def _find(self, node_id):
@@ -473,6 +484,8 @@ class OverlayApi:
     def set_figure(self, name):
         if name in FIGURES:
             self._store.save_setting("overlay_figure", name)
+            if self._window and self._perched and not self._expanded:
+                self._place()  # each one sits a little differently
         return self._figure()
 
     def _set_expanded(self, expanded):
@@ -497,10 +510,8 @@ class OverlayApi:
             window.resize(panel_w, panel_h)
             window.move(x, y)
         else:
-            x, y = self._orb_position()
             window.resize(*ORB)
-            window.move(x, y)
-            _shape(window, "orb")
+            self._place()
         if ours:
             self._give_back()
         self._emit("mode", "", {"expanded": expanded})
@@ -547,7 +558,47 @@ class OverlayApi:
         """Windows widens a new window to its minimum track size; shrink it back into the orb."""
         if self._window and not self._expanded:
             self._window.resize(*ORB)
-            _shape(self._window, "orb")
+            self._place(move=False)
+
+    def _place(self, move=True):
+        """Put the sticker where it belongs: on the dialogue's hairline, or at its own spot."""
+        if move:
+            spot = self._perch_spot(self._perched) if self._perched else None
+            self._window.move(*(spot or self._orb_position()))  # no spot: the game just closed
+        _shape(self._window, "orb", (self._perched, PERCH[self._figure()][1]) if self._perched else None)
+
+    def _perch(self):
+        side = self._store.setting("overlay_perch", "")
+        return side if side in ("left", "right") else ""
+
+    def _perch_spot(self, side):
+        """Top left of the sticker lying on that end of the hairline; None without a game."""
+        region = self._service.status()["region"] or self._subtitle_region()
+        if not region:
+            return None
+        scale = _scale(self._window)  # the region is in physical pixels, windows move in logical ones
+        x = (region["left"] + region["width"] * RULE_ENDS[side == "right"]) / scale
+        y = (region["top"] + region["height"] * RULE_ROW) / scale
+        end = PERCH[self._figure()][0]
+        return round(x - (end if side == "left" else ORB[0] - end)), round(y - PERCH_ROW)
+
+    def _follow_dialogue(self):
+        """On the line while a dialogue is on screen, back to its own spot afterwards."""
+        side = self._perch() if self._service.status()["dialogue"] else ""
+        if side and not self._perch_spot(side):
+            side = ""
+        if side == self._perched or self._drag_origin:
+            return
+        self._perched = side
+        if self._window and not self._expanded:
+            self._place()
+
+    def set_perch(self, on):
+        """The panel's switch: lie on the dialogue's line, at the end nearer to its own spot."""
+        side = "right" if self._orb_position()[0] + ORB[0] / 2 > self._screen[0] / 2 else "left"
+        self._store.save_setting("overlay_perch", side if on else "")
+        self._follow_dialogue()
+        return self._perch()
 
     def _orb_position(self):
         saved = self._store.setting("overlay_orb") or {}
@@ -618,8 +669,22 @@ class OverlayApi:
             self._window.move(x, y)
 
     def drag_end(self):
-        if self._window and self._drag_origin and not self._expanded:
-            self._store.save_setting("overlay_orb", {"x": self._window.x, "y": self._window.y})
+        """Let go on the dialogue's line, it settles at the nearer end; anywhere else is its own spot."""
+        moved = self._window and self._drag_origin and not self._expanded
+        if moved and self._drag_origin != (self._window.x, self._window.y):
+            x, y = self._window.x, self._window.y
+            near = ""
+            if self._service.status()["dialogue"]:
+                left, right = self._perch_spot("left"), self._perch_spot("right")
+                if left and right and abs(left[1] - y) <= SNAP and left[0] - SNAP <= x <= right[0] + SNAP:
+                    near = "left" if x - left[0] < right[0] - x else "right"
+            if near or self._perched:  # taken off the line, it stays off
+                self._store.save_setting("overlay_perch", near)
+            if not near:
+                self._store.save_setting("overlay_orb", {"x": x, "y": y})
+            self._perched = near
+            self._drag_origin = None  # a late drag_by must not pull it off again
+            self._place(move=bool(near))
         self._drag_origin = None
 
     def open_studio(self):
@@ -793,9 +858,20 @@ def _see_through(window, hwnd):
     window.native.BackColor = Color.Black  # GDI black has alpha 0 on such a window
 
 
-def _shape(window, kind):
+def _scale(window):
+    """Physical pixels per logical one on the window's screen."""
+    hwnd = _hwnd(window) if window else None
+    if not hwnd or sys.platform != "win32":
+        return 1
+    import ctypes
+
+    return ctypes.windll.user32.GetDpiForWindow(ctypes.c_void_p(hwnd)) / 96 or 1
+
+
+def _shape(window, kind, perch=None):
     """The collapsed assistant takes clicks only around the sticker: its empty corners belong to
-    the game. The panel keeps Windows 11's rounded corners."""
+    the game. The panel (``kind`` None) keeps Windows 11's rounded corners. ``perch``, on the
+    dialogue's line: (which end, how far in from its outer edge it reaches below the line)."""
     hwnd = _hwnd(window)
     if not hwnd or sys.platform != "win32":
         return
@@ -808,10 +884,21 @@ def _shape(window, kind):
         ctypes.windll.dwmapi.DwmSetWindowAttribute(ctypes.c_void_p(hwnd), attribute, ctypes.byref(value), 4)
 
     # Windows 11 draws a hairline around every window: fine on the panel, a box around the sticker.
-    dwm(34, 0xFFFFFFFE if kind == "orb" else 0xFFFFFFFF)  # DWMWA_BORDER_COLOR: none / default
-    dwm(33, 1 if kind == "orb" else 2)  # corners: DWMWCP_DONOTROUND / DWMWCP_ROUND
-    if kind == "orb":
-        scale = user32.GetDpiForWindow(ctypes.c_void_p(hwnd)) / 96 or 1
+    dwm(34, 0xFFFFFFFE if kind else 0xFFFFFFFF)  # DWMWA_BORDER_COLOR: none / default
+    dwm(33, 1 if kind else 2)  # corners: DWMWCP_DONOTROUND / DWMWCP_ROUND
+    if perch:  # above the line all of it (and the paws on it), below only what hangs outside
+        side, reach = perch
+        scale = _scale(window)
+        width, height, reach, line, paws = (round(v * scale) for v in (*ORB, reach, PERCH_ROW, 6))
+        gdi32.CreateRectRgn.restype = ctypes.c_void_p
+        region = gdi32.CreateRectRgn(0, 0, width, line + paws)
+        hang = gdi32.CreateRectRgn(0 if side == "left" else width - reach, line,
+                                   reach if side == "left" else width, height)
+        gdi32.CombineRgn(ctypes.c_void_p(region), ctypes.c_void_p(region), ctypes.c_void_p(hang), 2)  # RGN_OR
+        gdi32.DeleteObject(ctypes.c_void_p(hang))
+        user32.SetWindowRgn(ctypes.c_void_p(hwnd), ctypes.c_void_p(region), True)
+    elif kind:
+        scale = _scale(window)
         width, height = (round(side * scale) for side in ORB)
         gdi32.CreateRoundRectRgn.restype = ctypes.c_void_p
         region = gdi32.CreateRoundRectRgn(0, 0, width + 1, height + 1, round(width * .7), round(height * .5))

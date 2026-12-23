@@ -7,7 +7,7 @@ import pytest
 from astral_agents.capture_service import CaptureService, ProcessLock
 from astral_agents.companion import StoryStore
 from astral_agents.companion_models import CaptureProfile, IngestEvent
-from astral_agents.overlay import OverlayApi, _premise, parse_hotkey
+from astral_agents.overlay import FIGURES, OverlayApi, _premise, parse_hotkey
 
 
 def capture(store, text, n, cast="开拓者"):
@@ -93,7 +93,7 @@ def test_public_surface_hides_internals(tmp_path, offline):
     assert public == {"snapshot", "chats", "group_chats", "ask", "ask_group", "whatif", "toggle_capture",
                       "toggle_panel", "collapse", "release_focus", "resize_start", "resize_by", "resize_end",
                       "drag_start", "drag_by", "drag_end", "open_studio", "quit", "read_screen", "undo_read",
-                      "model_setup", "find_models", "connect_model", "open_key_page", "set_figure"}
+                      "model_setup", "find_models", "connect_model", "open_key_page", "set_figure", "set_perch"}
 
 
 def test_the_player_picks_who_stands_at_the_edge(tmp_path, offline):
@@ -343,7 +343,7 @@ def windowed(tmp_path, monkeypatch):
     api._window = FakeWindow()
     focused, front = [], {"hwnd": 222}  # 111 is the assistant, 222 the game
     monkeypatch.setattr(overlay, "_hwnd", lambda window: 111)
-    monkeypatch.setattr(overlay, "_shape", lambda window, shape: None)
+    monkeypatch.setattr(overlay, "_shape", lambda window, *shape: None)
     monkeypatch.setattr(overlay, "_focus_handle", focused.append)
     monkeypatch.setattr(overlay, "_foreground", lambda: front["hwnd"])
     return api, store, focused, front
@@ -403,6 +403,60 @@ def test_the_player_resizes_the_panel_and_it_stays_that_size(tmp_path, offline, 
     assert api._panel_rect()[2:] == (width + 120, height + 200)
     api.resize_by(50, 50)  # no drag in progress: nothing happens
     assert api._panel_size == (width + 120, height + 200)
+
+
+class MovingWindow(FakeWindow):
+    def move(self, x, y):
+        self.x, self.y = x, y
+
+
+def test_the_sticker_lies_on_the_line_of_the_dialogue(tmp_path, offline, monkeypatch):
+    # Asked for in the second live playtest: "如果能选择顺势盘在对话框上就好了".
+    from astral_agents import overlay
+
+    api, store, _, _ = windowed(tmp_path, monkeypatch)
+    shapes = []
+    monkeypatch.setattr(overlay, "_shape", lambda window, kind, perch=None: shapes.append(perch))
+    monkeypatch.setattr(overlay, "_scale", lambda window: 1)
+    api._window = window = MovingWindow()
+    api._screen = (1920, 1080)
+    window.move(*api._orb_position())
+    status = {"region": {"left": 230, "top": 756, "width": 1459, "height": 259}, "dialogue": True}
+    monkeypatch.setattr(api._service, "status", lambda real=api._service.status: {**real(), **status})
+
+    def drop(x, y):
+        api.drag_start()
+        api.drag_by(x - window.x, y - window.y)
+        api.drag_end()
+        return window.x, window.y
+
+    api.snapshot(brief=True)
+    assert (window.x, window.y) == (12, 540)  # only where the player puts it
+    left = drop(290, 750)  # let go on the line: it settles at the nearer end, the line at its belly
+    assert left == (250, 773) and api.snapshot(brief=True)["perched"] == "left" and shapes[-1] == ("left", 19)
+    # What hangs below the line ends before the longest line of dialogue begins (275).
+    assert all(left[0] + 6 - end + reach < 275 for end, reach in overlay.PERCH.values())
+    assert set(overlay.PERCH) == set(FIGURES)
+    api.set_figure("march")
+    assert (window.x, window.y) == (232, 773) and shapes[-1] == ("left", 39)  # she sits a little further out
+    api.set_figure("elio")
+
+    api.toggle_panel()  # the panel opens where it always does, and closing goes back to the line
+    assert window.x == 12
+    api.collapse()
+    assert (window.x, window.y) == left
+    status["dialogue"] = False  # the dialogue is over: back to its own spot, and on the line next time
+    assert api.snapshot(brief=True)["perched"] == "" and (window.x, window.y) == (12, 540) and shapes[-1] is None
+    status["dialogue"] = True
+    api.snapshot(brief=True)
+    assert (window.x, window.y) == left
+
+    assert drop(1500, 790) == (1590, 773) and store.setting("overlay_perch") == "right"
+    assert drop(900, 300) == (900, 300) and store.setting("overlay_perch") == ""  # taken off, it stays off
+    api.snapshot(brief=True)
+    assert (window.x, window.y) == (900, 300)
+    assert api.set_perch(True) == "left" and (window.x, window.y) == left  # the switch in the panel
+    assert api.set_perch(False) == "" and (window.x, window.y) == (900, 300)
 
 
 def test_the_orb_starts_left_and_the_panel_stays_above_the_subtitles(tmp_path, offline):

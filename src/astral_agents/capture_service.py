@@ -19,6 +19,7 @@ from astral_agents.subtitles import (
     FrameGate,
     LineCommitter,
     cut_off,
+    dialogue_rule,
     extends,
     grab,
     ocr_engine,
@@ -38,6 +39,9 @@ BACKLOG = 48
 DRAIN = 30.0
 GRAB_GIVE_UP = 60.0  # seconds of screen grabs failing in a row before capture stops with an error
 FOLLOW_EVERY = 1.0  # seconds between looks at where the game window is (an auto profile)
+# A dialogue is on screen from this share of its hairline (see ``dialogue_rule``), and until
+# it has been gone this long: camera cuts hide it for 0.8-2.8 s, a real pause is 8 s or more.
+RULED, DIALOGUE_LINGERS = 0.75, 4.0
 
 
 def _people():
@@ -153,11 +157,18 @@ class CaptureService:
         self._status = {"state": "stopped", "frames": 0, "reads": 0, "saved": 0,
                         "last_text": "", "last_node": None, "last_seen": None,
                         "latency_ms": 0, "error": "", "timeline": "", "blocker": "", "backlog": 0,
-                        "region": None}
+                        "region": None, "dialogue": False}
+        self._ruled = None  # when the dialogue's hairline was last seen
 
     def status(self):
         with self._lock:
             return dict(self._status)
+
+    def _note_dialogue(self, frame, now):
+        """Whether a dialogue is on screen. Camera cuts drop the hairline for up to 3 s."""
+        if frame is not None and dialogue_rule(frame) > RULED:
+            self._ruled = now
+        self._status["dialogue"] = self._ruled is not None and now - self._ruled < DIALOGUE_LINGERS
 
     def where(self, profile: CaptureProfile):
         """(subtitle region, game window) for this profile now. An auto profile without a
@@ -284,6 +295,7 @@ class CaptureService:
                         if self._stop.is_set():
                             break
                         self._status.update(state="waiting", blocker="")
+                        self._note_dialogue(None, started)
                     failing = choices_failing = None
                     self._stop.wait(FOLLOW_EVERY)
                     continue
@@ -295,6 +307,8 @@ class CaptureService:
                         break
                     self._status.update(state="paused" if blocker else "running", blocker=blocker or "",
                                         region=region)
+                    if blocker:
+                        self._note_dialogue(None, started)
                 if blocker:
                     gate.reset()
                     last = None
@@ -330,6 +344,7 @@ class CaptureService:
                     gate.refreshed(mask)
                 with self._lock:
                     self._status["frames"] += 1
+                    self._note_dialogue(shown[0], started)
                 # A reply the player just picked comes before the line answering it.
                 ended = None
                 if watch:
@@ -361,7 +376,8 @@ class CaptureService:
             if reader:
                 reader.join()
             with self._lock:
-                self._live = None
+                self._live = self._ruled = None
+                self._status["dialogue"] = False
                 try:
                     # The line on screen when Stop was pressed (or before a failure) was read: keep it.
                     done = committer.flush() if committer else None

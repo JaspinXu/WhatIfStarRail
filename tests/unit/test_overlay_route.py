@@ -77,4 +77,4 @@ console.log(JSON.stringify({json.dumps([[b, c] for b, c, _ in POSES])}.map(([b, 
     names = re.search(r"const FIGURES = {(.*)};", page)[1]
     assert tuple(re.findall(r"(\w+):", names)) == FIGURES
     for figure in FIGURES:  # every figure has every pose
-        assert all((UI_DIR / f"{figure}{pose and '-' + pose}.webp").exists() for *_, pose in POSES)
+        assert all((UI_DIR / f"{figure}{pose and '-' + pose}.webp").exists() for pose in ["perch", *(p for *_, p in POSES)])
