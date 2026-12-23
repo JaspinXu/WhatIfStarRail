@@ -5,7 +5,7 @@ the page is served with a stand-in pywebview bridge that returns those snapshots
 headless Edge (WebView2's engine) shoots the open panel where it sits in play: over the
 game, at the left edge above the subtitles. The "game" behind it is a stand-in: the
 departure illustration drawn for this project (app/assets/art) and a subtitle drawn like the
-game's. Two frames, as it goes in play: the March 7th sticker waiting at the edge, then the
+game's. Two frames, as it goes in play: the sticker (Elio, the default) waiting at the edge, then the
 panel after a click; it plays three times and rests on the panel. Re-run after UI changes:
 
     python docs/assets/readme/src/overlay.py

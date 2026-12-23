@@ -33,7 +33,7 @@ from astral_agents.companion import (
 )
 from astral_agents.companion_models import CaptureProfile, CharacterCard, StoryArchive
 from astral_agents.lore import RELATION_NAMES, TYPE_LABELS, branch_progress, default_lore, path_of
-from astral_agents.overlay import ART, AVATARS
+from astral_agents.overlay import ART, AVATARS, UI_DIR
 from astral_agents.screen_owner import covering_program, friendly_name
 from astral_agents.sillytavern import character_card, world_info
 from astral_agents.subtitles import screen
@@ -374,10 +374,16 @@ def capture_console(store, service, node, refresh):
             if b.button("⑂ 改写这一刻", width="stretch", key="console_fork"):
                 jump(node["id"], STORY)
         else:
-            guide = media(str(ART_DIR / "sticker-march-7th.webp"), 320, 88)
-            st.markdown(f'<div class="guide"><img src="{guide}" alt=""><div class="bubble"><b>三月七</b>'
-                        '<p>还没有剧情呢！挑下面一段开局，马上就能聊；想边玩边记，打开游戏和悬浮助手就会自动记下字幕。'
-                        '自己写一段也行，在「从零创建」里。</p></div></div>', unsafe_allow_html=True)
+            # The same figure the player picked for the overlay.
+            if store.setting("overlay_figure") == "march":
+                who, picture = "三月七", ART_DIR / "sticker-march-7th.webp"
+                says = "还没有剧情呢！挑下面一段开局，马上就能聊；想边玩边记，打开游戏和悬浮助手就会自动记下字幕。自己写一段也行，在「从零创建」里。"
+            else:
+                who, picture = "艾利欧", UI_DIR / "elio.webp"
+                says = "剧本还是空白的。挑下面一段开局，马上就能聊；打开游戏和悬浮助手，字幕会自动记下来；想自己写，在「从零创建」里。"
+            guide = media(str(picture), 320, 88)
+            st.markdown(f'<div class="guide"><img src="{guide}" alt=""><div class="bubble"><b>{who}</b>'
+                        f'<p>{says}</p></div></div>', unsafe_allow_html=True)
     with right:
         section("SETUP / 接入", "接上游戏，或自己写")
         capture_settings(store, service)

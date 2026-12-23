@@ -7,7 +7,7 @@ import subprocess
 
 import pytest
 
-from astral_agents.overlay import UI_DIR
+from astral_agents.overlay import FIGURES, UI_DIR
 
 NODE = shutil.which("node")
 pytestmark = pytest.mark.skipif(NODE is None, reason="needs Node.js to run the page's JavaScript")
@@ -55,15 +55,15 @@ process.stdout.write(JSON.stringify(results));
 
 
 POSES = [
-    # (bubble beside the sticker, capture state, picture)
-    ("", "running", "orb.webp"),              # the story moving on never changes her
-    ("", "stopping", "orb.webp"),
-    ("", "waiting", "orb-waiting.webp"),
-    ("", "paused", "orb-asleep.webp"),
-    ("", "stopped", "orb-asleep.webp"),
-    ("", "error", "orb-error.webp"),
-    ("writing", "running", "orb-writing.webp"),
-    ("ready", "error", "orb-ready.webp"),     # a waiting reply comes before what capture is doing
+    # (bubble beside the sticker, capture state, pose)
+    ("", "running", ""),              # the story moving on never changes it
+    ("", "stopping", ""),
+    ("", "waiting", "waiting"),
+    ("", "paused", "asleep"),
+    ("", "stopped", "asleep"),
+    ("", "error", "error"),
+    ("writing", "running", "writing"),
+    ("ready", "error", "ready"),      # a waiting reply comes before what capture is doing
 ]
 
 
@@ -73,5 +73,8 @@ def test_the_sticker_shows_what_is_going_on():
     script = page[start:page.index("\n  }\n", start) + len("\n  }\n")] + f"""
 console.log(JSON.stringify({json.dumps([[b, c] for b, c, _ in POSES])}.map(([b, c]) => poseOf(b, c))));"""
     out = subprocess.run([NODE, "-e", script], capture_output=True, text=True, encoding="utf-8", check=True).stdout
-    assert [f"orb-{pose}.webp" if pose else "orb.webp" for pose in json.loads(out)] == [p for *_, p in POSES]
-    assert all((UI_DIR / picture).exists() for *_, picture in POSES)
+    assert json.loads(out) == [pose for *_, pose in POSES]
+    names = re.search(r"const FIGURES = {(.*)};", page)[1]
+    assert tuple(re.findall(r"(\w+):", names)) == FIGURES
+    for figure in FIGURES:  # every figure has every pose
+        assert all((UI_DIR / f"{figure}{pose and '-' + pose}.webp").exists() for *_, pose in POSES)

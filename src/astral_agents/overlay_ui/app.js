@@ -75,6 +75,7 @@
     const orb = $("orb");
     let start = null, moved = false, frame = 0, last = null;
     orb.addEventListener("pointerdown", (e) => {
+      if (e.button) return;  // the right button changes who stands here
       start = { x: e.screenX, y: e.screenY }; moved = false;
       orb.setPointerCapture(e.pointerId);
       api.drag_start();
@@ -105,7 +106,7 @@
     orbPose();
   }
 
-  // Which picture of March 7th stands in the corner. What the player asked for comes first, then
+  // Which pose stands in the corner. What the player asked for comes first, then
   // what capture is doing. A new line never changes it: only the player's own actions, the game
   // opening or closing, and trouble do.
   function poseOf(badge, capture) {
@@ -114,9 +115,24 @@
 
   function orbPose() {
     const pose = poseOf($("orb").querySelector(".orb-badge").dataset.kind, $("orb").dataset.state);
-    const src = pose ? `orb-${pose}.webp` : "orb.webp", art = $("orb").querySelector(".orb-art");
-    if (art.getAttribute("src") !== src) art.src = src;
+    const src = picture(pose), art = $("orb").querySelector(".orb-art");
+    if (src && art.getAttribute("src") !== src) art.src = src;
   }
+
+  // Who stands there: the player picks, the store remembers. Unknown until the first snapshot.
+  const FIGURES = { elio: "艾利欧", march: "三月七" };
+  const figureName = () => FIGURES[state.figure] || "贴纸";
+  const picture = (pose, figure = state.figure) => figure && `${figure}${pose ? `-${pose}` : ""}.webp`;
+  function pickFigure(name) {
+    if (!FIGURES[name] || name === state.figure) return;
+    state.figure = state.picking = name;  // a snapshot taken before the choice must not undo it
+    api.set_figure(name).finally(() => { state.picking = null; });
+    orbPose();
+    if (!state.expanded) return;
+    if (document.querySelector(".start")) refresh();  // the guide shows the choice itself
+    else toast(`换成${figureName()}了，收起面板就能看到。`);
+  }
+  const otherFigure = () => (state.figure === "march" ? "elio" : "march");
 
   function setMode(expanded) {
     state.expanded = expanded;
@@ -201,6 +217,7 @@
     const snap = await api.snapshot(state.follow ? null : state.nodeId, brief);
     if (brief && state.expanded) return;  // the panel opened meanwhile; a full refresh is on its way
     state.snap = snap;
+    state.figure = state.picking || snap.figure;
     renderCapture(snap.capture);
     const latest = snap.latest;
     // A new line changes nothing on the orb: motion in the corner of the eye pulls the
@@ -210,12 +227,12 @@
     const taken = snap.hotkeys_taken || [];
     if (taken.length && !state.hotkeysNoted) {
       state.hotkeysNoted = true;
-      $("orb").title = `${taken.join("、")} 被别的程序占用了：点三月七展开面板，拖动换位置`;
+      $("orb").title = `${taken.join("、")} 被别的程序占用了：点${figureName()}展开面板，拖动换位置，右键换形态`;
     }
     if (state.expanded) {
       if (taken.length && !state.hotkeysToasted) {
         state.hotkeysToasted = true;
-        toast(`快捷键 ${taken.join("、")} 被别的程序占用了（可能是另一份星铁如果说开着），先用鼠标点屏幕边上的三月七。`);
+        toast(`快捷键 ${taken.join("、")} 被别的程序占用了（可能是另一份星铁如果说开着），先用鼠标点屏幕边上的${figureName()}。`);
       }
       renderPanel(snap);
       stepAside(snap);
@@ -580,6 +597,12 @@
     return card;
   }
 
+  // One line per step still open, in each one's own manner.
+  const GUIDE = {
+    elio: ["剧本我看过了，还差三步。\n先让他们能开口。", "能开口了。\n下一幕，你会打开游戏。", "一切如期。\n去推进一句剧情。"],
+    march: ["三步就能开始。\n先让我能开口说话吧。", "可以说话了！\n接下来打开游戏。", "都准备好了！\n去推进一句剧情。"],
+  };
+
   // No story yet: what is left to do, ticked off live as the model answers and the game opens.
   function renderStart(snap) {
     const c = snap.capture;
@@ -592,7 +615,7 @@
       { done: false, name: "推进一句剧情", note: "说话的人会出现在上面，点名字就能聊" },
     ];
     const now = steps.findIndex((s) => !s.done);
-    const key = `start|${steps.map((s) => `${s.done}${s.note}`).join("|")}`;
+    const key = `start|${state.figure}|${steps.map((s) => `${s.done}${s.note}`).join("|")}`;
     if (key === state.threadKey) return;
     state.threadKey = key;
     const list = el("ol");
@@ -615,8 +638,21 @@
     other.append(studio);
     // The sticker says how far along things are; the words are this project's, not the game's.
     const guide = el("div", "start-guide"), face = el("img");
-    face.src = now === 0 ? "orb.webp" : now === 1 ? "orb-waiting.webp" : "orb-ready.webp"; face.alt = "";
-    guide.append(face, el("p", "", now === 0 ? "三步就能开始。\n先让我能开口说话吧。" : now === 1 ? "可以说话了！\n接下来打开游戏。" : "都准备好了！\n去推进一句剧情。"));
+    face.src = picture(["", "waiting", "ready"][now]); face.alt = "";
+    const say = el("div", "start-say"), pick = el("div", "start-pick");
+    pick.setAttribute("role", "group");
+    pick.setAttribute("aria-label", "谁来陪你");
+    pick.append(...Object.keys(FIGURES).map((name) => {
+      const b = el("button", ""), img = el("img");
+      b.type = "button";
+      b.setAttribute("aria-pressed", String(name === state.figure));
+      img.src = picture("", name); img.alt = "";
+      b.append(img, el("span", "", FIGURES[name]));
+      b.addEventListener("click", () => pickFigure(name));
+      return b;
+    }));
+    say.append(el("p", "", GUIDE[state.figure === "march" ? "march" : "elio"][now]), pick);
+    guide.append(face, say);
     const card = el("section", "start");
     card.append(guide, list, other, el("p", "note", "非官方同人推演，只用你已经看过的剧情"));
     $("thread").replaceChildren(card);
@@ -873,6 +909,8 @@
       if (!typing && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { e.preventDefault(); step(e.key === "ArrowLeft" ? -1 : 1); }
     });
     $("collapse").addEventListener("click", () => api.collapse());
+    $("figure").addEventListener("click", () => pickFigure(otherFigure()));
+    $("orb").addEventListener("contextmenu", (e) => { e.preventDefault(); pickFigure(otherFigure()); });
     $("studio").addEventListener("click", () => api.open_studio());
     $("read").addEventListener("click", readScreen);
     setupGrip();

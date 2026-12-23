@@ -24,6 +24,8 @@ entities:
     since: '3.0'
   - text: 此后能行于欢愉命途，即「开拓者·欢愉」形态
     since: '4.2'
+  - text: 列车组全票让开拓者决定下一站，目标是另一片银河的无名域
+    since: '4.8'
   relations:
   - type: member_of
     target: astral-express
@@ -52,6 +54,7 @@ entities:
   sources:
   - https://wiki.biligame.com/sr/开拓者
   - https://wiki.biligame.com/sr/开拓者•欢愉
+  - https://honkai-star-rail.fandom.com/wiki/Traveler_from_the_Film_Reel
 - id: march-7th
   type: character
   name: 三月七
@@ -617,6 +620,8 @@ entities:
     since: '1.0'
   - text: 罗浮方面向全境通缉她
     since: '1.2'
+  - text: 在忆泡电影院现身，揭穿欧泊想探查无名域的企图并将他击退
+    since: '4.8'
   relations:
   - type: member_of
     target: stellaron-hunters
@@ -633,6 +638,8 @@ entities:
   sources:
   - https://wiki.biligame.com/sr/卡芙卡
   - https://wiki.biligame.com/sr/星核猎手
+  - https://wiki.biligame.com/sr/来自胶卷的旅客
+  - https://honkai-star-rail.fandom.com/wiki/Traveler_from_the_Film_Reel
 - id: silver-wolf
   type: character
   name: 银狼
@@ -757,6 +764,9 @@ entities:
   since: '1.2'
   summary: 被称为「命运的奴隶」的星核猎手核心人物，据说能预见未来，卡芙卡等人为抵达他预见的未来而行动。
   voice: 笃定神秘，谈未来时像在宣读结局
+  facts:
+  - text: 与猎手们同行的黑猫是末王神躯的一片，艾利欧的真身则更加特殊，只有猎手们知情
+    since: '3.8'
   relations:
   - type: member_of
     target: stellaron-hunters
@@ -770,6 +780,7 @@ entities:
   sources:
   - https://wiki.biligame.com/sr/星核猎手
   - https://wiki.biligame.com/sr/卡芙卡
+  - https://honkai-star-rail.fandom.com/wiki/That_Which_Shall_Be
 - id: jing-yuan
   type: character
   name: 景元

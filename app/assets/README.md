@@ -16,10 +16,11 @@
 - `ui/logo.webp`：「星铁如果说」标题字，即梦抠图后为透明底。
 - `art/starter-departure.webp`、`starter-letter.webp`、`starter-signal.webp`：三段原创开局的插画，不含人物。`starter-departure` 也是 README 悬浮助手配图里代替游戏画面的背景。
 - `art/sim-thalassa.webp`：多人物模拟「静默航线」的场景（失联运输舰的指挥舱），不含人物。
-- `art/sticker-march-7th.webp`：三月七的 Q 版贴纸，工作室没有剧情时的引导，以官方立绘为参考。`src/astral_agents/overlay_ui/orb.webp` 是同一张贴纸补上白色贴纸边、缩到 324 像素高，悬浮助手收起时就是它，还没有剧情时也由它在面板里引导。
-- `overlay_ui/orb-waiting.webp`、`orb-asleep.webp`、`orb-writing.webp`、`orb-ready.webp`、`orb-error.webp`（2026-12-23）：同一张贴纸的另外五个姿势，即梦的图像模型以 `sticker-march-7th.webp` 为参考画的，灰底上生成，本地抠图、补白边，缩到和 `orb.webp` 一样的画布。
+- `art/sticker-march-7th.webp`：三月七的 Q 版贴纸，工作室没有剧情时的引导，以官方立绘为参考。`src/astral_agents/overlay_ui/march.webp` 是同一张贴纸补上白色贴纸边、缩到 324 像素高，悬浮助手选三月七形态时就是它。
+- `overlay_ui/march-waiting.webp`、`march-asleep.webp`、`march-writing.webp`、`march-ready.webp`、`march-error.webp`（2026-12-23）：同一张贴纸的另外五个姿势，即梦的图像模型以 `sticker-march-7th.webp` 为参考画的，灰底上生成，本地抠图、补白边，缩到和 `march.webp` 一样的画布。
+- `overlay_ui/elio.webp` 和 `elio-waiting.webp`、`elio-asleep.webp`、`elio-writing.webp`、`elio-ready.webp`、`elio-error.webp`（2026-12-23）：黑猫形态的艾利欧，悬浮助手的默认形态，用 Codex（gpt-image）绘制。长相参考官方千星纪游 PV「故事之外：第8场」里的黑猫和游戏内的黑猫：匀称的黑猫、金色竖瞳、身边暗靛色的雾；姿势和道具（剧本、信）是本项目的设计。灰底上生成，本地按明暗差抠出半透明的雾，不加贴纸白边，身后垫一层很淡的雾光。剧情没有说艾利欧就是这只猫，这里沿用玩家习惯的叫法。
 
-三月七是 HoYoverse 的角色，这些是非商业的同人插画。它们替换了之前用官方立绘斜切拼成的横幅（`ui/studio-banner.webp`）和官方世界图。
+三月七和艾利欧是 HoYoverse 的角色，这些是非商业的同人插画。它们替换了之前用官方立绘斜切拼成的横幅（`ui/studio-banner.webp`）和官方世界图。
 
 ## 角色头像与立绘（悬浮助手、工作室、README 配图）
 

@@ -225,7 +225,7 @@ class Tray:
             self.settings["welcomed"] = True
             save_settings(self.settings, self.settings_path)
             with contextlib.suppress(Exception):  # a notification is a nicety
-                icon.notify("游戏一启动，三月七就会出现在屏幕左边。右键这里可以打开工作室、关掉自动弹出。", "星铁如果说在这里待命")
+                icon.notify("游戏一启动，悬浮助手就会出现在屏幕左边。右键这里可以打开工作室、关掉自动弹出。", "星铁如果说在这里待命")
         while not self.stop.is_set():
             self.tick()
             self.check_update()

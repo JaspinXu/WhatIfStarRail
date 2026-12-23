@@ -65,9 +65,9 @@ button { cursor: pointer; border: 0; background: none; }
 [hidden] { display: none !important; }
 
 /* ------------------------------------------------------------------ orb */
-/* The March 7th sticker on a see-through window (overlay.py, _see_through). The picture itself never
+/* The sticker (Elio or March 7th) on a see-through window (overlay.py, _see_through). The picture itself never
    moves; what capture is doing and whether a reply waits are said by two marks beside it, and by
-   which pose she is in (orbPose in app.js). */
+   which pose it is in (orbPose in app.js). */
 .orb { display: none; }
 .is-orb, .is-orb body { background: transparent; }
 .is-orb .panel { display: none; }
@@ -368,12 +368,22 @@ button { cursor: pointer; border: 0; background: none; }
 .is-start .thread { -webkit-mask: none; mask: none; }
 .start { margin: auto 4px; }
 .start-guide { display: flex; align-items: center; gap: 14px; margin: 0 4px 18px; }
-.start-guide img { width: 104px; flex: none; }
+.start-guide > img { width: 104px; flex: none; }
+.start-guide > img[src^="elio"] { filter: drop-shadow(0 0 14px rgba(150, 158, 236, .5)); }  /* a black cat on a dark panel */
 .start-guide p {
   position: relative; margin: 0; padding: 12px 16px; border-radius: 18px; background: var(--solid); color: var(--night);
   font-size: 16px; font-weight: 700; line-height: 1.5; white-space: pre-line;
 }
 .start-guide p::before { content: ""; position: absolute; left: -9px; top: 50%; border: 8px solid transparent; border-left: 0; border-right: 10px solid var(--solid); transform: translateY(-50%); }
+.start-say { min-width: 0; }
+.start-pick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.start-pick button {
+  display: flex; align-items: center; gap: 5px; min-height: 34px; padding: 3px 13px 3px 4px; border-radius: 17px;
+  font-size: 13px; font-weight: 700; color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--rule-2);
+}
+.start-pick button:hover { background: rgba(255, 255, 255, .08); }
+.start-pick button[aria-pressed="true"] { color: var(--ink); background: rgba(255, 255, 255, .12); box-shadow: inset 0 0 0 2px var(--gold-2); }
+.start-pick img { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; object-position: 50% 0; background: #dfe4fb; }
 .start .note { margin-top: 14px; }
 .start ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .start li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 14px; }

@@ -49,7 +49,10 @@ from astral_agents.lore import branch_progress, default_lore, glossary, path_of
 from astral_agents.screen_owner import covering_program, friendly_name, running
 from astral_agents.subtitles import grab, ocr_engine, screen_lines
 
-ORB = (80, 108)  # the collapsed assistant: the March 7th sticker, not a round button
+ORB = (80, 108)  # the collapsed assistant: a character sticker, not a round button
+# Who stands there (<figure>.webp and <figure>-<pose>.webp in overlay_ui). Elio first: he has
+# read every way the story can go, which is what this project lets the player do.
+FIGURES = ("elio", "march")
 PANEL = (392, 640)
 MIN_PANEL_HEIGHT = 420
 MIN_PANEL_WIDTH = 320
@@ -133,6 +136,7 @@ class OverlayApi:
             # The player is in the panel (typing, clicking): it must not step aside now.
             "focused": self._focused(),
             "hotkeys_taken": self._hotkeys_taken,
+            "figure": self._figure(),
         }
 
     def _find(self, node_id):
@@ -461,6 +465,15 @@ class OverlayApi:
 
     def collapse(self):
         self._set_expanded(False)
+
+    def _figure(self):
+        saved = self._store.setting("overlay_figure")
+        return saved if saved in FIGURES else FIGURES[0]
+
+    def set_figure(self, name):
+        if name in FIGURES:
+            self._store.save_setting("overlay_figure", name)
+        return self._figure()
 
     def _set_expanded(self, expanded):
         """Open or close the panel without taking the keyboard from the game.

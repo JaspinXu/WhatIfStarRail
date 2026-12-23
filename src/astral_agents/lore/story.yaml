@@ -28,6 +28,8 @@ entities:
     since: '4.0'
   - text: 贪饕被镇伏，欢愉星神重生；列车赴千星城出席反毁灭同盟发布会
     since: '4.7'
+  - text: 列车组由开拓者拍板下一站，决定驶向另一片银河的无名域
+    since: '4.8'
   relations:
   - type: located_in
     target: astral-express
@@ -35,6 +37,8 @@ entities:
   sources:
   - https://wiki.biligame.com/sr/开拓任务
   - https://wiki.biligame.com/sr/版本新增内容
+  - https://wiki.biligame.com/sr/来自胶卷的旅客
+  - https://honkai-star-rail.fandom.com/wiki/Traveler_from_the_Film_Reel
 - id: arc-herta-station
   type: arc
   name: 黑塔空间站篇（序章）
@@ -235,6 +239,8 @@ entities:
     since: '4.6'
   - text: 列车赴千星城出席反毁灭同盟发布会，传来绝灭大君光逝死于开拓者之手的消息
     since: '4.7'
+  - text: 另一个开拓者夜访列车胁迫出行；米哈伊尔打通两个银河，列车决定驶向无名域
+    since: '4.8'
   relations:
   - type: located_in
     target: astropolis
@@ -244,3 +250,5 @@ entities:
   - https://wiki.biligame.com/sr/挥掷千星的筹码
   - https://wiki.biligame.com/sr/月升之前，与兽共舞
   - https://wiki.biligame.com/sr/此刻，将群星付之一笑
+  - https://wiki.biligame.com/sr/来自胶卷的旅客
+  - https://honkai-star-rail.fandom.com/wiki/Traveler_from_the_Film_Reel

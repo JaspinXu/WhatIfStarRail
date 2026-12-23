@@ -700,3 +700,28 @@ entities:
   sources:
   - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
   - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+- id: terra-innominata
+  type: world
+  name: 无名域
+  en: Terra Innominata
+  aliases: []
+  since: '4.8'
+  summary: 位于另一片银河的未知世界，正受终末影响而分崩离析。列车打开了通往那里的门，把它定为下一站。
+  sources:
+  - https://wiki.biligame.com/sr/来自胶卷的旅客
+  - https://honkai-star-rail.fandom.com/wiki/Traveler_from_the_Film_Reel
+- id: asc-center
+  type: location
+  name: 异容所
+  en: ASC Center
+  aliases:
+  - 异常事物管理与收容所
+  since: '4.8'
+  summary: 千星城地下的秘密研究机构，负责管控和收容异常物品。原由公司技术研发部设立，现在归战略投资部管。
+  relations:
+  - type: located_in
+    target: astropolis
+    since: '4.8'
+  sources:
+  - https://wiki.biligame.com/sr/4.8版本「来自胶卷的旅客」前瞻直播总结
+  - https://honkai-star-rail.fandom.com/wiki/ASC_Center

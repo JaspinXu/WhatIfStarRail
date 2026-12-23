@@ -29,7 +29,7 @@
 > [!NOTE]
 > 非官方同人项目，在你自己的电脑上运行。它只读屏幕上已经显示的文字，不修改游戏、客户端或存档；人物的回答和改写的剧情都是同人推演，不是官方剧情。
 
-<img src="docs/assets/readme/overlay.webp" alt="两个画面：先是列车站台的插画（代替游戏画面）左边缘站着一张三月七的小贴纸，点一下之后，左侧浮出深色半透明的悬浮助手面板：顶部是三月七的立绘和刚识别到的台词，下面是像游戏短信一样的黄白气泡对话；画面底部是同一句字幕" width="100%">
+<img src="docs/assets/readme/overlay.webp" alt="两个画面：先是列车站台的插画（代替游戏画面）左边缘坐着黑猫艾利欧的小贴纸，点一下之后，左侧浮出深色半透明的悬浮助手面板：顶部是三月七的立绘和刚识别到的台词，下面是像游戏短信一样的黄白气泡对话；画面底部是同一句字幕" width="100%">
 
 ## 快速开始
 
@@ -42,10 +42,10 @@ irm https://raw.githubusercontent.com/JaspinXu/WhatIfStarRail/main/install.ps1 |
 不用先装 Python，也不需要管理员权限。装完面板会自己打开，三步就能开始：
 
 1. **接上 AI 模型**：选一家服务，贴上密钥，模型自动挑好、试一句通了才保存。还没有密钥，面板里有申请入口。
-2. **打开《崩坏：星穹铁道》**：三月七会自己出现在屏幕左边，自动找到字幕位置开始记录。
+2. **打开《崩坏：星穹铁道》**：艾利欧（或三月七，你来选）会自己出现在屏幕左边，自动找到字幕位置开始记录。
 3. **推进一句剧情**：说话的人出现在面板上，点名字就能聊。
 
-以后直接开游戏就行，三月七跟着游戏来，也跟着游戏走。现在不玩游戏？在工作室里选一张原创开局，也能写一段故事。
+以后直接开游戏就行，小助手跟着游戏来，也跟着游戏走。现在不玩游戏？在工作室里选一张原创开局，也能写一段故事。
 
 <details>
 <summary><b>打不开 GitHub，或者想用安装包</b></summary>
@@ -78,10 +78,11 @@ iex ([Text.Encoding]::UTF8.GetString((iwr https://cdn.jsdelivr.net/gh/JaspinXu/W
 
 ## 边玩边聊，不用切屏
 
-收起时只有一张三月七的小贴纸待在屏幕边上，看她的样子就知道现在怎么样：
+收起时只有一张小贴纸待在屏幕边上：「命运的奴隶」艾利欧，或者三月七。右键点一下就换。看它的样子就知道现在怎么样：
 
-| <img src="src/astral_agents/overlay_ui/orb.webp" alt="三月七举着相机挥手" width="110"> | <img src="src/astral_agents/overlay_ui/orb-waiting.webp" alt="三月七手搭凉棚张望" width="110"> | <img src="src/astral_agents/overlay_ui/orb-asleep.webp" alt="三月七抱着相机坐着睡着，鼻尖冒泡" width="110"> | <img src="src/astral_agents/overlay_ui/orb-writing.webp" alt="三月七吐着舌头在本子上写字" width="110"> | <img src="src/astral_agents/overlay_ui/orb-ready.webp" alt="三月七举着亮起消息的手机跳起来" width="110"> | <img src="src/astral_agents/overlay_ui/orb-error.webp" alt="三月七眼睛转圈、冒着汗，相机冒烟" width="110"> |
+| <img src="src/astral_agents/overlay_ui/elio.webp" alt="黑猫艾利欧端坐着看向你" width="110"> | <img src="src/astral_agents/overlay_ui/elio-waiting.webp" alt="黑猫侧身坐着，抬头望向远处" width="110"> | <img src="src/astral_agents/overlay_ui/elio-asleep.webp" alt="黑猫蜷成一团睡着，暗色的雾盖在背上" width="110"> | <img src="src/astral_agents/overlay_ui/elio-writing.webp" alt="黑猫低头按着一张剧本，金线从爪下分成三条岔路" width="110"> | <img src="src/astral_agents/overlay_ui/elio-ready.webp" alt="黑猫叼着一封带金色星星的信走过来" width="110"> | <img src="src/astral_agents/overlay_ui/elio-error.webp" alt="黑猫弓背炸毛" width="110"> |
 |:-:|:-:|:-:|:-:|:-:|:-:|
+| <img src="src/astral_agents/overlay_ui/march.webp" alt="三月七举着相机挥手" width="110"> | <img src="src/astral_agents/overlay_ui/march-waiting.webp" alt="三月七手搭凉棚张望" width="110"> | <img src="src/astral_agents/overlay_ui/march-asleep.webp" alt="三月七抱着相机坐着睡着，鼻尖冒泡" width="110"> | <img src="src/astral_agents/overlay_ui/march-writing.webp" alt="三月七吐着舌头在本子上写字" width="110"> | <img src="src/astral_agents/overlay_ui/march-ready.webp" alt="三月七举着亮起消息的手机跳起来" width="110"> | <img src="src/astral_agents/overlay_ui/march-error.webp" alt="三月七眼睛转圈、冒着汗，相机冒烟" width="110"> |
 | 正在记录 | 在等游戏 | 暂停，睡着了 | 在写回复 | 有新消息 | 出错了 |
 
 点一下展开面板。剧情放到哪一句，面板顶部就是哪一句，说话的人的立绘也一起换上。
@@ -108,7 +109,7 @@ iex ([Text.Encoding]::UTF8.GetString((iwr https://cdn.jsdelivr.net/gh/JaspinXu/W
 
 <img src="docs/assets/readme/paths.webp" alt="命途星图：设定库里有官方头像的人物按毁灭、巡猎、智识、同谐、虚无、存护、丰饶、记忆、欢愉九条命途排列，每条命途标出星神" width="100%">
 
-背后是约 250 条的 [星铁设定库](docs/lore.zh-CN.md)：覆盖到 4.7 版本主线和 86 位人物，每条事实都标了揭示版本。人物的身份、称谓和命途以它为准，只用你已经看过的部分，不会替你剧透。
+背后是约 250 条的 [星铁设定库](docs/lore.zh-CN.md)：覆盖到 4.8 版本主线和 92 位人物，每条事实都标了揭示版本。人物的身份、称谓和命途以它为准，只用你已经看过的部分，不会替你剧透。
 
 ## 工作室：整理你的故事
 
@@ -249,7 +250,7 @@ docs/                       使用指南、评测、试玩报告、版本记录
 | 字幕采集 | 只读屏幕上显示过的字幕；一闪而过（不到约 0.5 秒）的台词可能漏掉，偶尔把句末「……」读丢 |
 | 字幕框以外 | 手机短信、加载页、信件不会自动采集，按 `Ctrl+Shift+Z` 读；只认文字，不认图片 |
 | 悬浮助手 | 在以管理员权限运行的星铁上实测过热键、展开、对话和截屏排除；面板不拿键盘的改动待下一次实机复测 |
-| 设定库 | 到 4.7 版本主线与 86 位人物；非可玩角色和支线还不全 |
+| 设定库 | 到 4.8 版本主线与 92 位人物；非可玩角色和支线还不全 |
 | 故事生成 | 模型可能偏离设定，人物内心属于推演 |
 | 部署 | 单机个人使用，没有多用户隔离 |
 

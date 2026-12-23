@@ -93,7 +93,15 @@ def test_public_surface_hides_internals(tmp_path, offline):
     assert public == {"snapshot", "chats", "group_chats", "ask", "ask_group", "whatif", "toggle_capture",
                       "toggle_panel", "collapse", "release_focus", "resize_start", "resize_by", "resize_end",
                       "drag_start", "drag_by", "drag_end", "open_studio", "quit", "read_screen", "undo_read",
-                      "model_setup", "find_models", "connect_model", "open_key_page"}
+                      "model_setup", "find_models", "connect_model", "open_key_page", "set_figure"}
+
+
+def test_the_player_picks_who_stands_at_the_edge(tmp_path, offline):
+    api, store, _ = make_api(tmp_path)
+    assert api.snapshot(brief=True)["figure"] == "elio"
+    assert api.set_figure("march") == "march" and api.snapshot()["figure"] == "march"
+    assert OverlayApi(tmp_path / "overlay.sqlite").snapshot()["figure"] == "march"  # remembered
+    assert api.set_figure("../secret") == "march"  # only the drawn ones; it becomes a file name
 
 
 

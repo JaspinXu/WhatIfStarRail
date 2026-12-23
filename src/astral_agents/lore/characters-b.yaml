@@ -169,12 +169,16 @@ entities:
     since: '2.3'
   - text: 米沙是他在梦中的迷因形象。
     since: '2.3'
+  - text: 另一片银河的米哈伊尔以忆质分身向开拓者求援，是与匹诺康尼的他不同的来客
+    since: '4.8'
   relations:
   - type: located_in
     target: penacony
     since: '2.1'
   sources:
   - https://wiki.biligame.com/sr/米哈伊尔
+  - https://wiki.biligame.com/sr/来自胶卷的旅客
+  - https://honkai-star-rail.fandom.com/wiki/Traveler_from_the_Film_Reel
 - id: black-swan
   type: character
   name: 黑天鹅
@@ -283,6 +287,9 @@ entities:
   since: '4.6'
   voice: 沉静雅致，谈吐间有对美的专注。
   summary: 在星际和平公司一方登场的角色，因解析艺术而诞生，追寻美的极境， 性格底色是「存护」，在4.6版本以欢愉命途登场。
+  facts:
+  - text: 应列车组联络，安排他们以「特约调查员」身份前往异容所
+    since: '4.8'
   relations:
   - type: member_of
     target: interastral-peace-corporation
@@ -292,6 +299,8 @@ entities:
     since: '4.6'
   sources:
   - https://wiki.biligame.com/sr/真珠
+  - https://wiki.biligame.com/sr/来自胶卷的旅客
+  - https://honkai-star-rail.fandom.com/wiki/Traveler_from_the_Film_Reel
 - id: ruan-mei
   type: character
   name: 阮•梅
@@ -701,3 +710,114 @@ entities:
   - https://wiki.biligame.com/sr/幻胧
   - https://wiki.biligame.com/sr/反物质军团
   - https://zh.moegirl.org.cn/幻胧
+- id: opal
+  type: character
+  name: 欧泊
+  en: Opal
+  aliases: []
+  since: '2.1'
+  summary: 在砂金的往事里被人提起过名字的公司人物，当时只知道有这么一号人。
+  facts:
+  - text: 是石心十人之一
+    since: '4.5'
+  - text: 在异容所担任开拓者一行的向导
+    since: '4.8'
+  - text: 打算探查无名域，被卡芙卡揭穿后击退
+    since: '4.8'
+  relations:
+  - type: member_of
+    target: ten-stonehearts
+    since: '4.5'
+  sources:
+  - https://wiki.biligame.com/sr/所有悲伤的故事
+  - https://wiki.biligame.com/sr/挑战结束，然后…
+  - https://honkai-star-rail.fandom.com/wiki/Traveler_from_the_Film_Reel
+  - https://honkai-star-rail.fandom.com/wiki/Opal
+- id: obsidian
+  type: character
+  name: 龙晶
+  en: Obsidian
+  aliases: []
+  since: '4.5'
+  summary: 星际和平公司战略投资部的高阶员工，石心十人之一。
+  relations:
+  - type: member_of
+    target: ten-stonehearts
+    since: '4.5'
+  sources:
+  - https://wiki.biligame.com/sr/挑战结束，然后…
+  - https://honkai-star-rail.fandom.com/wiki/Obsidian
+- id: luxbane
+  type: character
+  name: 绝灭大君光逝
+  en: Luxbane
+  aliases: []
+  since: '4.7'
+  summary: 反物质军团的绝灭大君之一。千星城发布会期间传来消息，称他已死于开拓者之手。
+  facts:
+  - text: 另一个开拓者向列车认领了击杀他一事
+    since: '4.8'
+  relations:
+  - type: member_of
+    target: antimatter-legion
+    since: '4.7'
+  - type: follows
+    target: path-destruction
+    since: '4.7'
+  sources:
+  - https://wiki.biligame.com/sr/此刻，将群星付之一笑
+  - https://honkai-star-rail.fandom.com/wiki/Luxbane
+  - https://honkai-star-rail.fandom.com/wiki/Traveler_from_the_Film_Reel
+- id: finality-phantom
+  type: character
+  name: 终末幻影
+  aliases: []
+  since: '4.8'
+  summary: 以另一个开拓者的面貌夜访列车的来客，以同伴的安危相要挟，逼开拓者前往「开拓」陨落之地。
+  facts:
+  - text: 开拓者决定前往无名域，也是为了追查这个威胁两个宇宙的自己
+    since: '4.8'
+  relations:
+  - type: rival
+    target: trailblazer
+    since: '4.8'
+  sources:
+  - https://wiki.biligame.com/sr/来自胶卷的旅客
+  - https://wiki.biligame.com/sr/4.8版本「来自胶卷的旅客」更新专题
+  - https://honkai-star-rail.fandom.com/wiki/Traveler_from_the_Film_Reel
+- id: hearthlorn
+  type: character
+  name: 失乡客
+  en: Hearthlorn
+  aliases: []
+  since: '4.8'
+  summary: 来自另一片银河「无名域」的米哈伊尔。家园正因终末的影响走向崩解，于是借忆质分身向开拓者求救。
+  facts:
+  - text: 耗尽了那具忆质躯体的力量，为列车打开连通两个银河的道路
+    since: '4.8'
+  relations:
+  - type: ally
+    target: trailblazer
+    since: '4.8'
+  - type: located_in
+    target: terra-innominata
+    since: '4.8'
+  sources:
+  - https://wiki.biligame.com/sr/来自胶卷的旅客
+  - https://honkai-star-rail.fandom.com/wiki/Traveler_from_the_Film_Reel
+  - https://wiki.biligame.com/sr/失乡客
+- id: yapoli
+  type: character
+  name: 亚婆离
+  aliases: []
+  since: '4.6'
+  summary: 星际和平公司技术研发部的主管，暗地里操控着博识学会。舍弃了人类身躯，把意识装进巨大的树状脑，执意要窥破古兽的秘密。
+  facts:
+  - text: 追求超越人类的力量反招其祸，被贪饕同化，蜕变成怪物后被击败
+    since: '4.6'
+  relations:
+  - type: member_of
+    target: interastral-peace-corporation
+    since: '4.6'
+  sources:
+  - https://wiki.biligame.com/sr/亚婆离
