@@ -30,6 +30,7 @@ OVERLAY_TITLE = "星铁如果说 · 悬浮助手"
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 RUN_NAME = "WhatIfStarRail"
 MUTEX = "Local\\WhatIfStarRail.Tray"
+OVERLAY_MUTEX = "Local\\WhatIfStarRail.Overlay"
 SETTINGS = PROJECT_ROOT / "runs" / "tray.json"
 ICON = PROJECT_ROOT / "app" / "assets" / "ui" / "icon.ico"
 RELEASES = "https://api.github.com/repos/JaspinXu/WhatIfStarRail/releases/latest"
@@ -100,15 +101,34 @@ def command(*args: str) -> list[str]:
     return [windowless_python(), "-m", "astral_agents.cli", *args]
 
 
-def overlay_open() -> bool:
-    if sys.platform != "win32":
-        return False
+def _kernel32():
     import ctypes
 
-    user32 = ctypes.WinDLL("user32", use_last_error=True)
-    user32.FindWindowW.argtypes = [ctypes.c_wchar_p, ctypes.c_wchar_p]
-    user32.FindWindowW.restype = ctypes.c_void_p
-    return bool(user32.FindWindowW(None, OVERLAY_TITLE))
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    for name in ("CreateMutexW", "OpenMutexW"):
+        getattr(kernel32, name).restype = ctypes.c_void_p
+    kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
+    return kernel32
+
+
+def hold(name: str):
+    """A named mutex that says "I am running". Windows drops it with the process, crash included."""
+    return _kernel32().CreateMutexW(None, False, name) if sys.platform == "win32" else object()
+
+
+def release(handle) -> None:
+    if sys.platform == "win32" and handle:
+        _kernel32().CloseHandle(handle)
+
+
+def overlay_open() -> bool:
+    """Whether an overlay process is alive. Not by window title: Explorer can keep a window of
+    that name (a TabProxyWindow) long after the overlay closed."""
+    if sys.platform != "win32":
+        return False
+    handle = _kernel32().OpenMutexW(0x00100000, False, OVERLAY_MUTEX)  # SYNCHRONIZE
+    release(handle)
+    return bool(handle)
 
 
 # ------------------------------------------------------------------ starting with Windows
@@ -146,11 +166,9 @@ def _first_instance():
         return object()
     import ctypes
 
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    kernel32.CreateMutexW.restype = ctypes.c_void_p
-    handle = kernel32.CreateMutexW(None, False, MUTEX)
+    handle = _kernel32().CreateMutexW(None, False, MUTEX)
     if ctypes.get_last_error() == 183:  # ERROR_ALREADY_EXISTS
-        kernel32.CloseHandle(ctypes.c_void_p(handle))
+        release(handle)
         return None
     return handle
 

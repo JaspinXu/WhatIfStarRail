@@ -708,8 +708,9 @@ def launch(database, *, hotkey=HOTKEY, read_hotkey=READ_HOTKEY, capturable=False
     because the game started, so it closes itself once the game has exited."""
     import webview
 
-    from astral_agents.tray import OVERLAY_TITLE
+    from astral_agents.tray import OVERLAY_MUTEX, OVERLAY_TITLE, hold, release
 
+    alive = hold(OVERLAY_MUTEX)  # how the tray knows an overlay is running
     api = OverlayApi(database)
     screens = getattr(webview, "screens", None) or []
     if screens:
@@ -739,6 +740,7 @@ def launch(database, *, hotkey=HOTKEY, read_hotkey=READ_HOTKEY, capturable=False
     finally:
         stop_hotkey.set()
         api._service.close()
+        release(alive)
 
 
 def _hwnd(window):

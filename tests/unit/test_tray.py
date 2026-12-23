@@ -1,3 +1,8 @@
+import ctypes
+import sys
+
+import pytest
+
 from astral_agents import tray
 from astral_agents.overlay import GAME_GONE, Leave
 
@@ -15,6 +20,28 @@ def test_the_orb_opens_once_per_game_start():
 
 def test_a_tray_started_mid_game_opens_the_orb():
     assert tray.Watch().step(True, False)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="named mutexes are Windows only")
+def test_only_a_running_overlay_counts_as_open(monkeypatch):
+    # Explorer can keep a window with the overlay's title after the overlay has closed
+    # (a TabProxyWindow, playtest 2026-12-24); going by the title, the tray never opened it again.
+    monkeypatch.setattr(tray, "OVERLAY_MUTEX", "Local\\WhatIfStarRail.Overlay.test")
+    user32 = ctypes.WinDLL("user32")
+    user32.CreateWindowExW.restype = ctypes.c_void_p
+    user32.CreateWindowExW.argtypes = [ctypes.c_uint32, ctypes.c_wchar_p, ctypes.c_wchar_p, ctypes.c_uint32,
+                                       *[ctypes.c_int] * 4, *[ctypes.c_void_p] * 4]
+    user32.DestroyWindow.argtypes = [ctypes.c_void_p]
+    ghost = user32.CreateWindowExW(0, "STATIC", tray.OVERLAY_TITLE, 0, 0, 0, 1, 1, None, None, None, None)
+    assert ghost
+    try:
+        assert not tray.overlay_open()
+        held = tray.hold(tray.OVERLAY_MUTEX)
+        assert tray.overlay_open()
+        tray.release(held)                                  # what Windows does when the process ends
+        assert not tray.overlay_open()
+    finally:
+        user32.DestroyWindow(ghost)
 
 
 def test_an_overlay_opened_with_the_game_leaves_after_it_when_idle():
