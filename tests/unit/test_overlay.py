@@ -273,18 +273,24 @@ def test_hotkey_listener_calls_back_on_wm_hotkey():
 
     from astral_agents.overlay import _listen_hotkeys
 
-    first, second, stop = threading.Event(), threading.Event(), threading.Event()
+    first, second = threading.Event(), threading.Event()
     # A key that does not parse is skipped; the others still work (ids follow the order).
     bindings = {"Ctrl+Alt+Shift+F24": first.set, "Ctrl+Alt+Shift+F23": second.set, "Ctrl+Nope": first.set}
-    thread = threading.Thread(target=_listen_hotkeys, args=(bindings, stop))
-    thread.start()
-    try:
-        time.sleep(.3)
-        ctypes.windll.user32.PostThreadMessageW(thread.native_id, 0x0312, 2, 0)  # WM_HOTKEY, the second key
-        assert second.wait(3) and not first.is_set()
-    finally:
-        stop.set()
-        thread.join(3)
+    for _ in range(20):
+        stop, taken = threading.Event(), []
+        thread = threading.Thread(target=_listen_hotkeys, args=(bindings, stop, taken))
+        thread.start()
+        try:
+            # WM_HOTKEY, the second key; refused until the thread has a message queue.
+            while not ctypes.windll.user32.PostThreadMessageW(thread.native_id, 0x0312, 2, 0) and thread.is_alive():
+                time.sleep(.02)
+            if second.wait(3) or not taken:
+                break
+        finally:
+            stop.set()
+            thread.join(3)
+        time.sleep(.2)  # hotkeys are system-wide: a second test run holds these for a moment
+    assert second.is_set() and not first.is_set()
 
 
 def test_snapshot_steps_through_the_captured_lines(tmp_path, offline):
