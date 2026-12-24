@@ -441,7 +441,7 @@ class OverlayApi:
 
     def model_setup(self, dismiss=False):
         """The services the page offers, what is connected now, and the local Ollama's
-        models (None when it is not running). ``dismiss``: "先离线体验", stop offering."""
+        models (None when it is not running). ``dismiss``: "先不接，看看样子", stop offering."""
         if dismiss:
             self._store.save_setting("model_setup_dismissed", True)
             return {"ok": True}

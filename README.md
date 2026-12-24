@@ -124,7 +124,7 @@ iex ([Text.Encoding]::UTF8.GetString((iwr https://cdn.jsdelivr.net/gh/JaspinXu/W
 ## 工作原理
 
 <p align="center">
-<img src="docs/assets/readme/pipeline.png" alt="伴游流水线：捕捉、追加式故事图、对话 / 改写 / 续演" width="100%">
+<img src="docs/assets/readme/pipeline.webp" alt="一句台词的旅程：从字幕区采集、识别、挂起合并，存进只追加的故事图，再带着前情提要、台词记忆和设定库交给模型，变成对话、群聊或新分支" width="100%">
 </p>
 
 - **捕捉**：每 0.25 秒比对一次字幕区域，字幕换了才交给另一个线程跑本地 OCR（RapidOCR），快速点击也不漏句；按版面认出说话人，对话选项会记下你选的那句。四次实机试玩里，对话框中的台词漏采不到 1%（[评测](docs/capture-eval.zh-CN.md)）。截图只在内存里处理，不上传、不落盘。
@@ -194,7 +194,7 @@ OPENAI_BASE_URL=https://api.deepseek.com
 <summary><b>多人物模拟（实验）</b></summary>
 
 <p align="center">
-<img src="docs/assets/readme/simulation.png" alt="多人物模拟的一轮事务：信息防火墙、规则裁决、白名单归约与原子提交" width="100%">
+<img src="docs/assets/readme/simulation.webp" alt="多人物模拟的一轮：每个角色只看到自己获准观察的信息，行动经规则裁决和白名单归约后一次性提交" width="100%">
 </p>
 
 内置「静默航线」原创封闭调查场景：四名角色只依据获准观察的信息和自己的记忆行动，经过规则裁决的事件才会更新世界状态，事件日志可以完整回放和审计。它和伴游分开存库，伴游生成的故事不会写进模拟器。

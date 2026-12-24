@@ -22,6 +22,8 @@
 - `overlay_ui/elio.webp` 和 `elio-waiting.webp`、`elio-asleep.webp`、`elio-writing.webp`、`elio-ready.webp`、`elio-error.webp`（2026-12-23，2026-12-24 重画）：黑猫形态的艾利欧，悬浮助手的默认形态，用 Codex（gpt-image）绘制。长相参考 4.8 版本剧情里的黑猫（玩家自己录的游戏画面，不进仓库）和官方千星纪游 PV「故事之外：第8场」：匀称的黑猫，外眼角上挑的金色杏仁眼、细竖瞳，口鼻和胡须隐在黑里，毛梢像水墨一样散开；姿势和道具（剧本、信）是本项目的设计。灰底上生成，本地按明暗差抠出半透明的墨丝，不加贴纸白边，身后垫一层很淡的光。剧情没有说艾利欧就是这只猫，这里沿用玩家习惯的叫法。
 - `overlay_ui/elio-perch.webp`、`march-perch.webp`（2026-12-24）：趴（坐）在游戏对话那条细线上的姿势，用 Codex（gpt-image）以各自现有的贴纸为参考画的（艾利欧那张随上面一起重画），同样在灰底上生成、本地抠图。线在画布高度的 228/324 处，线头对着 `overlay.PERCH`。
 
+- `docs/assets/readme/src/flow-capture.webp`、`flow-branch.webp`、`flow-answer.webp`（2026-12-24）：README「工作原理」图三张卡片顶部的插画（拍立得和字幕条、分岔的星轨、手机和短信气泡），不含人物，用 Codex（gpt-image）以 `starter-signal.webp` 的画风为参考绘制。
+
 三月七和艾利欧是 HoYoverse 的角色，这些是非商业的同人插画。它们替换了之前用官方立绘斜切拼成的横幅（`ui/studio-banner.webp`）和官方世界图。
 
 ## 角色头像与立绘（悬浮助手、工作室、README 配图）

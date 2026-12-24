@@ -42,8 +42,8 @@ jobs:
         python: ["3.11", "3.15"]
         include:
           # How the product runs: Windows, the dev environment's Python, every extra. Installing
-          # capture and overlay catches ranges no release satisfies (rapidocr-onnxruntime stops
-          # at 3.12; onnxruntime has no 3.15 wheels yet, so they are left out of the 3.15 jobs).
+          # capture and overlay catches ranges no release satisfies (onnxruntime
+          # has no 3.15 wheels yet, so they are left out of the 3.15 jobs).
           - os: windows-latest
             python: "3.13"
             extras: dev,llm,capture,overlay

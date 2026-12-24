@@ -63,7 +63,7 @@ scenarios/sealed_transport/ 内置原创场景
 tests/unit|integration|ui   pytest；ui 用 streamlit AppTest
 install.ps1, install.cmd    Windows 一键安装 / 更新 / 卸载（见「环境与命令」）
 scripts/avatars.py          从官方角色页接口刷新头像和立绘（新版本加了人物后重跑；原图缓存在 runs/posters）
-docs/assets/readme/src/     README 配图的生成脚本（hero / paths / overlay，共用 render.py：真实数据 + 无头 Edge）
+docs/assets/readme/src/     README 配图的生成脚本（hero / paths / overlay / flow，共用 render.py：真实数据 + 无头 Edge）
 .github/workflows/ci.yml    CI：ruff + pytest，Windows/Linux × 3.11/3.15，另加 Windows 3.13 装全部 extras
 docs/                       使用指南、架构、评测、版本记录
 ```
@@ -108,7 +108,7 @@ docs/                       使用指南、架构、评测、版本记录
 - 采集每帧先用 `covering_program` 判断字幕区域是否由 `CaptureProfile.game_process`（默认 `StarRail.exe`）显示，15 个探测点（5×3 网格，离边 3%，`PROBE_X` / `PROBE_Y`）有一个不是就跳过该帧（状态 `paused`）：只盖住字幕区一条边的窗口（实机里是加速器窗口的顶边、托盘菜单的一角）OCR 照样会读进去，原来离角 10% 的 5 个点漏掉过。宁可漏帧也不把网页文字存成剧情；探测失败或非 Windows 时放行。查进程名用 Toolhelp 快照，不要改成 `OpenProcess`（反作弊进程会拒绝）。
 
 **悬浮助手**
-- 打开即用：`launch` 后 `_autostart()` 直接开始采集，除非玩家上次手动停过（`toggle_capture` 记 `capture_autostart`）或工作室在采集。没接模型时 `snapshot().offer_setup` 让页面弹一次「接上 AI 模型」（`model_setup`：`/models` 挑模型 → 试答一句 → `save_env` 只改这三个变量、保留其他行），「先离线体验」记 `model_setup_dismissed`；`open_key_page` 只开 `PROVIDERS` 里写死的网址。桌面快捷方式是 `pythonw`：`cli.main` 没有 stderr 时把输出追加到 `runs/whatifstarrail.log`（悬浮助手；其他命令是 `whatifstarrail-<命令>.log`，托盘和它启动的悬浮助手同时在跑，不能共用一个文件；超过 1 MB 轮换一次），失败弹 MessageBox；从悬浮助手开工作室（和 `ui --background`）用同目录的 `python.exe` + `CREATE_NO_WINDOW`。
+- 打开即用：`launch` 后 `_autostart()` 直接开始采集，除非玩家上次手动停过（`toggle_capture` 记 `capture_autostart`）或工作室在采集。没接模型时 `snapshot().offer_setup` 让页面弹一次「接上 AI 模型」（`model_setup`：`/models` 挑模型 → 试答一句 → `save_env` 只改这三个变量、保留其他行），「先不接，看看样子」记 `model_setup_dismissed`；`open_key_page` 只开 `PROVIDERS` 里写死的网址。桌面快捷方式是 `pythonw`：`cli.main` 没有 stderr 时把输出追加到 `runs/whatifstarrail.log`（悬浮助手；其他命令是 `whatifstarrail-<命令>.log`，托盘和它启动的悬浮助手同时在跑，不能共用一个文件；超过 1 MB 轮换一次），失败弹 MessageBox；从悬浮助手开工作室（和 `ui --background`）用同目录的 `python.exe` + `CREATE_NO_WINDOW`。
 - 托盘（`tray.py`）是单独的轻进程：不 import webview、OCR、`overlay`（它们约 320 MB），`pystray` 只在 `Tray.run` 里导入；判断逻辑放在纯函数里测（`Watch` 每次游戏启动只弹一次、`Leave` 游戏退出 `GAME_GONE` 秒且面板空闲才关、`newer`）。只看 Toolhelp 进程名（`screen_owner.running`），不碰游戏进程。命名互斥量 `Local\WhatIfStarRail.Tray` 保证一份，第二份只负责 `--open`。悬浮助手开没开看它持有的 `Local\WhatIfStarRail.Overlay`，不要按窗口标题找：关掉以后资源管理器会留一个同名的影子窗口（`TabProxyWindow`）。开机自启只在第一次运行时打开一次（`runs/tray.json` 记下），之后只由菜单改；测试和手动试跑不要往真机写 Run 项（用草稿安装目录，`tray.json` 里先写 `"autostart": false`）。悬浮助手每天第一次启动时 `StoryStore.backup_daily()`（SQLite 在线备份，`runs/backups` 留 5 份）。
 - 窗口默认 `WDA_EXCLUDEFROMCAPTURE`（对截屏不可见），所以盖在字幕上也不影响 OCR；`--capturable` 只给录屏用。改窗口代码时保住这一条，`screen_owner` 也依赖它来穿透自己的窗口。
 - 只用 `RegisterHotKey`（`Ctrl+Shift+X` 面板、`Ctrl+Shift+Z` 读画面），不装键盘/鼠标钩子，不向任何窗口发送输入（反作弊与用户协议）。测试时也不要用自动化去点游戏：让玩家玩，用录屏 + 回放核对。
@@ -126,6 +126,7 @@ docs/                       使用指南、架构、评测、版本记录
 - **消息自己决定去向**（`route`）：以「如果 / 假如 / 要是 / 假设 / 倘若 / 万一」开头且引号外没有「你」→ 写分支，写完回到聊天；「大家 / 你们 / 各位」或提到两个以上场景人物且没有「你」→ 群聊；以名字开头是点名（「三月七，你……」）；对当前人物说「你」时提到别人不改对象（「你觉得三月七怎么样」）；只提到一个人 → 和 TA 说；否则不变。单字名（「刃」）只在句首算，名字互相包含时只算长的。只看字面，不调用模型；点名牌和「如果」开关照样能手动选。换了对象先载入和 TA 的旧对话再发（`aim` 等 `loadThread`）。
 - 面板大小：右下角 `.grip` 拖动调用 `resize_start` / `resize_by` / `resize_end`，宽 `MIN_PANEL_WIDTH`–`MAX_PANEL_WIDTH`，存进 `overlay_panel` 设置；存过高度时不再用字幕区上沿限高（玩家主动选的）。
 - 朗读和分享卡在 v0.8.0 按试玩意见删掉了（系统语音难听、逐人配音工作量太大；分享卡没人用），不要加回来。
+- README「工作原理」和「多人物模拟」两张图由 `python docs/assets/readme/src/flow.py` 生成，间隔、窗口大小、台词条数这些数字直接从代码常量读，步骤和措辞是写死的：改了采集流程、上下文组成、分流或模拟器一轮的顺序，就重看并重跑（2026-12-24 才发现原来的手画图还停在没有悬浮助手的时候）。
 - README 的悬浮助手配图由 `python docs/assets/readme/src/overlay.py` 生成（真实页面 + 演示数据 + 无头 Edge），界面改了就重新生成；演示台词是原创的，不要换成游戏台词，长度要让玩家的黄气泡和回答都露在画面里。头图（`hero.py`：主视觉 `app/assets/art/keyart.webp` + 标题字 `app/assets/ui/logo.webp`，同时出静态图和 `hero-live.webp` 循环动图；动图从原图算出来，视频模型做含三月七的画面过不了平台审核，别再试）和命途星图（`paths.py`）同样由脚本生成。悬浮助手配图是两帧动图（播三遍停在面板）：贴纸等在「游戏画面」边上（开局插画 `starter-departure` + 仿游戏字幕），点一下展开面板；不要把贴纸和面板并排摆在空白底上。
 - 人物的面孔（`face`）：头像和立绘来自官方角色页的公开接口（`scripts/avatars.py`，官方页上的每个角色都要在设定库里：新形态写进本人的 `forms`，联动角色单独一条；少了会在最后一行列出来）。说话人的立绘是面板顶部的横幅（`.panel-art`，只在 capture 节点显示，换人不做动画），来源与非商业说明写在 `app/assets/README.md`，新增素材要同步写进去。命途徽记是原创线稿，不要换成游戏图标。命途由 `lore.path_of` 按进度揭示（`follows` 的 `since`），和智库条共用一次 `branch_progress`（`_lore_view` 按节点缓存）。命途只用徽记形状表达，不给命途配颜色。
 
