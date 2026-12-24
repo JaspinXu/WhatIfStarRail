@@ -68,6 +68,12 @@ def tidy(text):
     return _MD_NOISE.sub("", text).strip()
 
 
+def format_premise(change: str) -> str:
+    """Players often start with 如果 themselves; don't save "如果：如果…"."""
+    change = change.strip()
+    return change if change.startswith("如果") else f"如果：{change}"
+
+
 def _now():
     return datetime.now(UTC).isoformat()
 
@@ -111,6 +117,7 @@ class StoryStore:
         db = sqlite3.connect(self.path, timeout=15)
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA foreign_keys=ON")
+        db.execute("PRAGMA synchronous=NORMAL")
         try:
             with db:
                 yield db
@@ -123,12 +130,22 @@ class StoryStore:
         folder = Path(folder) if folder else self.path.parent / "backups"
         folder.mkdir(parents=True, exist_ok=True)
         target = folder / f"{self.path.stem}-{datetime.now():%Y%m%d-%H%M%S}.sqlite"
-        source, copy = sqlite3.connect(self.path, timeout=15), sqlite3.connect(target)
+        tmp = folder / f".{target.name}.{uuid4().hex[:8]}.tmp"
+        source, copy = sqlite3.connect(self.path, timeout=15), sqlite3.connect(tmp)
         try:
             source.backup(copy)
-        finally:
+        except Exception:
             copy.close()
             source.close()
+            tmp.unlink(missing_ok=True)
+            raise
+        copy.close()
+        source.close()
+        try:
+            os.replace(tmp, target)
+        except Exception:
+            tmp.unlink(missing_ok=True)
+            raise
         for old in sorted(folder.glob(f"{self.path.stem}-*.sqlite"))[:-keep]:
             old.unlink(missing_ok=True)
         return target
@@ -350,10 +367,14 @@ class StoryStore:
 
     def export(self, node_id):
         branch = self.lineage(node_id)
+        order = {n["id"]: i for i, n in enumerate(branch)}
         with self.connect() as db:
-            # round_id only when set: archives without group rounds stay readable by older versions.
-            chats = [{k: v for k, v in dict(r).items() if k != "round_id" or v} for n in branch
-                     for r in db.execute("SELECT * FROM story_chats WHERE node=? ORDER BY id", (n["id"],))]
+            rows = [dict(r) for r in db.execute(
+                "SELECT * FROM story_chats WHERE node IN (SELECT value FROM json_each(?)) ORDER BY id",
+                (json.dumps(list(order)),))]
+        rows.sort(key=lambda r: (order[r["node"]], r["id"]))
+        # round_id only when set: archives without group rounds stay readable by older versions.
+        chats = [{k: v for k, v in r.items() if k != "round_id" or v} for r in rows]
         return json.dumps({"version": 1, "nodes": branch, "chats": chats},
                           ensure_ascii=False, indent=2)
 
@@ -461,10 +482,36 @@ def scene_cast(lineage):
     return [n for n in dict.fromkeys(speakers + listed) if n and n not in PLAYER][:12]
 
 
+def _mentioned_names(present, text):
+    """Names explicitly addressed in ``text``: longer names win over substrings, and
+    single-character names only match at the start of the message (aligning with app.js route())."""
+    cleaned = text.strip()
+    taken = [False] * len(cleaned)
+    found = []
+    for name in sorted(present, key=len, reverse=True):
+        if not name:
+            continue
+        if len(name) == 1:
+            if cleaned.startswith(name) and not taken[0]:
+                taken[0] = True
+                found.append((0, name))
+            continue
+        pos = cleaned.find(name)
+        while pos >= 0:
+            if not any(taken[pos:pos + len(name)]):
+                for i in range(pos, pos + len(name)):
+                    taken[i] = True
+                found.append((pos, name))
+                break
+            pos = cleaned.find(name, pos + 1)
+    found.sort(key=lambda item: item[0])
+    return [name for _, name in found]
+
+
 def group_members(lineage, question, size=GROUP_SIZE):
     """Who answers a message to everyone: the people it names first, then the scene's order."""
     present = scene_cast(lineage)
-    named = [name for name in present if name in question]
+    named = _mentioned_names(present, question)
     return list(dict.fromkeys(named + present))[:size]
 
 
@@ -580,15 +627,21 @@ def model_ready(store):
     return bool(os.getenv("OPENAI_API_KEY") and configured_model(store))
 
 
+_HAS_CJK = re.compile(r"[\u4e00-\u9fff]")
+
+
 def describe_error(exc):
     """Turn SDK exceptions into a next step the player can act on."""
     name = type(exc).__name__
     if name == "BadRequestError":
-        return "模型拒绝了请求（400）：" + str(getattr(exc, "message", exc))[:160]
+        if sys.stderr:
+            print(f"generation failed: {name}: {exc}", file=sys.stderr)
+        return "模型拒绝了这次请求（400）：请检查所选模型和接口协议是否匹配，或重新接一次模型。"
     if name in _OPENAI_ERRORS:
         return _OPENAI_ERRORS[name]
-    if isinstance(exc, ValueError) and str(exc) and "validation error" not in str(exc):
-        return str(exc)
+    msg = str(exc)
+    if isinstance(exc, ValueError) and msg and "validation error" not in msg.lower() and _HAS_CJK.search(msg):
+        return msg
     if sys.stderr:  # the class and message are for the log (runs/whatifstarrail.log), not the player
         print(f"generation failed: {name}: {exc}", file=sys.stderr)
     return "这次没有生成成功，再试一次；一直不行的话，到工作室「连接与设置」里测试连接。"
@@ -631,9 +684,11 @@ def build_recaps(store, node_id, complete=None):
     """Write the missing recaps along a lineage, oldest first; each one folds in the previous."""
     complete = complete or _complete
     branch = store.lineage(node_id)
+    points = recap_points(branch)
+    existing = store.recaps([branch[i]["id"] for i in points]) if points else {}
     previous, start, made = "", 0, 0
-    for i in recap_points(branch):
-        text = store.recap(branch[i]["id"])
+    for i in points:
+        text = existing.get(branch[i]["id"])
         if text is None:
             events = [{"kind": n["kind"], "title": n["title"], "content": n["content"][:400]}
                       for n in branch[start:i + 1]]
@@ -670,6 +725,8 @@ def refresh_recaps(store, node_id):
             points = [branch[i]["id"] for i in recap_points(branch)]
             missing = len(points) - len(store.recaps(points))
             wrote = not missing or build_recaps(store, node_id) >= missing
+            if wrote and store.setting("recap_error"):
+                store.save_setting("recap_error", "")
         except Exception as exc:  # a failed recap only means less context, never a failed reply
             store.save_setting("recap_error", describe_error(exc))
         finally:
@@ -761,10 +818,12 @@ def offline_text(store, node_id, instruction, *, actor=None, mode=None):
 
 def _client():
     try:
-        from openai import OpenAI
+        import openai
     except ImportError as exc:
         raise ValueError('未安装模型 SDK，请运行 pip install -e ".[llm]"。') from exc
-    return OpenAI(timeout=60, max_retries=1)
+    timeout_cls = getattr(openai, "Timeout", None)
+    timeout = timeout_cls(60.0, connect=10.0) if timeout_cls else 60
+    return openai.OpenAI(timeout=timeout, max_retries=1)
 
 
 _THINK_OPEN, _THINK_CLOSE = "<think>", "</think>"
@@ -891,8 +950,6 @@ def generate(store, node_id, instruction, *, actor=None, live=False, mode=None, 
 
 def check_connection(store):
     """One tiny round trip so Settings can show a real verdict instead of 'configured'."""
-    import time
-
     if not model_ready(store):
         raise ValueError("请先配置 OPENAI_API_KEY 和模型名称。")
     started = time.perf_counter()
@@ -902,7 +959,9 @@ def check_connection(store):
             text = client.responses.create(model=model, input="只回复：连接成功",
                                            max_output_tokens=400).output_text
         else:
-            text = client.chat.completions.create(
+            reply = client.chat.completions.create(
                 model=model, max_tokens=400,
-                messages=[{"role": "user", "content": "只回复：连接成功"}]).choices[0].message.content
-    return (text or "").strip()[:40], round((time.perf_counter() - started) * 1000)
+                messages=[{"role": "user", "content": "只回复：连接成功"}])
+            choices = getattr(reply, "choices", None) or []
+            text = choices[0].message.content if choices else ""
+    return clean_reply(text or "")[:40], round((time.perf_counter() - started) * 1000)

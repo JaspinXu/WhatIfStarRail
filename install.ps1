@@ -127,7 +127,7 @@ if ($env:WHATIF_UNINSTALL) {
     Step "卸载$Name"
     # Starting with Windows (switched on by the tray): only the entry that points here.
     $entry = (Get-ItemProperty -Path $RunKey -Name 'WhatIfStarRail' -ErrorAction SilentlyContinue).WhatIfStarRail
-    if ($entry -and $entry.Contains($Dir)) { Remove-ItemProperty -Path $RunKey -Name 'WhatIfStarRail' }
+    if ($entry -and $entry.IndexOf($Dir, [StringComparison]::OrdinalIgnoreCase) -ge 0) { Remove-ItemProperty -Path $RunKey -Name 'WhatIfStarRail' }
     Remove-Item -LiteralPath (Join-Path $Desktop "$Name.lnk") -Force -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $Menu -Recurse -Force -ErrorAction SilentlyContinue
     # The stories are the player's: to the Recycle Bin, where they can be restored. Also those an
@@ -353,7 +353,8 @@ if (-not $hasWebView2) {
 Set-Content -LiteralPath (Join-Path $Dir 'update.cmd') -Encoding ASCII -Value @(
     '@echo off',
     'set "WHATIF_DIR=%~dp0."',
-    'powershell -NoProfile -ExecutionPolicy Bypass -Command "iex ([IO.File]::ReadAllText(''%~dp0app\install.ps1'', [Text.Encoding]::UTF8))" & pause')
+    'set "WHATIF_SCRIPT=%~dp0app\install.ps1"',
+    'powershell -NoProfile -ExecutionPolicy Bypass -Command "iex ([IO.File]::ReadAllText($env:WHATIF_SCRIPT, [Text.Encoding]::UTF8))" & pause')
 
 # ------------------------------------------------------------------ shortcuts
 if (-not $env:WHATIF_NO_SHORTCUT) {
@@ -368,7 +369,8 @@ if (-not $env:WHATIF_NO_SHORTCUT) {
         '@echo off',
         'set WHATIF_UNINSTALL=1',
         'set "WHATIF_DIR=%~dp0."',
-        'powershell -NoProfile -ExecutionPolicy Bypass -Command "iex ([IO.File]::ReadAllText(''%~dp0app\install.ps1'', [Text.Encoding]::UTF8))" & pause')
+        'set "WHATIF_SCRIPT=%~dp0app\install.ps1"',
+        'powershell -NoProfile -ExecutionPolicy Bypass -Command "iex ([IO.File]::ReadAllText($env:WHATIF_SCRIPT, [Text.Encoding]::UTF8))" & pause')
     New-Shortcut (Join-Path $Menu "卸载$Name.lnk") $uninstall '' '删除程序和快捷方式；故事库移到回收站' $env:USERPROFILE
     Say "桌面和开始菜单里都有「$Name」。"
 }

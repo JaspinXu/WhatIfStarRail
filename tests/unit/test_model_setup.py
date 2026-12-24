@@ -67,3 +67,69 @@ def test_connecting_saves_only_after_the_model_answered(tmp_path, monkeypatch):
     # A local Ollama needs no key; the SDK is given a placeholder.
     model_setup.connect(store, "ollama", "", "qwen3", env_path=env)
     assert sent[-1] == ("ollama", model_setup.LOCAL_KEY, "qwen3", "http://127.0.0.1:11434/v1")
+
+
+def test_find_models_and_try_model_strip_reasoning_and_guard_empty_choices(monkeypatch):
+    from types import SimpleNamespace
+
+    captured = []
+
+    class FakeClient:
+        def __init__(self, reply, listed=()):
+            self._reply = reply
+            self._listed = listed
+            self.models = SimpleNamespace(list=lambda: [SimpleNamespace(id=m) for m in self._listed])
+            self.chat = SimpleNamespace(completions=SimpleNamespace(create=lambda **kw: self._reply))
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    monkeypatch.setattr(
+        model_setup, "_client",
+        lambda base, key, timeout=20.0, connect=10.0: (
+            captured.append((base, timeout, connect))
+            or FakeClient(None, ["text-embedding-3", "deepseek-chat", "deepseek-reasoner"])
+        ),
+    )
+    models, pick = model_setup.find_models("deepseek", "sk-ok")
+    assert models == ["deepseek-chat", "deepseek-reasoner"] and pick == "deepseek-chat"
+    assert captured[-1] == ("https://api.deepseek.com", 12.0, 6.0)
+    with pytest.raises(ValueError, match="先粘贴"):
+        model_setup.find_models("deepseek", "  ")
+
+    for reply, expected in [
+        (SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content="<think>思考</think>\n连接成功"))]), "连接成功"),
+        (SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content="推理中</think>OK"))]), "OK"),
+        (SimpleNamespace(choices=[]), ""),
+    ]:
+        monkeypatch.setattr(model_setup, "_client", lambda *a, reply=reply, **kw: FakeClient(reply))
+        text, latency = model_setup.try_model("deepseek", "sk-ok", "deepseek-chat")
+        assert text == expected and latency >= 0
+
+
+def test_save_env_rejects_newlines_and_writes_atomically(tmp_path, monkeypatch):
+    env = tmp_path / ".env"
+    env.write_text("OPENAI_API_KEY=old\n", encoding="utf-8")
+    for bad in ("sk-good\nEVIL=1", "sk-good\rEVIL=1"):
+        with pytest.raises(ValueError, match="换行"):
+            model_setup.save_env({"OPENAI_API_KEY": bad}, env)
+    assert env.read_text(encoding="utf-8") == "OPENAI_API_KEY=old\n"
+
+    # A failure during os.replace leaves no temp file and keeps the original .env intact.
+    monkeypatch.setattr(os, "replace", lambda src, dst: (_ for _ in ()).throw(OSError("disk full")))
+    with pytest.raises(OSError):
+        model_setup.save_env({"OPENAI_API_KEY": "sk-new"}, env)
+    assert env.read_text(encoding="utf-8") == "OPENAI_API_KEY=old\n"
+    assert list(tmp_path.iterdir()) == [env]
+
+
+def test_model_setup_client_uses_short_connect_timeout():
+    pytest.importorskip("openai")
+    client = model_setup._client("https://api.deepseek.com", "sk-test", timeout=12.0, connect=6.0)
+    try:
+        assert (client.timeout.connect, client.timeout.read) == (6.0, 12.0)
+    finally:
+        client.close()

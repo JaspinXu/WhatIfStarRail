@@ -17,6 +17,7 @@ Measured on a 14-minute live Star Rail session (see docs/capture-eval.zh-CN.md):
 from __future__ import annotations
 
 import re
+import threading
 from dataclasses import dataclass
 
 # One thread: onnxruntime's default uses every core and spin-waits on them. Measured on a
@@ -84,6 +85,27 @@ def ocr_engine():
 
 
 _LEGACY_PREFIX = re.compile(r"^(?:Det\.|Global\.|EngineConfig\.onnxruntime\.)")
+_SHARED_OCR = None
+_SHARED_OCR_LOCK = threading.Lock()
+_OCR_CALL_LOCK = threading.Lock()
+
+
+def shared_ocr_engine():
+    """Process-wide RapidOCR instance serialised by a lock: CaptureService and
+    OverlayApi.read_screen share one ~100 MB ONNX session instead of loading two."""
+    global _SHARED_OCR
+    if _SHARED_OCR is not None:
+        return _SHARED_OCR
+    with _SHARED_OCR_LOCK:
+        if _SHARED_OCR is None:
+            raw = ocr_engine()
+
+            def locked_read(image):
+                with _OCR_CALL_LOCK:
+                    return raw(image)
+
+            _SHARED_OCR = locked_read
+        return _SHARED_OCR
 
 
 def screen():
@@ -93,12 +115,14 @@ def screen():
     return (getattr(mss, "MSS", None) or mss.mss)()
 
 
-def grab(region):
+def grab(region, shooter=None):
     """BGR pixels of the region; images never leave this process."""
     import numpy as np
 
-    with screen() as shooter:
+    if shooter is not None:
         return np.array(shooter.grab(region))[:, :, :3]
+    with screen() as one:
+        return np.array(one.grab(region))[:, :, :3]
 
 
 def text_mask(frame):

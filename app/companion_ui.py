@@ -24,6 +24,7 @@ from astral_agents.companion import (
     configured_model,
     configured_protocol,
     describe_error,
+    format_premise,
     model_ready,
     seed_default_cards,
     split_cast,
@@ -31,7 +32,7 @@ from astral_agents.companion import (
     stream_generate,
     tidy,
 )
-from astral_agents.companion_models import CaptureProfile, CharacterCard, StoryArchive
+from astral_agents.companion_models import CaptureProfile, CharacterCard, NodeDraft, StoryArchive
 from astral_agents.lore import RELATION_NAMES, TYPE_LABELS, branch_progress, default_lore, path_of
 from astral_agents.overlay import ART, AVATARS, UI_DIR
 from astral_agents.screen_owner import covering_program, friendly_name
@@ -179,6 +180,18 @@ def esc(value):
     return html.escape(str(value))
 
 
+def _dot_escape(value):
+    """Escape a string for a double-quoted Graphviz DOT attribute."""
+    return (
+        str(value)
+        .replace("\\", "\\\\")
+        .replace('"', '\\"')
+        .replace("\r\n", "\\n")
+        .replace("\n", "\\n")
+        .replace("\r", "")
+    )
+
+
 def jump(node_id, view=None):
     st.session_state.pending_story = node_id
     if view:
@@ -207,10 +220,11 @@ def paragraphs(text):
     return "".join(f"<p>{esc(line.strip())}</p>" for line in str(text).splitlines() if line.strip())
 
 
-def prose(text, target=st, mine=False):
+def prose(text, target=st, mine=False, earlier=False):
     """Plain story text: escaped (never Markdown/HTML), one <p> per paragraph. ``mine`` marks
     the player's own words (the yellow bubble)."""
-    target.markdown(f'<div class="chat-prose{" mine" if mine else ""}">{paragraphs(text)}</div>',
+    classes = "chat-prose" + (" mine" if mine else "") + (" earlier" if earlier else "")
+    target.markdown(f'<div class="{classes}">{paragraphs(text)}</div>',
                     unsafe_allow_html=True)
 
 
@@ -264,6 +278,8 @@ def render(database: Path):
         st.session_state.story_selected = st.session_state.pop("pending_story")
     if "pending_view" in st.session_state:
         st.session_state.wf_view = st.session_state.pop("pending_view")
+    if "pending_live" in st.session_state:
+        st.session_state.use_live = st.session_state.pop("pending_live")
     css = ROOT / "app/companion.css"
     st.markdown("<style>" + stylesheet(css.stat().st_mtime) + "</style>", unsafe_allow_html=True)
     nodes = store.nodes()
@@ -448,10 +464,26 @@ def capture_settings(store, service):
             store.save_setting("capture_profile", saved.model_dump())
         region = saved.region()
         if auto:
-            found, window = service.where(saved)
-            st.caption(f"已找到游戏窗口（{window['width']}×{window['height']}），字幕区域从 ({found['left']}, {found['top']}) 起 "
-                       f"{found['width']}×{found['height']}。" if window else
-                       "还没找到游戏窗口：打开《崩坏：星穹铁道》后会自动定位，不用框选。")
+            status = service.status()
+            if service.running and status.get("region"):
+                found, window = status["region"], None
+            else:
+                now = time.monotonic()
+                probe_key = (str(store.path), saved.game_process)
+                cached = st.session_state.get("_where_cache")
+                if cached and cached[0] == probe_key and now - cached[1] < 10.0 and auto == saved.auto:
+                    found, window = cached[2]
+                else:
+                    found, window = service.where(saved)
+                    st.session_state._where_cache = (probe_key, now, (found, window))
+            if window:
+                st.caption(f"已找到游戏窗口（{window['width']}×{window['height']}），字幕区域从 ({found['left']}, {found['top']}) 起 "
+                           f"{found['width']}×{found['height']}。")
+            elif found:
+                st.caption(f"正在跟随游戏窗口，字幕区域从 ({found['left']}, {found['top']}) 起 "
+                           f"{found['width']}×{found['height']}。")
+            else:
+                st.caption("还没找到游戏窗口：打开《崩坏：星穹铁道》后会自动定位，不用框选。")
             preset = None
         else:
             preset = st.selectbox("字幕区域预设", ["已保存 / 自定义", *PRESETS])
@@ -636,7 +668,7 @@ def story_library(store, nodes, by_id, node, live):
         navigation_panel(branch, children)
         whatif_panel(store, node, live)
         correction_form(store, node)
-        st.download_button("⭳ 导出当前分支与对话", store.export(node["id"]),
+        st.download_button("⭳ 导出当前分支与对话", lambda node_id=node["id"]: store.export(node_id),
                            file_name=f"WhatIfStarRail-{node['id'][:8]}.json", mime="application/json",
                            width="stretch")
         delete_panel(store, node, branch, children)
@@ -658,7 +690,7 @@ def story_map(nodes, branch):
 
     def label(n):
         title = n["title"] if len(n["title"]) <= 14 else n["title"][:13] + "…"
-        return (KIND_ICONS[n["kind"]] + " " + title).replace("\\", "").replace('"', "'")
+        return _dot_escape(KIND_ICONS[n["kind"]] + " " + title)
 
     lines = ['digraph G {', 'bgcolor="transparent"; rankdir=LR; nodesep=0.25; ranksep=0.35;',
              'node [shape=box, style="rounded,filled", fontname="Microsoft YaHei,PingFang SC,sans-serif", '
@@ -672,10 +704,11 @@ def story_map(nodes, branch):
             style += ', penwidth=2, fontcolor="#1b1d3a"'
         if n["id"] == current:
             style += ', fillcolor="#1b1d3a", fontcolor="#ffffff"'
-        lines.append(f'"{n["id"]}" [label="{label(n)}", {style}];')
+        nid = _dot_escape(n["id"])
+        lines.append(f'"{nid}" [label="{label(n)}", {style}];')
         if n["parent"] in shown:
             edge = ' [color="#ffad14", penwidth=2]' if n["id"] in on_path else ""
-            lines.append(f'"{n["parent"]}" -> "{n["id"]}"{edge};')
+            lines.append(f'"{_dot_escape(n["parent"])}" -> "{nid}"{edge};')
     lines.append("}")
     with st.expander("分支地图 · 金线是当前故事线，深色是此刻", expanded=True):
         st.graphviz_chart("\n".join(lines))
@@ -730,11 +763,17 @@ def whatif_panel(store, node, live):
         st.warning("先写下你想改变的那一件事。")
         return
     try:
+        valid_cast = NodeDraft.validate_cast(cast)
+    except ValueError as exc:
+        st.error(describe_error(exc))
+        return
+    try:
         text = write_stream(stream_generate(store, node["id"], change, live=live, mode="whatif"),
                             "正在改写这一刻…")
         title, body = split_title(text)
-        node_id = store.add(title or "如果 · " + change[:14], f"如果：{change}\n\n{tidy(body) or tidy(text)}",
-                            cast, "fork", node["id"])
+        premise = format_premise(change)
+        node_id = store.add(title or premise[:16], f"{premise}\n\n{tidy(body) or tidy(text)}",
+                            valid_cast, "fork", node["id"])
     except Exception as exc:
         st.error(describe_error(exc) + " 原故事保持不变。")
     else:
@@ -814,16 +853,27 @@ def character_chat(store, node, live):
                 card["voice"][:120] if card and card["voice"] else "")
         avatar = avatar_path(actor) or portrait_path(actor)  # the round official avatar, like the phone's contacts
         avatar_uri = media(str(avatar), 96) if avatar else "✦"
-        history = store.chats(node["id"], actor)
+        branch_ids = [n["id"] for n in store.lineage(node["id"])]
+        history = store.branch_history(branch_ids, actor, limit=30)
         empty = st.empty()
         if not history:
             empty.markdown('<div class="empty-panel slim">还没有对话。说出那个原本无法告诉 TA 的想法，'
                            '或者从下面的问题开始。</div>', unsafe_allow_html=True)
+        had_earlier = False
+        divider_shown = False
         for item in history:
+            earlier = item["node"] != node["id"]
+            if earlier:
+                had_earlier = True
+            elif had_earlier and not divider_shown:
+                divider_shown = True
+                st.markdown('<div class="chat-divider">当前时刻</div>', unsafe_allow_html=True)
             with st.chat_message("user", avatar="🧑‍🚀"):
-                prose(item["question"], mine=True)
+                prose(item["question"], mine=True, earlier=earlier)
             with st.chat_message("assistant", avatar=avatar_uri):
-                prose(item["answer"])
+                prose(item["answer"], earlier=earlier)
+        if had_earlier and not divider_shown:
+            st.markdown('<div class="chat-divider">当前时刻</div>', unsafe_allow_html=True)
         live_box = st.container()
         suggestion = None
         cols = st.columns(len(PROMPTS))
@@ -928,11 +978,11 @@ def lore_export(lore, entity, progress):
         return json.dumps(data, ensure_ascii=False, indent=2).encode("utf-8")
 
     row = st.container(horizontal=True)  # buttons at their own width, side by side
-    row.download_button("导出世界书（SillyTavern）", dump(world_info(lore, progress)),
+    row.download_button("导出世界书（SillyTavern）", lambda: dump(world_info(lore, progress)),
                         file_name=f"whatifstarrail-worldinfo-{progress}.json", mime="application/json",
                         key="export_worldinfo", help="非官方同人整理，只含当前进度已知的内容。")
     if entity.type in ("character", "aeon"):
-        row.download_button(f"导出{entity.name}的角色卡", dump(character_card(lore, entity.id, progress)),
+        row.download_button(f"导出{entity.name}的角色卡", lambda: dump(character_card(lore, entity.id, progress)),
                             file_name=f"{entity.id}-card-{progress}.json", mime="application/json",
                             key="export_card", help="Character Card V2，内嵌同一份防剧透世界书。")
 
@@ -980,11 +1030,11 @@ def lore_atlas(store, node):
                'node [shape=box style="rounded,filled" fontname="Microsoft YaHei" fontsize=11 '
                'fillcolor="#ffffff" fontcolor="#1b1d3a" penwidth=1.6];',
                'edge [color="#c9c8dc" fontcolor="#868aa8" fontname="Microsoft YaHei" fontsize=9 arrowsize=0.6];',
-               f'"{entity.id}" [label="{entity.name}" fillcolor="#1b1d3a" fontcolor="#ffffff" color="#1b1d3a"];']
+               f'"{_dot_escape(entity.id)}" [label="{_dot_escape(entity.name)}" fillcolor="#1b1d3a" fontcolor="#ffffff" color="#1b1d3a"];']
         for kind, other, outgoing in edges:
-            dot.append(f'"{other.id}" [label="{other.name}" color="{_ATLAS[other.type]}"];')
+            dot.append(f'"{_dot_escape(other.id)}" [label="{_dot_escape(other.name)}" color="{_ATLAS[other.type]}"];')
             a, b = (entity.id, other.id) if outgoing else (other.id, entity.id)
-            dot.append(f'"{a}" -> "{b}" [label="{RELATION_NAMES.get(kind, kind)}"];')
+            dot.append(f'"{_dot_escape(a)}" -> "{_dot_escape(b)}" [label="{_dot_escape(RELATION_NAMES.get(kind, kind))}"];')
         st.graphviz_chart("\n".join(dot + ["}"]))
         st.caption("边框颜色：金色人物，青色组织，蓝色世界与地点，紫色星神与命途，粉色篇章，灰色设定。")
 
@@ -1010,9 +1060,21 @@ def library_card(store):
             st.markdown(f'<div class="check ok">{esc(label)}<span>{esc(value)}</span></div>', unsafe_allow_html=True)
         copy, folder = st.columns(2)
         if copy.button("备份一份", width="stretch"):
-            st.success(f"已备份到 backups\\{store.backup().name}")
+            try:
+                copied = store.backup()
+            except OSError as exc:
+                if sys.stderr:
+                    print(f"backup failed: {type(exc).__name__}: {exc}", file=sys.stderr)
+                st.error("备份失败：请检查磁盘空间或文件权限后重试。")
+            else:
+                st.success(f"已备份到 backups\\{copied.name}")
         if folder.button("打开文件夹", width="stretch", disabled=sys.platform != "win32"):
-            os.startfile(path.parent)  # noqa: S606 - the player's own folder, on their own machine
+            try:
+                os.startfile(path.parent)  # noqa: S606 - the player's own folder, on their own machine
+            except OSError as exc:
+                if sys.stderr:
+                    print(f"open folder failed: {type(exc).__name__}: {exc}", file=sys.stderr)
+                st.error(f"无法打开文件夹，请手动前往：{shown_path(path.parent)}")
         st.caption("悬浮助手每天第一次打开时会自动备份一份，保留最近 5 份（backups 文件夹）。"
                    "更新会保留故事和模型设置；卸载时故事库移到回收站，可以还原。")
 
@@ -1023,6 +1085,8 @@ def connections(store, ready):
     with a, st.container(border=True, key="box_model"):
         st.markdown("**AI 模型** " + ('<span class="pill ok">已配置</span>' if ready
                                       else '<span class="pill warn">待配置</span>'), unsafe_allow_html=True)
+        if notice := st.session_state.pop("connect_notice", None):
+            st.success(notice)
         base_url = os.getenv("OPENAI_BASE_URL", "")
         if os.getenv("OPENAI_API_KEY"):
             known = model_setup.provider_of(base_url) if base_url else ""
@@ -1058,7 +1122,9 @@ def connections(store, ready):
                 except Exception as exc:
                     st.error(describe_error(exc))
                 else:
-                    st.success(f"已连接 {chosen} · {latency} ms · 模型回复：{reply or '（空）'}")
+                    st.session_state.connect_notice = f"已连接 {chosen} · {latency} ms · 模型回复：{reply or '（空）'}"
+                    st.session_state.pending_live = True
+                    st.rerun()
         with st.expander("接口协议（一般不用改）"):
             options = ["auto", "responses", "chat"]
             saved = store.setting("protocol", "auto")

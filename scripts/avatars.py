@@ -22,6 +22,7 @@ import sys
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from urllib.parse import urlparse
 
 from PIL import Image
 
@@ -50,7 +51,8 @@ def fetch(url):
 def original(url):
     """A splash art from the cache, downloading it the first time."""
     CACHE.mkdir(parents=True, exist_ok=True)
-    path = CACHE / (hashlib.sha1(url.encode()).hexdigest()[:16] + Path(url).suffix)
+    suffix = Path(urlparse(url).path).suffix or ".png"
+    path = CACHE / (hashlib.sha1(url.encode()).hexdigest()[:16] + suffix)
     if not path.is_file():
         path.write_bytes(fetch(url))
     return path
@@ -58,7 +60,8 @@ def original(url):
 
 def splash(item):
     entity_id, url = item
-    picture = Image.open(original(url)).convert("RGBA").crop(SPLASH)
+    with Image.open(original(url)) as opened:
+        picture = opened.convert("RGBA").crop(SPLASH)
     height = round(picture.height * ART_WIDTH / picture.width)
     picture.resize((ART_WIDTH, height), Image.LANCZOS).save(ART / f"{entity_id}.webp", quality=72, method=6)
 
@@ -79,7 +82,8 @@ def main():
         if not face or not thumb or face in kept:
             unknown.append(name)
             continue
-        picture = Image.open(io.BytesIO(fetch(thumb))).convert("RGBA").convert("RGB").crop(PORTRAIT)
+        with Image.open(io.BytesIO(fetch(thumb))) as opened:
+            picture = opened.convert("RGBA").convert("RGB").crop(PORTRAIT)
         picture.resize((SIZE, SIZE), Image.LANCZOS).save(OUT / f"{face}.webp", quality=88, method=6)
         kept[face] = name
         poster = (ext.get("posterPC") or [{}])[0].get("url")

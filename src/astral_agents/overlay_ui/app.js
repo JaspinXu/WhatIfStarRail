@@ -90,6 +90,9 @@
     const end = () => {
       if (!start) return;
       start = null;
+      cancelAnimationFrame(frame); frame = 0;
+      if (moved && last) api.drag_by(...last);
+      last = null;
       const settled = api.drag_end();
       if (!moved) api.toggle_panel();
       else settled.then(refresh).catch(() => {});  // on the line or off it: the picture changes with it
@@ -352,7 +355,7 @@
   // The story went on while the player played: get out of the way. Nothing is lost; the
   // conversation is there again when the panel opens.
   function stepAside(snap) {
-    if (state.moved < STEP_ASIDE || state.request || snap.focused || $("input").value.trim()) return;
+    if (state.moved < STEP_ASIDE || state.request || state.setup || snap.focused || $("input").value.trim()) return;
     state.moved = 0;
     api.collapse();
   }
@@ -488,6 +491,12 @@
   }
 
   function renderCast(names, speaker) {
+    const key = `${speaker || ""}|${state.actor || ""}|${names.map((name) => {
+      const info = faceOf(name);
+      return `${name}:${info.avatar || ""}:${info.path || ""}`;
+    }).join(",")}`;
+    if (key === state.castKey) return;
+    state.castKey = key;
     const nav = $("cast");
     nav.replaceChildren(...names.map((name) => {
       const b = el("button", "who" + (name === speaker ? " is-speaking" : ""));
@@ -692,6 +701,7 @@
     state.aiming = true;  // loading the earlier conversation: a second Enter must not send twice
     try { await aim(to); } finally { state.aiming = false; }
     const whatif = state.whatif, actor = state.actor, nodeId = state.nodeId, group = !whatif && actor === GROUP;
+    state.lastSent = { text, whatif };
     // The page names the request: its first events can arrive before the call below returns.
     const request = `r${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
     state.request = request;
@@ -838,16 +848,34 @@
       } else if (kind === "error") {
         // In a group round the failing reply may not have opened yet: keep the finished ones.
         const open = state.streamBody && state.streamBody.parentElement.classList.contains("is-streaming");
+        const lastSent = state.lastSent;
         const body = finish();
         if (!state.expanded) orbBadge("ready");  // what went wrong is waiting to be read
         if (body && open) {
           body.parentElement.classList.add("is-error");
           body.textContent = payload;
+          const actions = el("div", "error-actions");
           if (/密钥|模型（40[134]）|这个模型|接一次模型/.test(payload)) {  // the fix is in the setup sheet: offer it
             const again = el("button", "error-action", "重新接模型");
+            again.type = "button";
             again.addEventListener("click", openSetup);
-            body.append(again);
+            actions.append(again);
           }
+          if (lastSent && lastSent.text) {
+            const retry = el("button", "error-action is-retry", "重试");
+            retry.type = "button";
+            retry.addEventListener("click", () => {
+              if (state.request || state.aiming) return;
+              const msg = body.parentElement;
+              const prev = msg.previousElementSibling;
+              if (prev && prev.classList.contains("me")) prev.remove();
+              msg.remove();
+              if (lastSent.whatif && !state.whatif) { state.whatif = true; syncComposer(); }
+              send(lastSent.text);
+            });
+            actions.append(retry);
+          }
+          if (actions.childElementCount) body.append(actions);
           scrollThread();  // the reason and its button in view
         } else flash(payload);
       }

@@ -534,6 +534,7 @@ def capture_replay(
         for i, a, b in changes[:30]:
             console.print(f"  {paths[i].name}  {a['speaker']}「{a['line'][:40]}」→ {b['speaker']}「{b['line'][:40]}」")
     if out:
+        out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(json.dumps(results, ensure_ascii=False, indent=1), encoding="utf-8")
         console.print(f"已保存：{out}")
 
@@ -568,6 +569,7 @@ def _replay_pipeline(paths, load, hold, baseline, out):
         for line in lines:
             console.print("  " + line.replace("\n", " | "))
     if out:
+        out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(json.dumps(lines, ensure_ascii=False, indent=1), encoding="utf-8")
         console.print(f"已保存：{out}")
 
@@ -748,7 +750,8 @@ def _log_name(argv) -> str:
     """One log per command: the tray, the assistant it starts and a second ``tray --open``
     run at the same time, and must not cut each other's log short."""
     command = next((arg for arg in argv[1:] if not arg.startswith("-")), "")
-    return "whatifstarrail.log" if command in ("", "overlay") else f"whatifstarrail-{command}.log"
+    safe = re.sub(r"[^A-Za-z0-9_-]", "", command)[:32]
+    return "whatifstarrail.log" if safe in ("", "overlay") else f"whatifstarrail-{safe}.log"
 
 
 def _log_without_console() -> Path:

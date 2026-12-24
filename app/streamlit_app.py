@@ -967,7 +967,20 @@ with tabs[2]:
     if not compatible:
         st.info("该档案建于另一版场景配置，跳过全量重放校验。")
     else:
-        replay_result = engine.replay(selected_run)
+        replay_key = (
+            str(DB_PATH.resolve()),
+            selected_run,
+            state.round_no,
+            state.state_digest(),
+            state.timeline_hash,
+            metrics["events"],
+        )
+        cached_replay = st.session_state.get("_sim_replay_cache")
+        if cached_replay and cached_replay[0] == replay_key:
+            replay_result = cached_replay[1]
+        else:
+            replay_result = engine.replay(selected_run)
+            st.session_state._sim_replay_cache = (replay_key, replay_result)
         replay_summary = (
             f"{replay_result.rounds_replayed} 轮 · {replay_result.actual_digest}"
         )
@@ -1012,14 +1025,13 @@ with tabs[3]:
         )
         if include_private:
             st.warning("完整 trace 含私密角色状态，仅适合本地研究审计；仍不会包含 API Key。")
-        archive = build_demo_archive(
-            repository,
-            selected_run,
-            include_private=include_private,
-        )
         st.download_button(
             "下载 ZIP 演示包",
-            data=archive,
+            data=lambda: build_demo_archive(
+                repository,
+                selected_run,
+                include_private=include_private,
+            ),
             file_name=f"{selected_run}{'-private' if include_private else ''}.zip",
             mime="application/zip",
             type="primary",
@@ -1099,7 +1111,7 @@ with tabs[4]:
             st.markdown(
                 f'<div class="metric-card" style="min-height:6rem">'
                 f'<div class="metric-label">{number}</div>'
-                f'<div style="color:#eaf1ff;font-weight:700;margin-top:.65rem">{name}</div>'
+                f'<div style="color:var(--wf-ink);font-weight:700;margin-top:.65rem">{name}</div>'
                 f"</div>",
                 unsafe_allow_html=True,
             )

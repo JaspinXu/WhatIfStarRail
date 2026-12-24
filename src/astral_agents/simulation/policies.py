@@ -11,6 +11,7 @@ from typing import Any, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
+from astral_agents.companion import clean_reply
 from astral_agents.domain.models import (
     ActionIntent,
     ActionType,
@@ -309,17 +310,18 @@ _FENCE = re.compile(r"^```(?:json)?\s*|\s*```$", re.IGNORECASE)
 
 
 def parse_decision_text(text: str | None) -> DecisionDraft:
-    """Parse a model reply into a draft, tolerating code fences and stray prose."""
-    if not text or not text.strip():
+    """Parse a model reply into a draft, tolerating code fences, <think> blocks and stray prose."""
+    stripped = clean_reply(text or "")
+    if not stripped:
         raise DecisionParseError("empty_response", "模型没有返回内容")
-    cleaned = _FENCE.sub("", text.strip())
+    cleaned = _FENCE.sub("", stripped)
     start, end = cleaned.find("{"), cleaned.rfind("}")
     if start == -1 or end <= start:
-        raise DecisionParseError("invalid_json", f"未找到 JSON 对象：{text[:200]}")
+        raise DecisionParseError("invalid_json", f"未找到 JSON 对象：{stripped[:200]}")
     try:
         payload = json.loads(cleaned[start : end + 1])
     except json.JSONDecodeError as exc:
-        raise DecisionParseError("invalid_json", f"{exc}：{text[:200]}") from exc
+        raise DecisionParseError("invalid_json", f"{exc}：{stripped[:200]}") from exc
     if not isinstance(payload, dict):
         raise DecisionParseError("invalid_json", "JSON 顶层不是对象")
     try:

@@ -165,3 +165,32 @@ def test_progress_is_picked_by_chapter_and_old_versions_still_show():
     # saved by an older version of the studio: only a version number
     assert progress_chapter(lore, Store(lore_progress="2.5")).title == "再见，匹诺康尼"
     assert progress_text(lore, "3.0") == "到「落木逐火英雄纪」为止"
+
+
+def test_dot_escape_and_studio_whatif_dedup_and_branch_history(tmp_path, monkeypatch):
+    from app.companion_ui import _dot_escape
+    from astral_agents.companion import StoryStore
+
+    assert _dot_escape('a\\b"c\nd') == 'a\\\\b\\"c\\nd'
+
+    database = tmp_path / "studio.sqlite"
+    store = StoryStore(database)
+    root = store.add("起点", "三月七在站台上。", "三月七")
+    store.chat(root, "三月七", "站台上的风大吗？", "有一点，不过我很精神！")
+    app = open_app(tmp_path, monkeypatch, "studio.sqlite")
+    view(app, "⑂ 故事档案")
+    # Invalid cast is rejected before calling generation or creating a fork.
+    app.text_area(key="whatif_text_" + root).set_value("如果列车提前开走了")
+    app.text_input(key="whatif_cast_" + root).set_value("，，")
+    next(b for b in app.button if b.label == "⑂ 写下这个如果").click().run()
+    assert any("在场人物" in e.value for e in app.error)
+    assert len(store.nodes()) == 1
+    # Leading "如果" is not doubled to "如果：如果…".
+    app.text_input(key="whatif_cast_" + root).set_value("三月七")
+    next(b for b in app.button if b.label == "⑂ 写下这个如果").click().run()
+    assert not app.exception
+    fork = next(n for n in store.nodes() if n["kind"] == "fork")
+    assert fork["content"].startswith("如果列车提前开走了\n")
+    # Cross-screen chat shows earlier branch history on the new fork.
+    view(app, "✧ 跨屏对话")
+    assert len(app.chat_message) == 2

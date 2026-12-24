@@ -76,3 +76,16 @@ def test_group_checks_catch_one_voice_speaking_for_another() -> None:
     case["chain"] = [{"title": "x", "cast": "姬子，三月七"}]
     results = companion_eval.deterministic_checks(case, bad)
     assert not results["own_voice"] and not results["turns"] and not results["no_leak"]
+
+
+def test_judge_strips_think_blocks_and_handles_empty_choices() -> None:
+    replies = iter([
+        SimpleNamespace(choices=[]),
+        SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(
+            content='<think>草稿 {"character": 1}</think>\n{"character": 5, "grounding": 4, "craft": 4, "issues": ""}'
+        ))]),
+    ])
+    client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=lambda **_: next(replies))))
+    assert companion_eval.judge(client, "judge", "上下文", "输出") == {
+        "character": 5, "grounding": 4, "craft": 4, "issues": "",
+    }

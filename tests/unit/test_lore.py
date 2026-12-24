@@ -186,3 +186,22 @@ def test_every_shipped_face_belongs_to_someone_in_the_lore():
         faces = {p.stem for p in folder.glob("*.webp")}
         assert faces <= known
         assert {f.id for e in lore.entities.values() for f in e.forms} <= faces
+
+
+def test_world_context_stops_scanning_once_limit_is_reached(lore, monkeypatch):
+    branch = [{"content": f"丹恒在黑塔空间站第 {i} 幕", "cast": "丹恒"} for i in range(20)] + [
+        {"content": "昔涟与丹恒在翁法罗斯。", "cast": "昔涟，丹恒"},
+    ]
+    calls = []
+    real_link = lore.link
+
+    def tracked_link(text):
+        calls.append(text)
+        return real_link(text)
+
+    monkeypatch.setattr(lore, "link", tracked_link)
+    world = world_context(branch, actor="丹恒", setting="3.7", lore=lore, limit=2)
+    assert [n["name"] for n in world["notes"]] == ["丹恒", "昔涟"]
+    # world_context passes "content\ncast"; after the newest node filled limit=2, older nodes are skipped.
+    scan_calls = [text for text in calls if "\n" in text]
+    assert len(scan_calls) == 1

@@ -652,3 +652,47 @@ def test_a_second_overlay_leaves_instead_of_opening_another_sticker(tmp_path, mo
     monkeypatch.setattr(tray, "_first_instance", lambda name=tray.MUTEX: None)
     overlay.launch(tmp_path / "s.sqlite")
     assert not opened and "已经开着" in capsys.readouterr().err
+
+
+def test_emit_ignores_errors_and_stops_after_quit(tmp_path, offline):
+    calls = []
+
+    class FlakyWindow(FakeWindow):
+        def evaluate_js(self, code):
+            calls.append(code)
+            raise RuntimeError("window gone")
+
+        def destroy(self):
+            pass
+
+    api, *_ = make_api(tmp_path)
+    api._window = FlakyWindow()
+    api._emit("chunk", "r1", "hello")  # error swallowed
+    assert len(calls) == 1
+    api.quit()
+    api._emit("chunk", "r1", "after-quit")  # silent no-op after quit
+    assert len(calls) == 1
+
+
+def test_subtitle_region_uses_target_monitor_dpi_scale(tmp_path, offline, monkeypatch):
+    from astral_agents import overlay
+
+    api, _, _, _ = windowed(tmp_path, monkeypatch)
+    seen = []
+    monkeypatch.setattr(overlay, "_monitor_scale", lambda x, y: seen.append((x, y)) or 1.25)
+    found(api, monkeypatch, region={"left": 2000, "top": 750, "width": 1000, "height": 250})
+    scaled = api._subtitle_region()
+    assert seen == [(2500, 875)]
+    assert scaled == {"left": 1600.0, "top": 600.0, "width": 800.0, "height": 200.0}
+
+
+def test_shared_ocr_engine_reuses_one_instance(tmp_path, offline, monkeypatch):
+    from astral_agents import subtitles
+
+    created = []
+    monkeypatch.setattr(subtitles, "_SHARED_OCR", None)
+    monkeypatch.setattr(subtitles, "ocr_engine", lambda: created.append(1) or (lambda img: ([], 0.0)))
+    api_one, *_ = make_api(tmp_path)
+    api_two, *_ = make_api(tmp_path)
+    assert api_one._ocr() is api_two._ocr()
+    assert len(created) == 1

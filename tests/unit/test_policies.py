@@ -207,3 +207,13 @@ def test_parse_decision_text_tolerates_harmless_variations() -> None:
     assert draft.action_type == ActionType.ASK
     assert draft.target_ids == ["himeko"]
     assert draft.confidence == 1.0
+
+
+def test_parse_decision_text_strips_think_blocks_with_braces() -> None:
+    reply = '<think>候选 {"action_type": "wait"}</think>\n```json\n' + _draft(public_content="确认证据。") + "\n```"
+    draft = parse_decision_text(reply)
+    assert draft.action_type == ActionType.INVESTIGATE
+    assert draft.public_content == "确认证据。"
+
+    orphan = '思考 {干扰} </think>\n' + _draft(public_content="继续推进。")
+    assert parse_decision_text(orphan).public_content == "继续推进。"

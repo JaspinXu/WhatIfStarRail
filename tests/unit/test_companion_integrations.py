@@ -757,3 +757,83 @@ def test_capture_errors_tell_the_player_what_to_do():
     assert "安装命令" in capture_error(ModuleNotFoundError("No module named 'rapidocr'"))
     assert "联网" in capture_error(OSError("urlopen error: connection refused"))
     assert "切回游戏" in capture_error(Exception("ScreenShotError: gdi32.GetDIBits() failed"))
+
+
+def test_fuller_and_last_look_are_thread_safe(tmp_path):
+    from astral_agents.subtitles import LineCommitter
+
+    service = CaptureService(tmp_path / "race.sqlite", lambda: None, lambda img: Subtitle())
+    committer = LineCommitter()
+    committer.offer(Subtitle("三月七", "它们竟也能冒充「"), 0.0)
+    unsettled = {"serial": 1, "left": 0}
+    errors = []
+
+    def writer():
+        try:
+            for i in range(400):
+                with service._lock:
+                    service._fuller = (None, None, float(i), 1) if i % 2 == 0 else None
+        except Exception as exc:
+            errors.append(exc)
+
+    def reader():
+        try:
+            for _ in range(400):
+                service._last_look(committer, unsettled, 10.0)
+        except Exception as exc:
+            errors.append(exc)
+
+    threads = [threading.Thread(target=writer), threading.Thread(target=reader)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(5)
+    assert not errors
+
+
+def test_capture_reuses_one_mss_shooter_and_rebuilds_on_error(tmp_path, monkeypatch):
+    from astral_agents import capture_service
+
+    created = []
+    closed = []
+
+    class FakeShooter:
+        def __init__(self):
+            self.calls = 0
+            created.append(self)
+
+        def grab(self, region):
+            self.calls += 1
+            if len(created) == 1 and self.calls == 2:
+                raise OSError("BitBlt lost")
+            return frame(1)
+
+        def close(self):
+            closed.append(self)
+
+    monkeypatch.setattr(capture_service, "screen", FakeShooter)
+    monkeypatch.setattr("astral_agents.subtitles.HOLD", .3)
+    service = CaptureService(tmp_path / "reuse.sqlite", read_frame=lambda img: LINES[1],
+                             region_blocker=lambda r, g: None)
+    try:
+        profile = CaptureProfile(interval=.25, auto=False, choices=False)
+        service.start(profile)
+        assert wait_until(lambda: service.status()["saved"] == 1 and len(created) >= 2)
+    finally:
+        service.close()
+    assert len(created) == 2 and len(closed) == 2
+
+
+def test_screen_owner_process_name_cache_refreshes_on_unknown_pid(monkeypatch):
+    from astral_agents import screen_owner
+
+    snapshots = iter([{10: "StarRail.exe"}, {10: "StarRail.exe", 20: "msedge.exe"}])
+    calls = []
+    monkeypatch.setattr(screen_owner, "_WIN32", (None, None, None, None))
+    monkeypatch.setattr(screen_owner, "_PROC_CACHE", (0.0, {}))
+    monkeypatch.setattr(screen_owner, "_process_names", lambda *a: calls.append(1) or next(snapshots))
+    assert screen_owner._cached_process_names([10])[10] == "StarRail.exe"
+    assert screen_owner._cached_process_names([10])[10] == "StarRail.exe"
+    assert len(calls) == 1
+    assert screen_owner._cached_process_names([20])[20] == "msedge.exe"
+    assert len(calls) == 2

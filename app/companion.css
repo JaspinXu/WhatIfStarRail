@@ -232,6 +232,9 @@ div[data-testid=stGraphVizChart] {display:flex;justify-content:center;overflow-x
 [data-testid=stChatMessage]:has(.mine) [data-testid=stChatMessageContent] {margin-left:auto!important;border-radius:20px 6px 20px 20px;
  background:linear-gradient(180deg, #ffe680, #ffd23f);box-shadow:inset 0 1px 0 rgba(255, 255, 255, .7), 0 14px 26px -14px rgba(230, 150, 0, .6)}
 .chat-prose.mine {font-family:var(--wf-sans);color:#2b2410}
+.chat-prose.earlier {opacity:.68}
+.chat-divider {display:flex;align-items:center;gap:10px;margin:10px 0 6px;color:var(--wf-ink-3);font-size:12px;font-weight:700}
+.chat-divider:before, .chat-divider:after {content:"";flex:1;height:1px;background:var(--wf-line-2)}
 
 /* people: each person gets a colour of their own; the splash art (if there is one) bleeds
    off the right edge, otherwise their initial is drawn large in that colour */

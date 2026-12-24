@@ -35,9 +35,11 @@ from astral_agents.companion import (
     configured_model,
     context_window,
     describe_error,
+    format_premise,
     group_members,
     model_ready,
     node_speaker,
+    recap_points,
     scene_cast,
     seed_default_cards,
     split_title,
@@ -46,8 +48,8 @@ from astral_agents.companion import (
 )
 from astral_agents.companion_models import CaptureProfile, IngestEvent
 from astral_agents.lore import branch_progress, default_lore, glossary, path_of
-from astral_agents.screen_owner import covering_program, friendly_name, running
-from astral_agents.subtitles import RULE_ENDS, RULE_ROW, grab, ocr_engine, screen_lines
+from astral_agents.screen_owner import _per_monitor_dpi, covering_program, friendly_name, running
+from astral_agents.subtitles import RULE_ENDS, RULE_ROW, grab, screen_lines, shared_ocr_engine
 
 ORB = (80, 108)  # the collapsed assistant: a character sticker, not a round button
 # Who stands there (<figure>.webp and <figure>-<pose>.webp in overlay_ui). Elio first: he has
@@ -79,6 +81,10 @@ UI_DIR = Path(__file__).with_name("overlay_ui")
 AVATARS = UI_DIR / "avatars"
 ART = UI_DIR / "art"  # <lore id>.webp, refreshed by scripts/avatars.py
 STREAM_FLUSH = 0.05  # seconds; batch tokens so the page is not flooded with tiny updates
+REMOTE_OWNER_TTL = 3.0  # seconds between remote capture lock probes when idle
+_SNAPSHOT_SETTINGS = (
+    "model", "model_setup_dismissed", "overlay_figure", "overlay_perch", "lore_progress", "capture_profile",
+)
 _REQUEST_ID = re.compile(r"[A-Za-z0-9_-]{6,40}")
 
 
@@ -113,8 +119,58 @@ class OverlayApi:
         self._engine = None
         self._read_nodes = set()  # screen reads of this session, which may be taken back
         self._terms = {}  # (node id, progress setting) -> glossary of the node on screen
+        self._closed = False
+        self._remote_owner_cache = (0.0, "")
 
     # ------------------------------------------------------------------ state
+
+    def _snapshot_bundle(self, node_id, *, include_node_extras=False):
+        """Read all settings and node metadata needed by snapshot() in a single SQLite open."""
+        with self._store.connect() as db:
+            settings = {
+                r["key"]: json.loads(r["value"])
+                for r in db.execute(
+                    "SELECT key, value FROM companion_settings WHERE key IN (SELECT value FROM json_each(?))",
+                    (json.dumps(list(_SNAPSHOT_SETTINGS)),),
+                )
+            }
+            latest_row = db.execute(
+                "SELECT * FROM story_nodes WHERE kind='capture' ORDER BY rowid DESC LIMIT 1"
+            ).fetchone()
+            latest = dict(latest_row) if latest_row else None
+            node = None
+            if node_id:
+                row = db.execute("SELECT * FROM story_nodes WHERE id=?", (node_id,)).fetchone()
+                node = dict(row) if row else None
+            node = node or latest
+            next_id, options = None, []
+            if include_node_extras and node and node["kind"] == "capture":
+                child = db.execute(
+                    "SELECT id FROM story_nodes WHERE parent=? AND kind='capture' ORDER BY rowid LIMIT 1",
+                    (node["id"],),
+                ).fetchone()
+                next_id = child["id"] if child else None
+                ingest = db.execute(
+                    "SELECT payload FROM ingest_events WHERE node=?", (node["id"],)
+                ).fetchone()
+                if ingest:
+                    options = json.loads(ingest["payload"]).get("options", [])
+        return settings, latest, node, next_id, options
+
+    def _remote_owner(self):
+        """Throttled remote_owner() lookup: avoids probing the lock file every second while idle."""
+        now = time.monotonic()
+        cached_at, cached_owner = self._remote_owner_cache
+        if now - cached_at < REMOTE_OWNER_TTL:
+            if not cached_owner:
+                return ""
+            if self._service._process_lock.held_elsewhere():
+                return cached_owner
+            self._remote_owner_cache = (now, "")
+            return ""
+        owner = self._service.remote_owner()
+        self._remote_owner_cache = (now, owner)
+        return owner
 
     def snapshot(self, node_id=None, brief=False):
         """Everything the panel renders, polled about once a second.
@@ -122,33 +178,39 @@ class OverlayApi:
         ``brief`` (the orb is collapsed) skips the scene: the orb only shows capture state.
         """
         self._note_foreground()
-        self._follow_dialogue()
-        latest = self._store.latest("capture")
-        node = self._find(node_id) or latest
+        settings, latest, node, next_id, options = self._snapshot_bundle(node_id, include_node_extras=not brief)
+        perch_saved = settings.get("overlay_perch", "")
+        perch = perch_saved if perch_saved in ("left", "right") else ""
+        figure_saved = settings.get("overlay_figure")
+        figure = figure_saved if figure_saved in FIGURES else FIGURES[0]
+        self._follow_dialogue(perch=perch, profile_data=settings.get("capture_profile"))
         status = self._service.status()
-        running = self._service.running
-        live = model_ready(self._store)
+        is_running = self._service.running
+        model = settings.get("model", "") or os.getenv("ASTRAL_OPENAI_MODEL", "")
+        live = bool(os.getenv("OPENAI_API_KEY") and model)
         return {
             "capture": {
-                "running": running,
-                "state": status["state"] if running else "stopped",
+                "running": is_running,
+                "state": status["state"] if is_running else "stopped",
                 "saved": status["saved"], "reads": status.get("reads", 0), "backlog": status.get("backlog", 0),
                 "latency": status["latency_ms"], "blocker": friendly_name(status["blocker"]),
                 "error": status["error"],
-                "elsewhere": "" if running else self._service.remote_owner(),
+                "elsewhere": "" if is_running else self._remote_owner(),
             },
             "live": live,
-            "model": configured_model(self._store) if live else "",
+            "model": model if live else "",
             # First time without a model: the panel offers to connect one (once, until dismissed).
-            "offer_setup": not live and not self._store.setting("model_setup_dismissed", False),
+            "offer_setup": not live and not settings.get("model_setup_dismissed", False),
             "latest": latest["id"] if latest else None,
-            "node": self._node_view(node) if node and not brief else None,
+            "node": self._node_view(
+                node, lore_progress=settings.get("lore_progress", ""), next_id=next_id, options=options,
+            ) if node and not brief else None,
             "expanded": self._expanded,
             # The player is in the panel (typing, clicking): it must not step aside now.
             "focused": self._focused(),
             "hotkeys_taken": self._hotkeys_taken,
-            "figure": self._figure(),
-            "perch": self._perch(),  # the end the player chose, "" for none
+            "figure": figure,
+            "perch": perch,  # the end the player chose, "" for none
             "perched": self._perched,
         }
 
@@ -166,7 +228,7 @@ class OverlayApi:
             self._lineage = cached
         return cached[1]
 
-    def _node_view(self, node):
+    def _node_view(self, node, *, lore_progress=None, next_id=None, options=None):
         if node["kind"] == "capture" and node["content"].startswith(SCREEN_MARK):
             speaker, line, story = "画面文字", node["content"][len(SCREEN_MARK):].strip()[:600], ""
         elif node["kind"] == "capture":
@@ -176,19 +238,25 @@ class OverlayApi:
             speaker, line, story = "", *_premise(node["content"])
         lineage = self._path(node["id"])
         cast = scene_cast(lineage)
-        terms, faces = self._lore_view(node, lineage, [speaker, *cast])
-        # Stepping only walks the captured timeline: back to the parent, forward to the next captured line.
-        following = (c["id"] for c in self._store.children(node["id"]) if c["kind"] == node["kind"] == "capture")
+        terms, faces = self._lore_view(node, lineage, [speaker, *cast], lore_progress=lore_progress)
+        if next_id is None and node["kind"] == "capture" and options is None:
+            # Fallback if called directly outside snapshot()
+            following = (c["id"] for c in self._store.children(node["id"]) if c["kind"] == "capture")
+            next_id = next(following, None)
+        if options is None:
+            options = self._store.capture_options(node["id"]) if node["kind"] == "capture" else []
+        recap = context_window(self._store, lineage)[0] if recap_points(lineage) else ""
         return {"id": node["id"], "title": node["title"], "kind": node["kind"],
                 "speaker": speaker, "line": line, "story": story[:STORY_LIMIT], "cast": cast, "faces": faces,
                 # A captured choice: the replies not taken are ready-made "what if"s.
-                "options": self._store.capture_options(node["id"]) if node["kind"] == "capture" else [],
-                "terms": terms, "recap": context_window(self._store, lineage)[0],
-                "prev": node["parent"], "next": next(following, None)}
+                "options": options,
+                "terms": terms, "recap": recap,
+                "prev": node["parent"], "next": next_id}
 
-    def _lore_view(self, node, lineage, names):
+    def _lore_view(self, node, lineage, names, *, lore_progress=None):
         """(智库 notes, faces) for a node: both need the branch's spoiler progress, computed once."""
-        key = (node["id"], self._store.setting("lore_progress", ""), tuple(names))
+        setting = self._store.setting("lore_progress", "") if lore_progress is None else lore_progress
+        key = (node["id"], setting, tuple(names))
         view = self._terms.get(key)
         if view is None:  # nodes never change, so one entry per node is enough
             lore = default_lore()
@@ -328,16 +396,21 @@ class OverlayApi:
         return "".join(parts)
 
     def _emit(self, kind, request, payload):
+        if self._closed:
+            return
         if self._emit_hook:
             self._emit_hook(kind, request, payload)
             return
-        if self._window:
+        window = self._window
+        if window:
             args = ",".join(json.dumps(v, ensure_ascii=False) for v in (kind, request, payload))
-            self._window.evaluate_js(f"window.overlay && window.overlay.receive({args})")
+            with contextlib.suppress(Exception):
+                window.evaluate_js(f"window.overlay && window.overlay.receive({args})")
 
     # ---------------------------------------------------------------- capture
 
     def toggle_capture(self):
+        self._remote_owner_cache = (0.0, "")
         capturing = self._service.running  # asked first: a stopping service still runs for a moment
         try:
             if capturing:
@@ -462,7 +535,7 @@ class OverlayApi:
 
     def _ocr(self):
         if self._engine is None:
-            self._engine = ocr_engine()
+            self._engine = shared_ocr_engine()
         return self._engine
 
     def _read_from_hotkey(self):
@@ -574,9 +647,9 @@ class OverlayApi:
         side = self._store.setting("overlay_perch", "")
         return side if side in ("left", "right") else ""
 
-    def _perch_spot(self, side):
+    def _perch_spot(self, side, *, profile_data=None):
         """Top left of the sticker lying on that end of the hairline; None without a game."""
-        region = self._subtitle_region()
+        region = self._subtitle_region(profile_data=profile_data)
         if not region:
             return None
         x = region["left"] + region["width"] * RULE_ENDS[side == "right"]
@@ -584,10 +657,11 @@ class OverlayApi:
         end = PERCH[self._figure()][0]
         return round(x - (end if side == "left" else ORB[0] - end)), round(y - PERCH_ROW)
 
-    def _follow_dialogue(self):
+    def _follow_dialogue(self, *, perch=None, profile_data=None):
         """On the line while a dialogue is on screen, back to its own spot afterwards."""
-        side = self._perch() if self._service.status()["dialogue"] else ""
-        spot = self._perch_spot(side) if side else None
+        chosen = self._perch() if perch is None else perch
+        side = chosen if self._service.status()["dialogue"] else ""
+        spot = self._perch_spot(side, profile_data=profile_data) if side else None
         if not spot:
             side = ""
         moved = side and spot != self._perch_at  # the game window was dragged, or changed size
@@ -644,19 +718,22 @@ class OverlayApi:
         py = round(min(max(top + MARGIN, y - 48), max(top + MARGIN, floor - panel_h)))
         return px, py, panel_w, panel_h
 
-    def _subtitle_region(self):
+    def _subtitle_region(self, *, profile_data=None):
         """The subtitle box in the coordinates windows move in: where capture found it in the game
         window, else where the player framed it by hand. Capture works in physical pixels."""
         region = self._service.status()["region"]
         if not region:
             try:
-                profile = CaptureProfile.model_validate(self._store.setting("capture_profile") or {})
+                saved = self._store.setting("capture_profile") if profile_data is None else profile_data
+                profile = CaptureProfile.model_validate(saved or {})
             except ValueError:
                 return None
             if profile.auto:  # its numbers are placeholders until the game window is found
                 return None
             region = profile.region()
-        scale = _scale(self._window)
+        cx = region["left"] + region["width"] // 2
+        cy = region["top"] + region["height"] // 2
+        scale = _scale_for_region(self._window, cx, cy)
         return {key: region[key] / scale for key in ("left", "top", "width", "height")}
 
     def _clamp_panel(self, panel_w, panel_h):
@@ -715,6 +792,7 @@ class OverlayApi:
         return {"ok": True}
 
     def quit(self):
+        self._closed = True
         self._service.stop()
         if self._window:
             self._window.destroy()
@@ -733,10 +811,7 @@ def face(lore, name, progress):
             "art": f"art/{entity_id}.webp" if entity_id in _shipped(ART) else "", "path": path}
 
 
-def _as_premise(change):
-    """Players often start with 如果 themselves; don't save "如果：如果…"."""
-    change = change.strip()
-    return change if change.startswith("如果") else f"如果：{change}"
+_as_premise = format_premise
 
 
 def _premise(content):
@@ -831,6 +906,7 @@ def launch(database, *, hotkey=HOTKEY, read_hotkey=READ_HOTKEY, capturable=False
     try:
         webview.start(started, debug=debug, private_mode=True)
     finally:
+        api._closed = True
         stop_hotkey.set()
         api._service.close()
         release(alive)
@@ -894,6 +970,47 @@ def _scale(window):
     import ctypes
 
     return ctypes.windll.user32.GetDpiForWindow(ctypes.c_void_p(hwnd)) / 96 or 1
+
+
+_DEFAULT_SCALE = _scale
+
+
+def _monitor_scale(x: int, y: int) -> float | None:
+    """Physical pixels per logical one on the monitor containing physical point (x, y)."""
+    if sys.platform != "win32":
+        return None
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        user32 = ctypes.WinDLL("user32", use_last_error=True)
+        shcore = ctypes.WinDLL("shcore", use_last_error=True)
+        user32.MonitorFromPoint.argtypes = [wintypes.POINT, wintypes.DWORD]
+        user32.MonitorFromPoint.restype = ctypes.c_void_p
+        shcore.GetDpiForMonitor.argtypes = [
+            ctypes.c_void_p, ctypes.c_int,
+            ctypes.POINTER(wintypes.UINT), ctypes.POINTER(wintypes.UINT),
+        ]
+        shcore.GetDpiForMonitor.restype = ctypes.c_long
+        with _per_monitor_dpi(user32):
+            monitor = user32.MonitorFromPoint(wintypes.POINT(int(x), int(y)), 2)  # MONITOR_DEFAULTTONEAREST
+        if not monitor:
+            return None
+        dpi_x, dpi_y = wintypes.UINT(), wintypes.UINT()
+        if shcore.GetDpiForMonitor(monitor, 0, ctypes.byref(dpi_x), ctypes.byref(dpi_y)) == 0 and dpi_x.value:
+            return dpi_x.value / 96.0
+    except (AttributeError, OSError):
+        pass
+    return None
+
+
+def _scale_for_region(window, x: int, y: int):
+    """Scale factor for the target monitor holding physical point (x, y), falling back to window DPI."""
+    if _scale is not _DEFAULT_SCALE:
+        return _scale(window)
+    if not window or not _hwnd(window):
+        return 1
+    return _monitor_scale(x, y) or _scale(window)
 
 
 def _shape(window, kind, perch=None):

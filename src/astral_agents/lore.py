@@ -353,8 +353,8 @@ def path_of(lore: Lore, name: str, progress: str) -> tuple[str, str]:
               and version_key(r.since) <= version_key(progress)]
     walked = [r for r in walked if r.target not in {f.path for f in entity.forms}] or walked
     # Same version twice (the Trailblazer): the one listed last is the one walked later.
-    latest = sorted(walked, key=lambda r: version_key(r.since))[-1] if walked else None
-    return entity.id, latest.target.removeprefix("path-") if latest else ""
+    chosen = sorted(walked, key=lambda r: version_key(r.since))[-1] if walked else None
+    return entity.id, chosen.target.removeprefix("path-") if chosen else ""
 
 
 def world_context(branch, *, actor=None, setting="", lore: Lore | None = None,
@@ -370,12 +370,17 @@ def world_context(branch, *, actor=None, setting="", lore: Lore | None = None,
     if not len(lore):
         return None
     progress = branch_progress(lore, branch, setting)
-    ordered: dict[str, Entity] = {}
-    if actor and (me := lore.find(actor)):
-        ordered[me.id] = me
-    for node in reversed(branch):  # newest first: the current scene matters most
-        for e in lore.link(node["content"] + "\n" + node.get("cast", "")):
-            ordered.setdefault(e.id, e)
-    known = [e for e in ordered.values() if e.known(progress)][:limit]
-    notes = [lore.note(e, progress, voice=e.name == actor or actor in e.aliases) for e in known]
+    known: dict[str, Entity] = {}
+    if actor and (me := lore.find(actor)) and me.known(progress):
+        known[me.id] = me
+    if len(known) < limit:
+        for node in reversed(branch):  # newest first: the current scene matters most
+            for e in lore.link(node["content"] + "\n" + node.get("cast", "")):
+                if e.known(progress) and e.id not in known:
+                    known[e.id] = e
+                    if len(known) >= limit:
+                        break
+            if len(known) >= limit:
+                break
+    notes = [lore.note(e, progress, voice=e.name == actor or actor in e.aliases) for e in known.values()]
     return {"progress": progress, "notes": notes} if notes else None

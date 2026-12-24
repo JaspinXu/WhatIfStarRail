@@ -152,8 +152,10 @@ def judge(client, model, context, output, attempts=2):
             {"role": "system", "content": JUDGE_PROMPT},
             {"role": "user", "content": f"{context}\n\n待评输出：\n{output}"},
         ])
-        raw = result.choices[0].message.content or ""
-        match = re.search(r"\{.*\}", raw, re.S)
+        choices = getattr(result, "choices", None) or []
+        raw = (choices[0].message.content or "") if choices and choices[0].message else ""
+        cleaned = companion.clean_reply(raw)
+        match = re.search(r"\{.*\}", cleaned, re.S)
         try:
             scores = json.loads(match.group(0)) if match else {}
             return {k: int(scores[k]) for k in ("character", "grounding", "craft")} | {

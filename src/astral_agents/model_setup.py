@@ -9,10 +9,12 @@ from __future__ import annotations
 
 import json
 import os
+import tempfile
 import time
 import urllib.request
 from pathlib import Path
 
+from astral_agents.companion import clean_reply
 from astral_agents.env import PROJECT_ROOT
 
 # Services a player in China can sign up for and reach directly, plus a free local one.
@@ -74,12 +76,14 @@ def ollama_models(timeout: float = 0.6) -> list[str] | None:
         return None
 
 
-def _client(base_url: str, key: str, timeout: float = 20):
+def _client(base_url: str, key: str, timeout: float = 20.0, connect: float = 10.0):
     try:
-        from openai import OpenAI
+        import openai
     except ImportError as exc:
         raise ValueError('未安装模型 SDK，请运行 pip install -e ".[llm]"。') from exc
-    return OpenAI(api_key=key or LOCAL_KEY, base_url=base_url or None, timeout=timeout, max_retries=0)
+    timeout_cls = getattr(openai, "Timeout", None)
+    bound = timeout_cls(timeout, connect=min(connect, timeout)) if timeout_cls is not None else timeout
+    return openai.OpenAI(api_key=key or LOCAL_KEY, base_url=base_url or None, timeout=bound, max_retries=0)
 
 
 def find_models(provider: str, key: str, base_url: str = "") -> tuple[list[str], str]:
@@ -91,7 +95,7 @@ def find_models(provider: str, key: str, base_url: str = "") -> tuple[list[str],
         raise ValueError("先粘贴这个服务的密钥。")
     if provider == "custom" and not base:
         raise ValueError("先填接口地址，例如 https://api.example.com/v1。")
-    with _client(base, key.strip(), timeout=12) as client:
+    with _client(base, key.strip(), timeout=12.0, connect=6.0) as client:
         models = sorted(chat_models([m.id for m in client.models.list()]))
     if not models:
         raise ValueError("这个服务没有返回可用的对话模型" + ("：先在 Ollama 的窗口里下载一个模型（比如 qwen3）。" if preset.get("local") else "。"))
@@ -103,14 +107,16 @@ def try_model(provider: str, key: str, model: str, base_url: str = "") -> tuple[
     so the token budget is generous; the reply asked for is a few characters."""
     base = endpoint(provider, base_url)
     started = time.perf_counter()
-    with _client(base, key.strip(), timeout=60) as client:
+    with _client(base, key.strip(), timeout=60.0, connect=10.0) as client:
         if not base and hasattr(client, "responses"):  # api.openai.com speaks the Responses API
-            text = client.responses.create(model=model, input="只回复：连接成功", max_output_tokens=400).output_text
+            raw = client.responses.create(model=model, input="只回复：连接成功", max_output_tokens=400).output_text
         else:
-            text = client.chat.completions.create(
+            response = client.chat.completions.create(
                 model=model, max_tokens=400,
-                messages=[{"role": "user", "content": "只回复：连接成功"}]).choices[0].message.content
-    return (text or "").strip()[:40], round((time.perf_counter() - started) * 1000)
+                messages=[{"role": "user", "content": "只回复：连接成功"}])
+            choices = getattr(response, "choices", None) or []
+            raw = choices[0].message.content if choices and choices[0].message else ""
+    return clean_reply(raw or "")[:40], round((time.perf_counter() - started) * 1000)
 
 
 def connect(store, provider: str, key: str, model: str = "", base_url: str = "", env_path: Path | None = None):
@@ -134,7 +140,11 @@ def connect(store, provider: str, key: str, model: str = "", base_url: str = "",
 def save_env(values: dict[str, str], path: Path | None = None) -> Path:
     """Set ``KEY=value`` lines in .env (and in this process), keeping every other line.
     An empty value removes the setting."""
+    for name, value in values.items():
+        if "\r" in name or "\n" in name or "\r" in value or "\n" in value:
+            raise ValueError("配置项不能包含换行符，请检查密钥或接口地址。")
     path = path or PROJECT_ROOT / ".env"
+    path.parent.mkdir(parents=True, exist_ok=True)
     lines = path.read_text(encoding="utf-8-sig").splitlines() if path.is_file() else [
         "# 星铁如果说的本机设置，由程序写入，也可以手动修改（不要提交到 Git）。"]
     done = set()
@@ -148,7 +158,19 @@ def save_env(values: dict[str, str], path: Path | None = None) -> Path:
             continue
         kept.append(line)
     kept += [f"{name}={value}" for name, value in values.items() if value and name not in done]
-    path.write_text("\n".join(kept) + "\n", encoding="utf-8")
+    content = "\n".join(kept) + "\n"
+    temp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=path.parent, prefix=".env.", suffix=".tmp", delete=False,
+        ) as handle:
+            temp_path = Path(handle.name)
+            handle.write(content)
+        os.replace(temp_path, path)
+    except BaseException:
+        if temp_path is not None:
+            temp_path.unlink(missing_ok=True)
+        raise
     for name, value in values.items():
         if value:
             os.environ[name] = value

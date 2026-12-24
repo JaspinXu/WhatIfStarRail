@@ -148,13 +148,15 @@ def pick(layout, results, icons, frame, pointer=None):
     return Choice(tuple(normalize_line(option.text) for option in options), index)
 
 
-def screen_of(region):
+def screen_of(region, shooter=None):
     """The monitor showing the middle of the subtitle region (the game's screen)."""
-    import mss
+    from astral_agents.subtitles import screen
 
-    factory = getattr(mss, "MSS", None) or mss.mss
-    with factory() as screen:
-        monitors = screen.monitors[1:] or screen.monitors
+    if shooter is not None:
+        monitors = shooter.monitors[1:] or shooter.monitors
+    else:
+        with screen() as one:
+            monitors = one.monitors[1:] or one.monitors
     x, y = region["left"] + region["width"] / 2, region["top"] + region["height"] / 2
     return next((m for m in monitors if m["left"] <= x < m["left"] + m["width"]
                  and m["top"] <= y < m["top"] + m["height"]), monitors[0])
@@ -163,12 +165,15 @@ def screen_of(region):
 class ScreenChoices:
     """The real screen: grabs the choice region, reads it, and asks where the pointer is."""
 
-    def __init__(self, region, engine, screen=None):
+    def __init__(self, region, engine, screen=None, grab_region=None):
         # The game's own view when it is known (a window), else the monitor it is on.
         self.layout = Layout(screen or screen_of(region))
         self._engine = engine
+        self._grab = grab_region
 
     def grab(self):
+        if self._grab is not None:
+            return self._grab(self.layout.region)
         from astral_agents.subtitles import grab
 
         return grab(self.layout.region)

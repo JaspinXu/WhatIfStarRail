@@ -240,3 +240,13 @@ def test_cli_reports_llm_fallback_counts(tmp_path: Path, monkeypatch) -> None:
     assert result.exit_code == 0, result.output
     assert "回退离线策略 4" in result.output
     assert "模型调用失败×4" in result.output
+
+
+def test_cli_log_name_sanitizes_command():
+    from astral_agents.cli import _log_name
+
+    assert _log_name(["whatifstarrail"]) == "whatifstarrail.log"
+    assert _log_name(["whatifstarrail", "overlay"]) == "whatifstarrail.log"
+    assert _log_name(["whatifstarrail", "tray", "--open"]) == "whatifstarrail-tray.log"
+    assert _log_name(["whatifstarrail", "../evil:cmd?"]) == "whatifstarrail-evilcmd.log"
+    assert _log_name(["whatifstarrail", "../../"]) == "whatifstarrail.log"

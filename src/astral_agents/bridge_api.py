@@ -19,6 +19,12 @@ def create_app(database: Path | None = None, token: str | None = None):
     store = StoryStore(database or companion_database())
     bearer = HTTPBearer(auto_error=False)
 
+    def _valid_token(header: str | None) -> bool:
+        if not header:
+            return False
+        scheme, _, creds = header.partition(" ")
+        return scheme.lower() == "bearer" and hmac.compare_digest(creds.strip().encode(), secret.encode())
+
     def authenticate(credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]):
         if not credentials or not hmac.compare_digest(credentials.credentials.encode(), secret.encode()):
             raise HTTPException(401, "Invalid bridge token", headers={"WWW-Authenticate": "Bearer"})
@@ -27,9 +33,15 @@ def create_app(database: Path | None = None, token: str | None = None):
 
     @app.middleware("http")
     async def limit_body(request, call_next):
-        # Bound streamed bodies as well as requests with Content-Length.
+        # Reject unauthenticated requests before buffering large bodies, and bound streamed bodies.
         from starlette.responses import JSONResponse
         if request.method in {"POST", "PUT", "PATCH"}:
+            if not _valid_token(request.headers.get("authorization")):
+                return JSONResponse(
+                    {"detail": "Invalid bridge token"},
+                    status_code=401,
+                    headers={"WWW-Authenticate": "Bearer"},
+                )
             body = bytearray()
             async for chunk in request.stream():
                 body.extend(chunk)
@@ -44,8 +56,20 @@ def create_app(database: Path | None = None, token: str | None = None):
 
     @app.get("/v1/nodes")
     def nodes(q: str = "", offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=200)):
-        found = [n for n in store.nodes() if q.casefold() in (n["title"] + n["content"] + n["cast"]).casefold()]
-        return {"total": len(found), "items": found[offset:offset + limit]}
+        needle = q.strip()
+        with store.connect() as db:
+            if needle:
+                escaped = needle.lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+                where = ' WHERE lower(title || content || "cast") LIKE ? ESCAPE \'\\\''
+                params: tuple = (f"%{escaped}%",)
+            else:
+                where, params = "", ()
+            total = db.execute(f"SELECT COUNT(*) FROM story_nodes{where}", params).fetchone()[0]
+            items = [dict(r) for r in db.execute(
+                f"SELECT * FROM story_nodes{where} ORDER BY rowid LIMIT ? OFFSET ?",
+                (*params, limit, offset),
+            )]
+        return {"total": total, "items": items}
 
     @app.post("/v1/nodes", status_code=201)
     def add_node(draft: NodeDraft):

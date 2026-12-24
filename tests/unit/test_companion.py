@@ -469,6 +469,71 @@ def test_a_recap_that_fails_is_not_asked_for_again_on_every_line(tmp_path, monke
     assert len(calls) == 1
     answers["text"] = "前情"
     monkeypatch.setattr(companion, "_recap_rests", {})  # ten minutes later
+    store.save_setting("recap_error", "上次失败")
     line()
     line()
     assert len(calls) == 2 and companion.context_window(store, store.lineage(node))[0] == "前情"
+    assert store.setting("recap_error") == ""
+
+
+def test_describe_error_hides_english_bad_request_and_value_errors():
+    from astral_agents.companion import describe_error
+
+    BadRequestError = type("BadRequestError", (Exception,), {"message": "invalid_request_error: bad param"})
+    msg = describe_error(BadRequestError("invalid_request_error"))
+    assert "400" in msg and "invalid_request_error" not in msg
+    en_val = describe_error(ValueError("Expecting value: line 1 column 1"))
+    assert "Expecting value" not in en_val and "再试一次" in en_val
+    assert describe_error(ValueError("父节点不存在")) == "父节点不存在"
+
+
+def test_group_members_prefers_longer_names_and_sentence_start_single_chars():
+    from astral_agents.companion import group_members
+
+    branch = [
+        {"id": "1", "kind": "capture", "cast": "丹恒，丹恒·饮月，三月七，刃", "content": "丹恒\n小心前面。"},
+    ]
+    # Single-char name "刃" inside a normal word should not be treated as addressing 刃.
+    assert group_members(branch, "刀刃很锋利，大家小心", size=3)[0] != "刃"
+    # Single-char name at the start does count.
+    assert group_members(branch, "刃，你也说说看", size=3)[0] == "刃"
+    # Longer name wins over substring ("丹恒·饮月" should not also match "丹恒").
+    assert group_members(branch, "丹恒·饮月和三月七怎么看？", size=2) == ["丹恒·饮月", "三月七"]
+
+
+def test_format_premise_and_check_connection_clean_think(tmp_path, monkeypatch):
+    import sys
+    from types import SimpleNamespace
+
+    from astral_agents import companion
+
+    assert companion.format_premise("丹恒留下") == "如果：丹恒留下"
+    assert companion.format_premise("如果丹恒留下") == "如果丹恒留下"
+
+    captured = {}
+
+    class Timeout:
+        def __init__(self, total, connect=None):
+            captured["timeout"] = (total, connect)
+
+    class Client:
+        def __init__(self, **kwargs):
+            captured["kwargs"] = kwargs
+            self.chat = SimpleNamespace(completions=SimpleNamespace(
+                create=lambda **kw: SimpleNamespace(
+                    choices=[SimpleNamespace(message=SimpleNamespace(content="<think>思考</think>连接成功"))])))
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    monkeypatch.setitem(sys.modules, "openai", SimpleNamespace(OpenAI=Client, Timeout=Timeout))
+    monkeypatch.setenv("OPENAI_API_KEY", "test-only")
+    monkeypatch.setenv("ASTRAL_OPENAI_MODEL", "reasoner")
+    monkeypatch.setenv("OPENAI_BASE_URL", "http://127.0.0.1:11434/v1")
+    store = StoryStore(tmp_path / "conn.sqlite")
+    text, _ms = companion.check_connection(store)
+    assert text == "连接成功"
+    assert captured["timeout"] == (60.0, 10.0)

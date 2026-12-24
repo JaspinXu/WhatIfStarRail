@@ -109,3 +109,24 @@ def test_the_menu_shows_the_update_only_when_there_is_one(tmp_path):
     assert popup.checked
     helper.toggle_popup()
     assert not popup.checked and tray.load_settings(tmp_path / "tray.json")["popup"] is False
+
+
+def test_tray_reads_configured_game_processes_and_handles_autostart_oserror(tmp_path, monkeypatch):
+    import threading
+
+    from astral_agents.companion import StoryStore
+    from astral_agents.companion_models import CaptureProfile
+
+    db = tmp_path / "companion.sqlite"
+    StoryStore(db).save_setting("capture_profile", CaptureProfile(game_process="StarRail.exe，云·星穹铁道.exe").model_dump())
+    helper = tray.Tray(settings_path=tmp_path / "tray.json", database=db)
+    assert helper._game_processes() == ["StarRail.exe", "云·星穹铁道.exe"]
+
+    monkeypatch.setattr(tray, "autostart_enabled", lambda: False)
+    monkeypatch.setattr(tray, "set_autostart", lambda on: (_ for _ in ()).throw(OSError("denied")))
+    helper.toggle_autostart()  # swallows OSError instead of crashing the menu callback
+
+    done = threading.Event()
+    monkeypatch.setattr(tray, "latest_release", lambda: done.set() or "v99.1.0")
+    assert helper._check_update_async(now=1_000_000) is True
+    assert done.wait(5)

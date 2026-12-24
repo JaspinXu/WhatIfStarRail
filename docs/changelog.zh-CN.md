@@ -1,5 +1,16 @@
 # 版本记录
 
+## 未发布
+
+全面稳定性、性能与体验优化：
+
+- **模拟页与工作室体验**：修复多人物模拟页「研究说明」白底浅白字；抽取公共 `format_premise()` 供工作室与悬浮助手共用，工作室「如果」面板写入前校验在场人物并去重「如果」前缀，跨屏对话展示分支历史，Graphviz DOT 节点标签统一转义，故事库备份与打开目录增加 `OSError` 友好提示；工作室与模拟页导出按钮延迟生成、模拟页缓存全量回放校验、连接模型后即时刷新侧栏状态。
+- **故事库与生成核心**：`StoryStore.backup()` 改为先备份到同目录临时文件再 `os.replace()` 原子替换（失败不留半成品、不误删旧备份）；`StoryStore.connect()` 启用 `PRAGMA synchronous=NORMAL`；`StoryStore.export()` 与 `build_recaps()` 消除 N+1 查库；`refresh_recaps()` 成功后清空陈旧的 `recap_error`；`group_members()` 对齐 `app.js` 的长名优先与句首单字名规则；`describe_error()` 对 400 和英文 `ValueError` 不再向玩家暴露英文原文（仅写日志）；`check_connection()` 与 `_client()` 补齐 `<think>` 剥离、空 `choices` 保护与 `openai.Timeout(60.0, connect=10.0)` 短连接超时。
+- **采集与屏幕探测**：修复 `CaptureService` 中 `_fuller` 与 `committer.half()` 的跨线程无锁竞态；采样线程复用单个 `mss` 实例（失败重建、退出释放），`choices.py` 统一走 `subtitles.screen()`；`screen_owner.py` 抽取 `_per_monitor_dpi()` 复用到 `pointer()`、`game_window()` 和 `_windows_region_owners()`，并缓存 Win32 原型与进程名快照。
+- **内存与轮询优化**：`subtitles.shared_ocr_engine()` 让采集服务与悬浮助手读画面共享同一套 RapidOCR 实例（加锁串行），节省约 100 MB 内存；`OverlayApi.snapshot()` 合并为单次 SQLite 连接读取并节流 `remote_owner()`；`lore.world_context()` 凑满实体数后提前停止扫描；统一 `openai.Timeout` 短连接超时。
+- **悬浮助手与托盘**：`OverlayApi._emit()` 增加关闭保护与异常捕获，`app.js` 的 `stepAside()` 配模型时不自动收起、`renderCast()` 跳过无变化重建、`setupOrb()` 拖拽收尾取消残留帧并提交末次位移、流式错误气泡增加「重试」按钮；`_subtitle_region()` 按目标显示器 DPI（`MonitorFromPoint` + `GetDpiForMonitor`）换算坐标；托盘读取 `capture_profile.game_process`、异步查更新、退出释放互斥量、自启菜单捕获 `OSError`。
+- **安全与收口**：`install.cmd` / `install.ps1` 改用环境变量 `WHATIF_SCRIPT` 传脚本路径，卸载清理自启项改为大小写不敏感匹配；`model_setup.save_env()` 拒绝换行符并原子替换写入；`try_model()`、`policies.parse_decision_text()`、`companion_eval.judge()` 统一剥离 `<think>` 块并保护空 `choices`；Bridge API 下推分页到 SQL 且未认证 POST 尽早 401；CLI `capture-replay --out` 自动建父目录并清洗日志命令名；`scripts/avatars.py` 用 `urlparse` 取扩展名并规范关闭图片句柄。
+
 ## v0.14.1 · 2026-12-24 · 更新不丢故事
 
 一轮全面审查，只修缺陷，不加功能。每条都先写了会失败的测试（安装器在仓库外实跑）。

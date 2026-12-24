@@ -13,11 +13,104 @@ Elsewhere, or if any call fails, the answer is "unknown" and capture proceeds.
 from __future__ import annotations
 
 import sys
+import threading
+import time
 from collections.abc import Callable, Iterable
+from contextlib import contextmanager
 
 DEFAULT_GAME_PROCESS = "StarRail.exe"
 
 Region = dict[str, int]
+_PROC_CACHE_TTL = 2.0
+_WIN32_LOCK = threading.Lock()
+_WIN32 = None
+_PROC_LOCK = threading.Lock()
+_PROC_CACHE: tuple[float, dict[int, str]] = (0.0, {})
+
+
+def _win32():
+    """Lazily bind Win32 DLL handles and function prototypes once per process."""
+    global _WIN32
+    if _WIN32 is not None:
+        return _WIN32
+    with _WIN32_LOCK:
+        if _WIN32 is not None:
+            return _WIN32
+        import ctypes
+        from ctypes import wintypes as w
+
+        class PROCESSENTRY32W(ctypes.Structure):
+            _fields_ = [("dwSize", w.DWORD), ("cntUsage", w.DWORD), ("th32ProcessID", w.DWORD),
+                        ("th32DefaultHeapID", ctypes.c_size_t), ("th32ModuleID", w.DWORD),
+                        ("cntThreads", w.DWORD), ("th32ParentProcessID", w.DWORD),
+                        ("pcPriClassBase", ctypes.c_long), ("dwFlags", w.DWORD),
+                        ("szExeFile", ctypes.c_wchar * 260)]
+
+        user32 = ctypes.WinDLL("user32", use_last_error=True)
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        dwmapi = ctypes.WinDLL("dwmapi")
+
+        user32.GetCursorPos.argtypes = [ctypes.POINTER(w.POINT)]
+        user32.GetCursorPos.restype = w.BOOL
+        user32.WindowFromPoint.argtypes = [w.POINT]
+        user32.WindowFromPoint.restype = w.HWND
+        user32.GetAncestor.argtypes = [w.HWND, ctypes.c_uint]
+        user32.GetAncestor.restype = w.HWND
+        user32.GetWindowThreadProcessId.argtypes = [w.HWND, ctypes.POINTER(w.DWORD)]
+        user32.GetWindowThreadProcessId.restype = w.DWORD
+        user32.GetWindow.argtypes = [w.HWND, ctypes.c_uint]
+        user32.GetWindow.restype = w.HWND
+        user32.IsWindowVisible.argtypes = [w.HWND]
+        user32.IsWindowVisible.restype = w.BOOL
+        user32.IsIconic.argtypes = [w.HWND]
+        user32.IsIconic.restype = w.BOOL
+        user32.GetClientRect.argtypes = [w.HWND, ctypes.POINTER(w.RECT)]
+        user32.GetClientRect.restype = w.BOOL
+        user32.ClientToScreen.argtypes = [w.HWND, ctypes.POINTER(w.POINT)]
+        user32.ClientToScreen.restype = w.BOOL
+        user32.GetWindowRect.argtypes = [w.HWND, ctypes.POINTER(w.RECT)]
+        user32.GetWindowRect.restype = w.BOOL
+        user32.GetWindowDisplayAffinity.argtypes = [w.HWND, ctypes.POINTER(w.DWORD)]
+        user32.GetWindowDisplayAffinity.restype = w.BOOL
+        user32.GetWindowLongW.argtypes = [w.HWND, ctypes.c_int]
+        user32.GetWindowLongW.restype = ctypes.c_long
+        set_context = getattr(user32, "SetThreadDpiAwarenessContext", None)
+        if set_context is not None:
+            set_context.argtypes = [ctypes.c_void_p]
+            set_context.restype = ctypes.c_void_p
+
+        kernel32.CreateToolhelp32Snapshot.argtypes = [w.DWORD, w.DWORD]
+        kernel32.CreateToolhelp32Snapshot.restype = w.HANDLE
+        kernel32.Process32FirstW.argtypes = [w.HANDLE, ctypes.POINTER(PROCESSENTRY32W)]
+        kernel32.Process32FirstW.restype = w.BOOL
+        kernel32.Process32NextW.argtypes = [w.HANDLE, ctypes.POINTER(PROCESSENTRY32W)]
+        kernel32.Process32NextW.restype = w.BOOL
+        kernel32.CloseHandle.argtypes = [w.HANDLE]
+        kernel32.CloseHandle.restype = w.BOOL
+
+        dwmapi.DwmGetWindowAttribute.argtypes = [w.HWND, w.DWORD, ctypes.c_void_p, w.DWORD]
+        dwmapi.DwmGetWindowAttribute.restype = ctypes.c_long
+
+        _WIN32 = (user32, kernel32, dwmapi, PROCESSENTRY32W)
+        return _WIN32
+
+
+@contextmanager
+def _per_monitor_dpi(user32=None):
+    """Read coordinates in physical pixels (matching mss) on 125%/150% displays."""
+    if sys.platform != "win32":
+        yield
+        return
+    import ctypes
+
+    user32 = user32 or _win32()[0]
+    set_context = getattr(user32, "SetThreadDpiAwarenessContext", None)
+    previous = set_context(ctypes.c_void_p(-4)) if set_context is not None else None  # PER_MONITOR_AWARE_V2
+    try:
+        yield
+    finally:
+        if previous:
+            set_context(previous)
 
 
 # Fractions of the region probed: a 5 x 3 grid that reaches close to the edges. Five
@@ -63,9 +156,11 @@ def pointer() -> tuple[int, int] | None:
         import ctypes
         from ctypes import wintypes
 
+        user32 = _win32()[0]
         point = wintypes.POINT()
-        if ctypes.windll.user32.GetCursorPos(ctypes.byref(point)):
-            return point.x, point.y
+        with _per_monitor_dpi(user32):
+            if user32.GetCursorPos(ctypes.byref(point)):
+                return point.x, point.y
     except (AttributeError, OSError):
         pass
     return None
@@ -140,37 +235,24 @@ def running(programs: Iterable[str]) -> bool:
     if sys.platform != "win32" or not wanted:
         return False
     try:
-        import ctypes
-        from ctypes import wintypes as w
-
-        names = _process_names(ctypes.WinDLL("kernel32", use_last_error=True), w).values()
+        _, kernel32, _, entry_cls = _win32()
+        names = _process_names(kernel32, entry_cls).values()
         return any(name.casefold() in wanted for name in names)
     except Exception:  # pragma: no cover - defensive: a failed lookup means "not running"
         return False
 
 
-def _process_names(kernel32, w) -> dict[int, str]:
+def _process_names(kernel32, entry_cls) -> dict[int, str]:
     import ctypes
+    from ctypes import wintypes as w
 
-    class PROCESSENTRY32W(ctypes.Structure):
-        _fields_ = [("dwSize", w.DWORD), ("cntUsage", w.DWORD), ("th32ProcessID", w.DWORD),
-                    ("th32DefaultHeapID", ctypes.c_size_t), ("th32ModuleID", w.DWORD),
-                    ("cntThreads", w.DWORD), ("th32ParentProcessID", w.DWORD),
-                    ("pcPriClassBase", ctypes.c_long), ("dwFlags", w.DWORD),
-                    ("szExeFile", ctypes.c_wchar * 260)]
-
-    kernel32.CreateToolhelp32Snapshot.argtypes = [w.DWORD, w.DWORD]
-    kernel32.CreateToolhelp32Snapshot.restype = w.HANDLE
-    kernel32.Process32FirstW.argtypes = [w.HANDLE, ctypes.POINTER(PROCESSENTRY32W)]
-    kernel32.Process32NextW.argtypes = [w.HANDLE, ctypes.POINTER(PROCESSENTRY32W)]
-    kernel32.CloseHandle.argtypes = [w.HANDLE]
     names: dict[int, str] = {}
     snapshot = kernel32.CreateToolhelp32Snapshot(0x2, 0)  # TH32CS_SNAPPROCESS
     if snapshot in (None, w.HANDLE(-1).value):
         return names
     try:
-        entry = PROCESSENTRY32W()
-        entry.dwSize = ctypes.sizeof(PROCESSENTRY32W)
+        entry = entry_cls()
+        entry.dwSize = ctypes.sizeof(entry_cls)
         more = kernel32.Process32FirstW(snapshot, ctypes.byref(entry))
         while more:
             names[entry.th32ProcessID] = entry.szExeFile
@@ -180,21 +262,29 @@ def _process_names(kernel32, w) -> dict[int, str]:
     return names
 
 
+def _cached_process_names(pids: Iterable[int] | None = None, *, max_age: float = _PROC_CACHE_TTL) -> dict[int, str]:
+    """pid -> exe name, refreshing the Toolhelp snapshot only on an unknown pid or after ``max_age`` s."""
+    global _PROC_CACHE
+    now = time.monotonic()
+    wanted = tuple(pids) if pids is not None else None
+    with _PROC_LOCK:
+        cached_at, cached = _PROC_CACHE
+        if wanted is not None and now - cached_at < max_age and all(pid in cached for pid in wanted):
+            return cached
+        _, kernel32, _, entry_cls = _win32()
+        fresh = _process_names(kernel32, entry_cls)
+        _PROC_CACHE = (now, fresh)
+        return fresh
+
+
 def _windows_game_window(wanted: set[str]) -> Region | None:
     import ctypes
     from ctypes import wintypes as w
 
-    user32 = ctypes.WinDLL("user32", use_last_error=True)
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    pids = {pid for pid, name in _process_names(kernel32, w).items() if name.casefold() in wanted}
+    user32, _, _, _ = _win32()
+    pids = {pid for pid, name in _cached_process_names().items() if name.casefold() in wanted}
     if not pids:
         return None
-    user32.GetWindowThreadProcessId.argtypes = [w.HWND, ctypes.POINTER(w.DWORD)]
-    user32.GetWindowThreadProcessId.restype = w.DWORD
-    user32.IsWindowVisible.argtypes = [w.HWND]
-    user32.IsIconic.argtypes = [w.HWND]
-    user32.GetClientRect.argtypes = [w.HWND, ctypes.POINTER(w.RECT)]
-    user32.ClientToScreen.argtypes = [w.HWND, ctypes.POINTER(w.POINT)]
     found: list[Region] = []
 
     @ctypes.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
@@ -208,17 +298,8 @@ def _windows_game_window(wanted: set[str]) -> Region | None:
         return True
 
     # Capture regions are physical pixels (as mss uses them): read the rectangles the same way.
-    set_context = getattr(user32, "SetThreadDpiAwarenessContext", None)
-    previous = None
-    if set_context is not None:
-        set_context.argtypes = [ctypes.c_void_p]
-        set_context.restype = ctypes.c_void_p
-        previous = set_context(ctypes.c_void_p(-4))  # PER_MONITOR_AWARE_V2
-    try:
+    with _per_monitor_dpi(user32):
         user32.EnumWindows(visit, 0)
-    finally:
-        if previous:
-            set_context(previous)
     # Launch splash and helper windows are small; the game view is the big one.
     found = [r for r in found if r["width"] >= 640 and r["height"] >= 360]
     return max(found, key=lambda r: r["width"] * r["height"]) if found else None
@@ -235,30 +316,11 @@ def _windows_region_owners(region: Region) -> list[str] | None:
     import ctypes
     from ctypes import wintypes as w
 
-    user32 = ctypes.WinDLL("user32", use_last_error=True)
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-
-    user32.WindowFromPoint.argtypes = [w.POINT]
-    user32.WindowFromPoint.restype = w.HWND
-    user32.GetAncestor.argtypes = [w.HWND, ctypes.c_uint]
-    user32.GetAncestor.restype = w.HWND
-    user32.GetWindowThreadProcessId.argtypes = [w.HWND, ctypes.POINTER(w.DWORD)]
-    user32.GetWindowThreadProcessId.restype = w.DWORD
-    user32.GetWindow.argtypes = [w.HWND, ctypes.c_uint]
-    user32.GetWindow.restype = w.HWND
-    user32.IsWindowVisible.argtypes = [w.HWND]
-    user32.IsIconic.argtypes = [w.HWND]
-    user32.GetWindowRect.argtypes = [w.HWND, ctypes.POINTER(w.RECT)]
-    user32.GetWindowDisplayAffinity.argtypes = [w.HWND, ctypes.POINTER(w.DWORD)]
-    dwmapi = ctypes.WinDLL("dwmapi")
-    dwmapi.DwmGetWindowAttribute.argtypes = [w.HWND, w.DWORD, ctypes.c_void_p, w.DWORD]
+    user32, _, dwmapi, _ = _win32()
 
     def invisible_to_capture(hwnd):
         affinity = w.DWORD()
         return bool(user32.GetWindowDisplayAffinity(hwnd, ctypes.byref(affinity))) and affinity.value == 0x11
-
-    user32.GetWindowLongW.argtypes = [w.HWND, ctypes.c_int]
-    user32.GetWindowLongW.restype = ctypes.c_long
 
     def shows_at(hwnd, x, y):
         if click_through(user32.GetWindowLongW(hwnd, -20)):  # GWL_EXSTYLE
@@ -281,13 +343,7 @@ def _windows_region_owners(region: Region) -> list[str] | None:
                 root = user32.GetWindow(root, 2)
         return None
     # Region coordinates are physical pixels (as mss uses them); read the points the same way.
-    set_context = getattr(user32, "SetThreadDpiAwarenessContext", None)
-    previous = None
-    if set_context is not None:
-        set_context.argtypes = [ctypes.c_void_p]
-        set_context.restype = ctypes.c_void_p
-        previous = set_context(ctypes.c_void_p(-4))  # PER_MONITOR_AWARE_V2
-    try:
+    with _per_monitor_dpi(user32):
         pids = []
         for x, y in probe_points(region):
             root = visible_root(x, y)
@@ -296,12 +352,9 @@ def _windows_region_owners(region: Region) -> list[str] | None:
             pid = w.DWORD()
             user32.GetWindowThreadProcessId(root, ctypes.byref(pid))
             pids.append(pid.value)
-    finally:
-        if previous:
-            set_context(previous)
     if not pids:
         return None
 
-    names = _process_names(kernel32, w)
+    names = _cached_process_names(pids)
     found = [names[pid] for pid in pids if pid in names]
     return found or None

@@ -1,6 +1,7 @@
 """A process-owned capture worker: browser reruns only observe its status."""
 from __future__ import annotations
 
+import contextlib
 import os
 import queue
 import sys
@@ -30,8 +31,9 @@ from astral_agents.subtitles import (
     extends,
     grab,
     layout,
-    ocr_engine,
     read_subtitle,
+    screen,
+    shared_ocr_engine,
     spoken,
     words_mask,
 )
@@ -260,13 +262,30 @@ class CaptureService:
         failed = []
         frames = queue.Queue(maxsize=BACKLOG)
         reader = None
+        shooter_box = [None]
+
+        def close_shooter():
+            s, shooter_box[0] = shooter_box[0], None
+            if s is not None:
+                with contextlib.suppress(Exception):
+                    s.close()
+
+        def grab_region(box):
+            if shooter_box[0] is None:
+                shooter_box[0] = screen()
+            try:
+                return grab(box, shooter_box[0])
+            except Exception:
+                close_shooter()
+                raise
+
         try:
             # Do not duplicate the last visible subtitle after pausing/restarting.
             previous = self.store.setting("capture_last", {})
             committer = LineCommitter(previous.get("text", "") if previous.get("timeline") == timeline else "",
                                       speakers=profile.cast.split("，"), people=_people())
             gate = FrameGate()
-            engine = None if self._read else ocr_engine()
+            engine = None if self._read else shared_ocr_engine()
             if self._read:
                 read = self._read
             else:
@@ -277,11 +296,11 @@ class CaptureService:
                 """What depends on where the subtitles are: the grab and the options' layout."""
                 choices = self._choices
                 if choices is None and profile.choices and not self._grab and region:
-                    choices = ScreenChoices(region, engine, window)
+                    choices = ScreenChoices(region, engine, window, grab_region=grab_region)
                 below = self._grab_caption
                 if window and not self._grab:
-                    below = below or (lambda: grab(caption_region(window)))
-                return ((self._grab or (lambda: grab(region))), below, choices,
+                    below = below or (lambda: grab_region(caption_region(window)))
+                return ((self._grab or (lambda: grab_region(region))), below, choices,
                         ChoiceWatch(choices.layout) if choices else None)
 
             region, window = self.where(profile)
@@ -308,7 +327,9 @@ class CaptureService:
                         region, window = found, found_window
                         grab_frame, below, choices, watch = bind(region, window)
                         gate.reset()
-                        last = self._fuller = None
+                        last = None
+                        with self._lock:
+                            self._fuller = None
                 if region is None:  # the game is not open (or minimised) yet
                     with self._lock:
                         if self._stop.is_set():
@@ -328,9 +349,10 @@ class CaptureService:
                                         region=region)
                     if blocker:
                         self._note_dialogue(None, started)
+                        self._fuller = None
                 if blocker:
                     gate.reset()
-                    last = self._fuller = None
+                    last = None
                     failing = choices_failing = None  # "keeps failing" counts only while capture runs
                     if watch:
                         watch.reset()
@@ -358,10 +380,11 @@ class CaptureService:
                 if decision == "glimpse" and self._ruled is not None and spoken(last[0]) < UNRULED:
                     decision = None  # running about, not clicking through lines (see RULED)
                 fuller = None
-                if gate.fuller:
-                    self._fuller = (*shown, serial)
-                elif decision:  # that line is gone, or this frame takes over from it
-                    fuller, self._fuller = self._fuller if decision != "refresh" else None, None
+                with self._lock:
+                    if gate.fuller:
+                        self._fuller = (*shown, serial)
+                    elif decision:  # that line is gone, or this frame takes over from it
+                        fuller, self._fuller = self._fuller if decision != "refresh" else None, None
                 if decision == "glimpse":  # the previous sample's line is gone: read that sample
                     decision, (frame, mask, seen) = "read", last
                 if decision == "refresh":
@@ -400,11 +423,12 @@ class CaptureService:
         except Exception as exc:
             failed.append(exc)
         finally:
+            close_shooter()
             self._stop.set()
             if reader:
                 reader.join()
             with self._lock:
-                self._live = self._ruled = None
+                self._live = self._ruled = self._fuller = None
                 self._status["dialogue"] = False
                 try:
                     # The line on screen when Stop was pressed (or before a failure) was read: keep it.
@@ -487,10 +511,11 @@ class CaptureService:
         """What to read once more before a line that stops mid-sentence is saved: the last two or
         three characters change too few pixels to be offered as "maybe" ("冒充「" was saved while
         "冒充「神明」。" stood there for five seconds, second live playtest)."""
-        fuller = self._fuller
-        if not fuller or not committer.half(now) or unsettled["serial"] != fuller[3]:
-            return None
-        self._fuller = None
+        with self._lock:
+            fuller = self._fuller
+            if not fuller or not committer.half(now) or unsettled["serial"] != fuller[3]:
+                return None
+            self._fuller = None
         unsettled["left"] = max(1, unsettled["left"])
         return ("maybe", *fuller)
 

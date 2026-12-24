@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import contextlib
 import json
+import re
+import sqlite3
 import subprocess
 import sys
 import threading
@@ -22,10 +24,11 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from astral_agents import __version__
-from astral_agents.env import PROJECT_ROOT
+from astral_agents.env import PROJECT_ROOT, companion_database
 from astral_agents.screen_owner import DEFAULT_GAME_PROCESS, running
 
 POLL = 2.0
+GAME_PROCESS_TTL = 10.0
 OVERLAY_TITLE = "星铁如果说 · 悬浮助手"
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 RUN_NAME = "WhatIfStarRail"
@@ -175,15 +178,54 @@ def _first_instance(name=MUTEX):
 
 # ------------------------------------------------------------------ the tray itself
 
+def _configured_games(database: Path, fallback: str) -> list[str]:
+    """Read capture_profile.game_process directly from SQLite without importing heavy modules."""
+    if not database.is_file():
+        return [fallback]
+    db = None
+    try:
+        db = sqlite3.connect(database, timeout=2)
+        row = db.execute("SELECT value FROM companion_settings WHERE key='capture_profile'").fetchone()
+        if row:
+            profile = json.loads(row[0])
+            raw = profile.get("game_process") if isinstance(profile, dict) else ""
+            if isinstance(raw, str):
+                names = [p.strip() for p in re.split(r"[,，、;；\n]+", raw) if p.strip()]
+                if names:
+                    return names
+    except (sqlite3.Error, OSError, ValueError):
+        pass
+    finally:
+        if db is not None:
+            db.close()
+    return [fallback]
+
+
 class Tray:
-    def __init__(self, game=DEFAULT_GAME_PROCESS, settings_path: Path = SETTINGS):
+    def __init__(self, game=DEFAULT_GAME_PROCESS, settings_path: Path = SETTINGS, database: Path | None = None):
         self.game = game
         self.settings_path = settings_path
+        self.database = database
         self.settings = load_settings(settings_path)
         self.watch = Watch()
         self.child: subprocess.Popen | None = None
         self.stop = threading.Event()
         self.icon = None
+        self._games_cache: tuple[float, list[str]] = (0.0, [game])
+        self._update_lock = threading.Lock()
+        self._updating = False
+
+    def _game_processes(self) -> list[str]:
+        if self.game != DEFAULT_GAME_PROCESS and self.database is None:
+            return [self.game]
+        now = time.monotonic()
+        cached_at, cached = self._games_cache
+        if cached_at and now - cached_at < GAME_PROCESS_TTL:
+            return cached
+        db_path = self.database if self.database is not None else companion_database()
+        names = _configured_games(db_path, self.game)
+        self._games_cache = (now, names)
+        return names
 
     @property
     def popup(self) -> bool:
@@ -209,18 +251,40 @@ class Tray:
         if now - self.settings.get("checked_at", 0) < CHECK_EVERY:
             return
         latest = latest_release()
-        self.settings["checked_at"] = now
-        if latest:
-            self.settings["latest"] = latest
-        save_settings(self.settings, self.settings_path)
-        if self.update and self.settings.get("told") != self.update and self.icon is not None:
-            self.settings["told"] = self.update
+        with self._update_lock:
+            self.settings["checked_at"] = now
+            if latest:
+                self.settings["latest"] = latest
             save_settings(self.settings, self.settings_path)
+            should_notify = bool(self.update and self.settings.get("told") != self.update and self.icon is not None)
+            if should_notify:
+                self.settings["told"] = self.update
+                save_settings(self.settings, self.settings_path)
+        if should_notify:
             with contextlib.suppress(Exception):
                 self.icon.notify(f"右键托盘图标，选「更新到 {self.update}」。故事和模型设置会保留。",
                                  f"星铁如果说有新版本 {self.update}")
             with contextlib.suppress(Exception):
                 self.icon.update_menu()
+
+    def _check_update_async(self, now=None):
+        now = time.time() if now is None else now
+        if now - self.settings.get("checked_at", 0) < CHECK_EVERY:
+            return False
+        with self._update_lock:
+            if self._updating:
+                return False
+            self._updating = True
+
+        def run():
+            try:
+                self.check_update(now=now)
+            finally:
+                with self._update_lock:
+                    self._updating = False
+
+        threading.Thread(target=run, name="tray-update", daemon=True).start()
+        return True
 
     def run_update(self, *_):
         if UPDATER.is_file():  # a console window the player can watch; it closes this tray first
@@ -231,7 +295,7 @@ class Tray:
             webbrowser.open(RELEASE_PAGE)
 
     def tick(self):
-        if self.watch.step(running([self.game]), self.overlay_up(), self.popup):
+        if self.watch.step(running(self._game_processes()), self.overlay_up(), self.popup):
             self.open_overlay(with_game=True)
         title = "星铁如果说 · 游戏运行中" if self.watch.was_running else "星铁如果说 · 等游戏启动"
         if self.icon is not None and self.icon.title != title:  # only when it changes: no tray churn
@@ -246,7 +310,7 @@ class Tray:
                 icon.notify("游戏一启动，悬浮助手就会出现在屏幕左边。右键这里可以打开工作室、关掉自动弹出。", "星铁如果说在这里待命")
         while not self.stop.is_set():
             self.tick()
-            self.check_update()
+            self._check_update_async()
             self.stop.wait(POLL)
 
     def toggle_popup(self, *_):
@@ -254,7 +318,11 @@ class Tray:
         save_settings(self.settings, self.settings_path)
 
     def toggle_autostart(self, *_):
-        set_autostart(not autostart_enabled())
+        try:
+            set_autostart(not autostart_enabled())
+        except OSError as exc:
+            if sys.stderr:
+                print(f"toggle_autostart failed: {type(exc).__name__}: {exc}", file=sys.stderr)
 
     def open_studio(self, *_):
         subprocess.Popen(command("ui", "--background"), cwd=str(PROJECT_ROOT))
@@ -284,7 +352,8 @@ class Tray:
         if "autostart" not in self.settings:  # on once by default; the menu is the switch after that
             self.settings["autostart"] = True
             save_settings(self.settings, self.settings_path)
-            set_autostart(True)
+            with contextlib.suppress(OSError):
+                set_autostart(True)
         if ICON.is_file():
             image = Image.open(ICON)
             image.size = (32, 32)  # drawn for the tray's 16-24 px; the 256 px picture shrinks to mud
@@ -304,4 +373,7 @@ def main(open_now=False):
         if open_now and not overlay_open():
             subprocess.Popen(command("overlay"), cwd=str(PROJECT_ROOT))
         return
-    Tray().run(open_now=open_now)
+    try:
+        Tray().run(open_now=open_now)
+    finally:
+        release(holder)
