@@ -11,4 +11,4 @@ os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 from astral_agents.domain.models import ENGINE_VERSION  # noqa: E402
 
 __all__ = ["ENGINE_VERSION"]
-__version__ = "0.14.0"  # keep in step with pyproject.toml (test_version_matches_pyproject)
+__version__ = "0.14.1"  # keep in step with pyproject.toml (test_version_matches_pyproject)
