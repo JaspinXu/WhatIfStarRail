@@ -15,7 +15,7 @@
 ## 环境与命令
 
 - 本机是 Windows，使用现有 conda 环境 `pytorch_env`（Miniforge、Python 3.13，2026-12-11 从 Anaconda / 3.11 迁移，包都是最新版），**不要新建环境**。共享环境里安装用 `pip install -e . --no-deps`，避免升级其他项目依赖的包；缺依赖时只装缺的那个。
-- 依赖：`streamlit>=1.50,<2`（本机 1.68）、`openai>=1.109,<4`（本机 3.x）、PyYAML、Pydantic、Typer、Rich；可选 `capture`（mss、rapidocr 3.x、onnxruntime）、`overlay`（pywebview）、`bridge`（fastapi、uvicorn）。上限只挡下一个大版本，新大版本出来后实测再放开。
+- 依赖：`streamlit>=1.52,<2`（本机 1.68）、`openai>=1.109,<4`（本机 3.x）、PyYAML、Pydantic、Typer、Rich；可选 `capture`（mss、rapidocr 3.x、onnxruntime）、`overlay`（pywebview）、`bridge`（fastapi、uvicorn）。上限只挡下一个大版本，新大版本出来后实测再放开。
 - openai 3 的 HTTP 库从 httpx 换成了 httpx2，也不再自动装 httpx：传给 `OpenAI(timeout=...)` 的超时对象用 `openai.Timeout`，不要 `import httpx`（`test_real_client_gets_a_short_connect_timeout`）。
 - OCR 用 `rapidocr` 3.x，固定 PP-OCRv4 mobile 模型（和旧包 `rapidocr_onnxruntime` 同一套文件，两段录像的逐帧回放结果逐字节一致）；旧包只支持到 Python 3.12，`ocr_engine()` 在没装新包时回退到它。新包第一次创建引擎时下载模型（约 16 MB）。onnxruntime 还没有 Python 3.15 的包，所以 CI 只在 Windows 3.13 那组装 `capture`。Windows 自带 OCR 实测过，快 20 倍但台词逐字一致只有 13–22%，没有采用（docs/capture-eval.zh-CN.md），别再当成「顺手的优化」接进来。截屏统一走 `subtitles.screen()`（mss 10.2 起 `mss.mss` 已弃用）。
 
@@ -146,7 +146,7 @@ docs/                       使用指南、架构、评测、版本记录
 - 游戏界面的语言：对话是游戏短信（对方白气泡、玩家黄气泡；工作室里玩家的话用 `prose(..., mine=True)` 标记），节点用菱形，头像带白圈。
 - 人物卡每人一个颜色（`tint(name)`，按名字取，不按命途）：有立绘就让立绘从右边出血，没有立绘的 NPC 用自己的颜色底 + 放大的首字，不要留空。
 
-## Streamlit 的坑（UI 改动前先读；声明下限 1.50，本机 1.68）
+## Streamlit 的坑（UI 改动前先读；声明下限 1.52（下载按钮用到按需生成），本机 1.68）
 
 - 1.68 的 `st.container(border=True)` 没有可用的 testid，要做成白卡就给它 `key="box_<名字>"`，CSS 用 `[class*="st-key-box_"]`（不要用 `card_` 前缀：已有 `card_selection` 等控件 key）。开局卡同理用 `starter_<i>`；卡里按钮的 key 不能也以 `starter_` 开头（会被选择器当成卡片再套一层玻璃），现在是 `begin_<标题>`。`st.tabs` 是 react-aria：选 `[data-testid=stTab][aria-selected=true]`。聊天气泡的内容区自带左右 auto 外边距，要贴边得 `margin:0!important`。
 - **主导航不要用 `st.tabs`**：它每次 rerun 都渲染所有标签内容，而且 1.55 之前不能用代码切换。现在用带 key 的 `st.radio(key="wf_view")` 加 CSS 做成标签栏；跨区跳转一律调用 `jump(node_id, view)`，它写入 `pending_story` / `pending_view`，由 `render()` 在下一次运行开头消费（widget 实例化后不能再改它的 session_state）。
@@ -177,7 +177,9 @@ docs/                       使用指南、架构、评测、版本记录
 
 ## 当前状态（v0.14.1）
 
-- 已发 GitHub Release v0.14.1「更新不丢故事」，只有修复：更新失败再更新会删掉故事库的修复、停止采集记不住、面板挡字幕、前情提要失败不停重试、双屏、贴纸跟着游戏窗口、只开一个悬浮助手、立绘换 WebP。发布后从 v0.14.0 用一行命令和 `update.cmd` 各升级过一次，故事和设置都在。悬浮助手的定位在真实窗口里跑过（单屏、100% 缩放），**双屏和 125/150% 缩放没有实机看过**。
+- **main 上有还没发布的修复**（回复失败后打的字和「重试」留得住、400 分三种说、长故事能导回、双屏不同缩放的换算、托盘不再反复开库），见 changelog 的「未发布」。用装好的一份端到端跑过：替身 `StarRail.exe` 全屏放录下的画面，托盘 4 秒后自动弹出悬浮助手，画面里读得出的 4 句全存下，游戏关掉约 32 秒后自己退出；更新、被占用时拒绝、再更新，故事和 `.env` 都在。
+
+- 已发 GitHub Release v0.14.1「更新不丢故事」，只有修复：更新失败再更新会删掉故事库的修复、停止采集记不住、面板挡字幕、前情提要失败不停重试、双屏、贴纸跟着游戏窗口、只开一个悬浮助手、立绘换 WebP。发布后从 v0.14.0 用一行命令和 `update.cmd` 各升级过一次，故事和设置都在。悬浮助手的定位在真实窗口里跑过（单屏、100% 缩放），**双屏和 125/150% 缩放没有实机看过**（换算靠 `overlay._window_coordinates`：本进程只对主屏缩放感知，别用 DPI 去除，要问 Windows 同一块屏的两个矩形）。
 - v0.14.0「趴在对话框上」：贴纸能趴在对话框的细线上、艾利欧照 4.8 剧情重画并换了程序图标、台词存得更完整（含过场字幕）、设定库补齐官方角色页的 91 位、托盘不弹出的修复。v0.13.1「每一页都知道下一步」：空页面带路、头图让位、一屏一个主按钮、小字对比度。v0.13.0「艾利欧」：黑猫艾利欧成为默认形态，和三月七随时互换；设定库到 4.8（5.0 上线后再补）。v0.12.1「神态」：按状态换六种姿势、README 动态头图。v0.12.0「见面」：三月七贴纸代替悬浮球、三步开始清单、首次启动自动展开、README 先图后装。v0.11.1（OpenBLAS 单线程，私有内存 932 → 322 MB）。v0.11.0「待命」：托盘待命（游戏启动弹出悬浮球、随游戏退出、开机自启、每天查新版本）、按章节选进度、更新失败自动回滚、出错给下一步、故事库每日备份、视觉第二轮（磨砂玻璃金线、深色夜幕玻璃悬浮窗）。v0.10.0「上车」：一行命令安装（自带 Python）、自动找字幕框、打开即采集、面板里接模型，加上浅色苹果式视觉重做。v0.9.0「群星」：人物头像与命途徽记、星轨插画、命途星图。v0.8.0「专注主线」：按第一次星铁实机试玩（[docs/playtest.zh-CN.md](docs/playtest.zh-CN.md)）的意见改焦点、注意力、大小、自动分流、「……」、读画面版面、截屏失败重试，删掉朗读和分享卡。版本号只有 `pyproject.toml` 和 `astral_agents.__version__` 两处，`test_version_matches_pyproject` 保证一致，工作室侧栏从 `__version__` 读取。之后的改动记在 changelog 的「未发布」一节，升版本号时一起发版（tag + 中文发版说明，格式照 v0.4.0 / v0.6.0）。
 
 - 悬浮助手：贴纸（艾利欧 / 三月七）+ 侧边面板（左侧、字幕上方，可调大小）、跟随字幕、‹ › / ← → 翻看前几句、场景人物、流式对话、「大家」群聊、消息自动分流、一键「如果」（分支故事在对话区完整显示，没选的选项是快捷按钮）、读一下画面（可撤销）、智库条、前情提要、截屏排除、两个热键、进程锁、不拿键盘、剧情走几句自动收起。

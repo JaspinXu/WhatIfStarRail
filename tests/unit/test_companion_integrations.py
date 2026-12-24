@@ -791,39 +791,6 @@ def test_fuller_and_last_look_are_thread_safe(tmp_path):
     assert not errors
 
 
-def test_capture_reuses_one_mss_shooter_and_rebuilds_on_error(tmp_path, monkeypatch):
-    from astral_agents import capture_service
-
-    created = []
-    closed = []
-
-    class FakeShooter:
-        def __init__(self):
-            self.calls = 0
-            created.append(self)
-
-        def grab(self, region):
-            self.calls += 1
-            if len(created) == 1 and self.calls == 2:
-                raise OSError("BitBlt lost")
-            return frame(1)
-
-        def close(self):
-            closed.append(self)
-
-    monkeypatch.setattr(capture_service, "screen", FakeShooter)
-    monkeypatch.setattr("astral_agents.subtitles.HOLD", .3)
-    service = CaptureService(tmp_path / "reuse.sqlite", read_frame=lambda img: LINES[1],
-                             region_blocker=lambda r, g: None)
-    try:
-        profile = CaptureProfile(interval=.25, auto=False, choices=False)
-        service.start(profile)
-        assert wait_until(lambda: service.status()["saved"] == 1 and len(created) >= 2)
-    finally:
-        service.close()
-    assert len(created) == 2 and len(closed) == 2
-
-
 def test_screen_owner_process_name_cache_refreshes_on_unknown_pid(monkeypatch):
     from astral_agents import screen_owner
 

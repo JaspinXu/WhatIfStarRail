@@ -534,10 +534,9 @@
     const thread = $("thread");
     if (state.whatif) {
       const card = storyCard();
-      thread.replaceChildren(...[card, el("p", "hint", card
+      fill([card, el("p", "hint", card
         ? "接着这条分支再写一个「如果」，会从这里继续分出新的分支。"
-        : "写下一件和原剧情不一样的事，模型会把它当作已经发生，写出接下来的情节，并保存为新的分支。原来的剧情不会被改动。")].filter(Boolean));
-      thread.scrollTop = 0;
+        : "写下一件和原剧情不一样的事，模型会把它当作已经发生，写出接下来的情节，并保存为新的分支。原来的剧情不会被改动。")].filter(Boolean), false);
       return;
     }
     if (!state.actor) { renderThreadEmpty(); return; }
@@ -552,9 +551,49 @@
       items.push(bubble("me", c.q, !c.here));
       items.push(bubble("them", c.a, !c.here));
     }
-    thread.replaceChildren(...items);
-    if (!chats.length) thread.scrollTop = 0;  // a story or recap is read from its start
-    else scrollThread();
+    fill(items, chats.length);
+  }
+
+  // Draw the thread anew: to its end, or to its start where a story or recap is to be read. What
+  // went wrong with the last message is saved nowhere, so it is drawn again too: the story moving
+  // on (every few seconds in game) must not take the player's words and the retry button away.
+  function fill(items, toEnd) {
+    const thread = $("thread"), left = failureItems();
+    thread.replaceChildren(...items.filter((n) => !left.length || !n.matches(".hint")), ...left);
+    if (toEnd || left.length) scrollThread(); else thread.scrollTop = 0;
+  }
+
+  // The message whose reply failed, why, and what to do about it: until something else is sent.
+  function failureItems() {
+    const f = state.failure;
+    if (!f || f.whatif !== state.whatif) return [];
+    // Someone else's conversation, unless the person it was for has left the scene.
+    const cast = (state.snap && state.snap.node && state.snap.node.cast) || [];
+    const here = f.actor === GROUP ? cast.length > 1 : cast.includes(f.actor);
+    if (!f.whatif && f.actor !== state.actor && here) return [];
+    if (f.note) return [el("p", "msg system flash", f.note)];
+    const reply = bubble("them", f.reason, false, f.actor === GROUP ? "" : f.actor || "");
+    if (f.whatif) reply.querySelector(".who-name").textContent = "改写中的分支";
+    reply.classList.add("is-error");
+    const actions = el("div", "error-actions");
+    if (/密钥|模型（40[134]）|这个模型|接一次模型/.test(f.reason)) {  // the fix is in the setup sheet: offer it
+      const again = el("button", "error-action", "重新接模型");
+      again.type = "button";
+      again.addEventListener("click", openSetup);
+      actions.append(again);
+    }
+    const retry = el("button", "error-action is-retry", "重试");
+    retry.type = "button";
+    retry.addEventListener("click", () => { if (!state.request && !state.aiming) send(f.text, f); });
+    actions.append(retry);
+    reply.querySelector(".body").append(actions);
+    return f.partly ? [reply] : [mine(f), reply];
+  }
+
+  function mine({ text, whatif }) {
+    const said = bubble("me", whatif && !text.startsWith("如果") ? `如果：${text}` : text);
+    said.classList.toggle("is-whatif", whatif);
+    return said;
   }
 
   // What opens a conversation: the offline notice, the branch story, and (before the
@@ -577,7 +616,7 @@
   }
 
   async function loadGroupThread() {
-    const thread = $("thread"), key = state.threadKey;
+    const key = state.threadKey;
     const rounds = await api.group_chats(state.nodeId);
     if (key !== state.threadKey) return;
     if (state.request) { state.threadKey = ""; return; }
@@ -589,8 +628,7 @@
       items.push(bubble("me", r.q, !r.here));
       for (const reply of r.replies) items.push(bubble("them", reply.a, !r.here, reply.who));
     }
-    thread.replaceChildren(...items);
-    if (rounds.length) scrollThread(); else thread.scrollTop = 0;
+    fill(items, rounds.length);
   }
 
   // The recap is read in place: four lines, then "展开" rather than a box that scrolls inside the panel.
@@ -675,7 +713,7 @@
 
   function renderThreadEmpty() {
     const hint = el("p", "hint", "这一刻还没有识别到人物。等有人开口，或者在工作室里手动建立一个开局。");
-    $("thread").replaceChildren(hint);
+    fill([hint], false);
   }
 
   function bubble(who, text, earlier, speaker) {
@@ -693,33 +731,41 @@
   }
 
   // ------------------------------------------------------------ sending
-  async function send(text) {
+  // `again`: the message that failed, sent as it was then (a retry keeps its mode and its person,
+  // and leaves alone what is being typed meanwhile).
+  async function send(text, again) {
     text = (text ?? $("input").value).trim();
     if (!text || state.request || state.aiming || !state.nodeId) return;
-    const to = route(text);
+    const cast = (state.snap && state.snap.node && state.snap.node.cast) || [];
+    const to = again && (again.whatif || again.actor === GROUP || cast.includes(again.actor)) ? again : route(text);
     if (!to.whatif && !to.actor) { flash("这一刻还没有可以对话的人物。想改写剧情，可以写「如果……」。"); return; }
     state.aiming = true;  // loading the earlier conversation: a second Enter must not send twice
     try { await aim(to); } finally { state.aiming = false; }
     const whatif = state.whatif, actor = state.actor, nodeId = state.nodeId, group = !whatif && actor === GROUP;
-    state.lastSent = { text, whatif };
+    const sent = state.lastSent = { text, whatif, actor };
+    state.failure = null;
     // The page names the request: its first events can arrive before the call below returns.
     const request = `r${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
     state.request = request;
     const thread = $("thread");
     thread.querySelectorAll(".hint, .msg.flash").forEach((n) => n.remove());
+    if (again) {  // its place is taken by this try
+      const old = thread.querySelector(".msg.is-error");
+      if (old && old.previousElementSibling && old.previousElementSibling.matches(".me") && !again.partly) old.previousElementSibling.remove();
+      if (old) old.remove();
+    }
     if (state.term) closeTerm();  // give the reply the room
-    const mine = bubble("me", whatif && !text.startsWith("如果") ? `如果：${text}` : text);
-    mine.classList.toggle("is-whatif", whatif);
+    const said = mine(sent);
     const reply = bubble("them", "");
     if (whatif) reply.querySelector(".who-name").textContent = "改写中的分支";
     reply.classList.add("is-streaming");
     reply.dataset.request = request;
     state.streamBody = reply.querySelector(".body");
     waitFor(state.streamBody, whatif ? "正在改写" : (group ? "大家在想" : `${actor}在想`));
-    thread.append(mine, reply);
+    thread.append(said, reply);
     scrollThread();
     $("send").disabled = true;
-    $("input").value = "";
+    if (!again) $("input").value = "";
     api.release_focus();  // sent: the keyboard (and the game's sound) go back to the game
     let result;
     try {
@@ -729,11 +775,18 @@
       result = { ok: false, error: "悬浮助手没有响应，请重试。" };
     }
     if (!result.ok && state.request === request) {
-      finish(); mine.remove();
+      finish(); said.remove();
       thread.querySelectorAll(`.msg.them[data-request="${request}"]`).forEach((n) => n.remove());
       reply.remove();
-      $("input").value = text;
-      flash(result.error);
+      if (again) {  // still not sent: the button stays, and so does what is being typed
+        state.failure = { ...again, reason: result.error };
+        thread.append(...failureItems());
+        scrollThread();
+      } else {
+        $("input").value = text;
+        state.failure = { ...sent, note: result.error };
+        flash(result.error);
+      }
     }
   }
 
@@ -851,31 +904,15 @@
         const lastSent = state.lastSent;
         const body = finish();
         if (!state.expanded) orbBadge("ready");  // what went wrong is waiting to be read
-        if (body && open) {
-          body.parentElement.classList.add("is-error");
-          body.textContent = payload;
-          const actions = el("div", "error-actions");
-          if (/密钥|模型（40[134]）|这个模型|接一次模型/.test(payload)) {  // the fix is in the setup sheet: offer it
-            const again = el("button", "error-action", "重新接模型");
-            again.type = "button";
-            again.addEventListener("click", openSetup);
-            actions.append(again);
-          }
-          if (lastSent && lastSent.text) {
-            const retry = el("button", "error-action is-retry", "重试");
-            retry.type = "button";
-            retry.addEventListener("click", () => {
-              if (state.request || state.aiming) return;
-              const msg = body.parentElement;
-              const prev = msg.previousElementSibling;
-              if (prev && prev.classList.contains("me")) prev.remove();
-              msg.remove();
-              if (lastSent.whatif && !state.whatif) { state.whatif = true; syncComposer(); }
-              send(lastSent.text);
-            });
-            actions.append(retry);
-          }
-          if (actions.childElementCount) body.append(actions);
+        if (body && open && lastSent) {
+          const msg = body.parentElement, before = msg.previousElementSibling;
+          // Someone in the round has answered already: that much is saved with the question.
+          const partly = !(before && before.classList.contains("me"));
+          state.failure = { ...lastSent, reason: payload, partly };
+          const items = failureItems();
+          if (!items.length) { msg.classList.add("is-error"); body.textContent = payload; return; }  // turned to someone else meanwhile
+          if (!partly) before.remove();
+          msg.replaceWith(...items);
           scrollThread();  // the reason and its button in view
         } else flash(payload);
       }

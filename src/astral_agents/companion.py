@@ -628,6 +628,10 @@ def model_ready(store):
 
 
 _HAS_CJK = re.compile(r"[\u4e00-\u9fff]")
+# A 400 is not always a wrong model: DeepSeek, DashScope, Zhipu, Azure and others answer a story their
+# review stops, or one too long for the model, the same way.
+_REFUSED = re.compile(r"content[ _]?(?:filter|exists|policy|management)|data_?inspection|sensitive|moderation|敏感|违规|不安全", re.I)
+_TOO_LONG = re.compile(r"context[ _](?:length|window)|too long|maximum.{0,20}(?:context|input|token)|range of input length|上下文|超长|过长", re.I)
 
 
 def describe_error(exc):
@@ -636,6 +640,11 @@ def describe_error(exc):
     if name == "BadRequestError":
         if sys.stderr:
             print(f"generation failed: {name}: {exc}", file=sys.stderr)
+        reason = f"{exc} {getattr(exc, 'code', '')}"
+        if _REFUSED.search(reason):
+            return "这段内容被模型服务商的内容审核拦下了。换个说法再试，或者在工作室换一家模型。"
+        if _TOO_LONG.search(reason):
+            return "这条剧情太长，超出了这个模型一次能读的长度。重新接一次模型，选上下文更长的。"
         return "模型拒绝了这次请求（400）：请检查所选模型和接口协议是否匹配，或重新接一次模型。"
     if name in _OPENAI_ERRORS:
         return _OPENAI_ERRORS[name]
@@ -808,7 +817,8 @@ def offline_text(store, node_id, instruction, *, actor=None, mode=None):
         return (f"（离线示意）{actor}想了想：“你问‘{instruction[:40]}’……我现在只知道眼前这些——{snippet}”"
                 f"\n\n接上 AI 模型后，{actor}会依据角色卡和这条分支真正回应你。")
     if mode == "whatif":
-        return (f"标题：如果·{instruction[:10]}\n\n（离线草稿）如果{instruction}——{current['cast']}"
+        change = instruction.strip().removeprefix("如果").lstrip("：:，, ") or instruction
+        return (f"标题：如果·{change[:10]}\n\n（离线草稿）如果{change}——{current['cast']}"
                 "察觉到了变化，原本的计划被打乱，每个人都在重新估量自己要承担的代价。"
                 "\n\n这是流程示意；启用模型后会生成完整的改写后果。")
     return (f"标题：离线草稿 · 第 {len(store.lineage(node_id)) + 1} 幕\n\n（离线草稿）承接：{snippet}"

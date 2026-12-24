@@ -1,7 +1,6 @@
 """A process-owned capture worker: browser reruns only observe its status."""
 from __future__ import annotations
 
-import contextlib
 import os
 import queue
 import sys
@@ -32,7 +31,6 @@ from astral_agents.subtitles import (
     grab,
     layout,
     read_subtitle,
-    screen,
     shared_ocr_engine,
     spoken,
     words_mask,
@@ -262,22 +260,6 @@ class CaptureService:
         failed = []
         frames = queue.Queue(maxsize=BACKLOG)
         reader = None
-        shooter_box = [None]
-
-        def close_shooter():
-            s, shooter_box[0] = shooter_box[0], None
-            if s is not None:
-                with contextlib.suppress(Exception):
-                    s.close()
-
-        def grab_region(box):
-            if shooter_box[0] is None:
-                shooter_box[0] = screen()
-            try:
-                return grab(box, shooter_box[0])
-            except Exception:
-                close_shooter()
-                raise
 
         try:
             # Do not duplicate the last visible subtitle after pausing/restarting.
@@ -296,11 +278,11 @@ class CaptureService:
                 """What depends on where the subtitles are: the grab and the options' layout."""
                 choices = self._choices
                 if choices is None and profile.choices and not self._grab and region:
-                    choices = ScreenChoices(region, engine, window, grab_region=grab_region)
+                    choices = ScreenChoices(region, engine, window)
                 below = self._grab_caption
                 if window and not self._grab:
-                    below = below or (lambda: grab_region(caption_region(window)))
-                return ((self._grab or (lambda: grab_region(region))), below, choices,
+                    below = below or (lambda: grab(caption_region(window)))
+                return ((self._grab or (lambda: grab(region))), below, choices,
                         ChoiceWatch(choices.layout) if choices else None)
 
             region, window = self.where(profile)
@@ -423,7 +405,6 @@ class CaptureService:
         except Exception as exc:
             failed.append(exc)
         finally:
-            close_shooter()
             self._stop.set()
             if reader:
                 reader.join()

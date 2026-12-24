@@ -731,10 +731,7 @@ class OverlayApi:
             if profile.auto:  # its numbers are placeholders until the game window is found
                 return None
             region = profile.region()
-        cx = region["left"] + region["width"] // 2
-        cy = region["top"] + region["height"] // 2
-        scale = _scale_for_region(self._window, cx, cy)
-        return {key: region[key] / scale for key in ("left", "top", "width", "height")}
+        return _window_coordinates(self._window, region)
 
     def _clamp_panel(self, panel_w, panel_h):
         _, _, width, height = self._screen_at(*self._orb_position())
@@ -972,45 +969,52 @@ def _scale(window):
     return ctypes.windll.user32.GetDpiForWindow(ctypes.c_void_p(hwnd)) / 96 or 1
 
 
-_DEFAULT_SCALE = _scale
-
-
-def _monitor_scale(x: int, y: int) -> float | None:
-    """Physical pixels per logical one on the monitor containing physical point (x, y)."""
+def _monitor_rects(x, y):
+    """The monitor at physical point (x, y) as (left, top, width, height), twice: in physical
+    pixels, and as Windows shows it to this process. None when there is nothing to ask."""
     if sys.platform != "win32":
         return None
-    try:
-        import ctypes
-        from ctypes import wintypes
+    import ctypes
+    from ctypes import wintypes
 
-        user32 = ctypes.WinDLL("user32", use_last_error=True)
-        shcore = ctypes.WinDLL("shcore", use_last_error=True)
-        user32.MonitorFromPoint.argtypes = [wintypes.POINT, wintypes.DWORD]
-        user32.MonitorFromPoint.restype = ctypes.c_void_p
-        shcore.GetDpiForMonitor.argtypes = [
-            ctypes.c_void_p, ctypes.c_int,
-            ctypes.POINTER(wintypes.UINT), ctypes.POINTER(wintypes.UINT),
-        ]
-        shcore.GetDpiForMonitor.restype = ctypes.c_long
-        with _per_monitor_dpi(user32):
-            monitor = user32.MonitorFromPoint(wintypes.POINT(int(x), int(y)), 2)  # MONITOR_DEFAULTTONEAREST
-        if not monitor:
+    class MonitorInfo(ctypes.Structure):
+        _fields_ = [("size", wintypes.DWORD), ("monitor", wintypes.RECT),
+                    ("work", wintypes.RECT), ("flags", wintypes.DWORD)]
+
+    user32 = ctypes.WinDLL("user32")
+    user32.MonitorFromPoint.argtypes = [wintypes.POINT, wintypes.DWORD]
+    user32.MonitorFromPoint.restype = ctypes.c_void_p
+    user32.GetMonitorInfoW.argtypes = [ctypes.c_void_p, ctypes.POINTER(MonitorInfo)]
+
+    def rect(handle):
+        info = MonitorInfo(size=ctypes.sizeof(MonitorInfo))
+        if not user32.GetMonitorInfoW(handle, ctypes.byref(info)):
             return None
-        dpi_x, dpi_y = wintypes.UINT(), wintypes.UINT()
-        if shcore.GetDpiForMonitor(monitor, 0, ctypes.byref(dpi_x), ctypes.byref(dpi_y)) == 0 and dpi_x.value:
-            return dpi_x.value / 96.0
-    except (AttributeError, OSError):
-        pass
-    return None
+        r = info.monitor
+        return r.left, r.top, r.right - r.left, r.bottom - r.top
+
+    with _per_monitor_dpi():
+        monitor = user32.MonitorFromPoint(wintypes.POINT(int(x), int(y)), 2)  # the nearest one
+        physical = rect(monitor)
+    shown = rect(monitor)
+    return (physical, shown) if physical and shown and physical[2] and physical[3] else None
 
 
-def _scale_for_region(window, x: int, y: int):
-    """Scale factor for the target monitor holding physical point (x, y), falling back to window DPI."""
-    if _scale is not _DEFAULT_SCALE:
-        return _scale(window)
-    if not window or not _hwnd(window):
-        return 1
-    return _monitor_scale(x, y) or _scale(window)
+def _window_coordinates(window, region):
+    """A region in physical pixels (as capture has it) in the coordinates ``window.move`` takes.
+
+    This process is DPI aware for the main monitor's scaling only, so Windows shows it any monitor
+    with another scaling as if it had the main one's: the same corner, another size. Dividing by
+    either monitor's scale puts a sticker meant for the second screen somewhere else, even on the
+    first; asking Windows for the monitor in both coordinates is right on every arrangement."""
+    left, top, width, height = (region[key] for key in ("left", "top", "width", "height"))
+    rects = _monitor_rects(left + width // 2, top + height // 2) if window and _hwnd(window) else None
+    if rects:
+        (px, py, pw, ph), (sx, sy, sw, sh) = rects
+        left, top = sx + (left - px) * sw / pw, sy + (top - py) * sh / ph
+        width, height = width * sw / pw, height * sh / ph
+    scale = _scale(window)  # pywebview multiplies what it is given by this
+    return {"left": left / scale, "top": top / scale, "width": width / scale, "height": height / scale}
 
 
 def _shape(window, kind, perch=None):

@@ -115,14 +115,14 @@ def screen():
     return (getattr(mss, "MSS", None) or mss.mss)()
 
 
-def grab(region, shooter=None):
-    """BGR pixels of the region; images never leave this process."""
+def grab(region):
+    """BGR pixels of the region; images never leave this process. A new grabber every time: opening
+    one takes 0.06 ms of the 5 ms a grab does, and one kept across a change of display mode (the
+    game going full screen) would go on reading the old one."""
     import numpy as np
 
-    if shooter is not None:
+    with screen() as shooter:
         return np.array(shooter.grab(region))[:, :, :3]
-    with screen() as one:
-        return np.array(one.grab(region))[:, :, :3]
 
 
 def text_mask(frame):

@@ -165,15 +165,12 @@ def screen_of(region, shooter=None):
 class ScreenChoices:
     """The real screen: grabs the choice region, reads it, and asks where the pointer is."""
 
-    def __init__(self, region, engine, screen=None, grab_region=None):
+    def __init__(self, region, engine, screen=None):
         # The game's own view when it is known (a window), else the monitor it is on.
         self.layout = Layout(screen or screen_of(region))
         self._engine = engine
-        self._grab = grab_region
 
     def grab(self):
-        if self._grab is not None:
-            return self._grab(self.layout.region)
         from astral_agents.subtitles import grab
 
         return grab(self.layout.region)

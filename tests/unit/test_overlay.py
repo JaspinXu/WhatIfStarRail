@@ -674,16 +674,38 @@ def test_emit_ignores_errors_and_stops_after_quit(tmp_path, offline):
     assert len(calls) == 1
 
 
-def test_subtitle_region_uses_target_monitor_dpi_scale(tmp_path, offline, monkeypatch):
+@pytest.mark.parametrize(("main", "physical", "shown", "corner"), [
+    # The game on a 200 % monitor to the right of a 100 % one: Windows shows this process that
+    # monitor at 1920x1080. Its left edge stays where it is; everything inside it is half as far in.
+    (1, (1920, 0, 3840, 2160), (1920, 0, 1920, 1080), (1920, 0)),
+    # The other way round: a 150 % laptop screen with a 100 % monitor beside it.
+    (1.5, (1920, 0, 1920, 1080), (1920, 0, 2880, 1620), (1280, 0)),
+    (1.5, (0, 0, 1920, 1080), (0, 0, 1920, 1080), (0, 0)),  # one monitor: just its scale
+])
+def test_the_subtitles_are_found_on_a_monitor_with_another_scaling(
+        tmp_path, offline, monkeypatch, main, physical, shown, corner):
     from astral_agents import overlay
 
     api, _, _, _ = windowed(tmp_path, monkeypatch)
-    seen = []
-    monkeypatch.setattr(overlay, "_monitor_scale", lambda x, y: seen.append((x, y)) or 1.25)
-    found(api, monkeypatch, region={"left": 2000, "top": 750, "width": 1000, "height": 250})
-    scaled = api._subtitle_region()
-    assert seen == [(2500, 875)]
-    assert scaled == {"left": 1600.0, "top": 600.0, "width": 800.0, "height": 200.0}
+    monkeypatch.setattr(overlay, "_hwnd", lambda window: 1)
+    monkeypatch.setattr(overlay, "_scale", lambda window: main)
+    asked = []
+    monkeypatch.setattr(overlay, "_monitor_rects", lambda x, y: asked.append((x, y)) or (physical, shown))
+    px, py, pw, ph = physical
+    found(api, monkeypatch, region={"left": px + pw // 4, "top": py + ph // 2, "width": pw // 2, "height": ph // 4})
+    at = api._subtitle_region()
+    assert asked == [(px + pw // 2, py + ph // 2 + ph // 8)]
+    width, height = shown[2] / main, shown[3] / main  # that monitor in the coordinates windows move in
+    assert at == pytest.approx({"left": corner[0] + width / 4, "top": corner[1] + height / 2,
+                                "width": width / 2, "height": height / 4})
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="asks Windows")
+def test_windows_gives_the_main_monitor_in_both_coordinates():
+    from astral_agents import overlay
+
+    physical, shown = overlay._monitor_rects(10, 10)
+    assert physical[:2] == shown[:2] == (0, 0) and physical[2] >= shown[2] > 0
 
 
 def test_shared_ocr_engine_reuses_one_instance(tmp_path, offline, monkeypatch):

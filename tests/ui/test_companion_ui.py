@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import pytest
 from streamlit.testing.v1 import AppTest
 
 APP = Path(__file__).resolve().parents[2] / "app" / "streamlit_app.py"
@@ -165,6 +166,24 @@ def test_progress_is_picked_by_chapter_and_old_versions_still_show():
     # saved by an older version of the studio: only a version number
     assert progress_chapter(lore, Store(lore_progress="2.5")).title == "再见，匹诺康尼"
     assert progress_text(lore, "3.0") == "到「落木逐火英雄纪」为止"
+
+
+def test_a_file_that_is_no_story_is_explained_without_blaming_the_model():
+    from pydantic import ValidationError
+
+    from app.companion_ui import archive_problem
+    from astral_agents.companion_models import StoryArchive
+
+    def said(raw):
+        with pytest.raises(ValidationError) as caught:
+            StoryArchive.model_validate_json(raw)
+        return archive_problem(caught.value)
+
+    node = '{"id":"b","parent":"a","created":"x","title":"t","content":"c","cast":"三月七"}'
+    assert said('{"version":1,"nodes":[' + node + "]}").startswith("节点重复、循环或缺少祖先")
+    assert "不是完整的 JSON" in said('{"version":1,"nod')
+    assert "不是本项目导出的故事" in said('{"hello":1}')
+    assert archive_problem(ValueError("归档不能超过 8 MB")) == "归档不能超过 8 MB"
 
 
 def test_dot_escape_and_studio_whatif_dedup_and_branch_history(tmp_path, monkeypatch):

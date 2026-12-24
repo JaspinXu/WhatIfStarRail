@@ -476,6 +476,41 @@ def test_a_recap_that_fails_is_not_asked_for_again_on_every_line(tmp_path, monke
     assert store.setting("recap_error") == ""
 
 
+@pytest.mark.parametrize(("message", "expected"), [
+    ("Error code: 400 - {'error': {'message': 'Content Exists Risk', 'type': 'invalid_request_error'}}", "内容审核"),
+    ("Error code: 400 - {'error': {'code': 'data_inspection_failed', 'message': 'Input data may contain inappropriate content.'}}", "内容审核"),
+    ("The response was filtered due to the prompt triggering Azure OpenAI's content management policy.", "内容审核"),
+    ("This model's maximum context length is 65536 tokens. However, you requested 70000 tokens", "太长"),
+    ("Error code: 400 - {'code': 'context_length_exceeded'}", "太长"),
+    ("max_tokens must be less than or equal to 8192", "接口协议"),
+    ("Unsupported parameter: 'reasoning_effort'", "接口协议"),
+])
+def test_a_refused_request_says_what_to_do_about_it(message, expected):
+    from astral_agents.companion import describe_error
+
+    said = describe_error(type("BadRequestError", (Exception,), {})(message))
+    assert expected in said and not any(word in said for word in ("Error", "token", "Risk"))
+
+
+def test_an_offline_what_if_does_not_say_if_twice(tmp_path):
+    from astral_agents.companion import StoryStore, offline_text
+
+    store = StoryStore(tmp_path / "offline.sqlite")
+    node = store.add("开局", "列车停了。", "三月七")
+    for said in ("如果我当场拦住了TA", "我当场拦住了TA", "如果：我当场拦住了TA"):
+        text = offline_text(store, node, said, mode="whatif")
+        assert "如果·我当场拦住了TA" in text and "如果如果" not in text and "如果我当场拦住了TA——" in text
+
+
+def test_a_long_playthrough_can_be_imported_again(tmp_path):
+    from astral_agents.companion_models import StoryArchive
+
+    # 1,485 lines came out of one session of 2 h 12 min; an export of three hours could not go back in.
+    nodes = [{"id": f"n{i}", "created": "2026-12-24", "title": f"第 {i} 句", "content": "一句台词。", "cast": "三月七",
+              "kind": "capture", "parent": f"n{i - 1}" if i else None} for i in range(6000)]
+    assert len(StoryArchive.model_validate({"version": 1, "nodes": nodes}).nodes) == 6000
+
+
 def test_describe_error_hides_english_bad_request_and_value_errors():
     from astral_agents.companion import describe_error
 

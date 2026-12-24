@@ -201,6 +201,18 @@ def _configured_games(database: Path, fallback: str) -> list[str]:
     return [fallback]
 
 
+def _written(database: Path):
+    """When the database (or the write-ahead log beside it) last changed."""
+    stamps = []
+    for file in (database, database.with_name(database.name + "-wal")):
+        try:
+            found = file.stat()
+            stamps.append((found.st_mtime_ns, found.st_size))
+        except OSError:
+            stamps.append(None)
+    return stamps
+
+
 class Tray:
     def __init__(self, game=DEFAULT_GAME_PROCESS, settings_path: Path = SETTINGS, database: Path | None = None):
         self.game = game
@@ -212,6 +224,7 @@ class Tray:
         self.stop = threading.Event()
         self.icon = None
         self._games_cache: tuple[float, list[str]] = (0.0, [game])
+        self._games_seen = None  # the database as it was when they were read
         self._update_lock = threading.Lock()
         self._updating = False
 
@@ -223,9 +236,12 @@ class Tray:
         if cached_at and now - cached_at < GAME_PROCESS_TTL:
             return cached
         db_path = self.database if self.database is not None else companion_database()
-        names = _configured_games(db_path, self.game)
-        self._games_cache = (now, names)
-        return names
+        # The tray sits there all day, and opening a WAL database writes two files each time.
+        written = _written(db_path)
+        if not cached_at or written != self._games_seen:
+            cached, self._games_seen = _configured_games(db_path, self.game), written
+        self._games_cache = (now, cached)
+        return cached
 
     @property
     def popup(self) -> bool:

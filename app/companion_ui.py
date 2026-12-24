@@ -14,6 +14,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 import streamlit as st
+from pydantic import ValidationError
 
 from astral_agents import __version__, model_setup
 from astral_agents.capture_service import CaptureService
@@ -813,6 +814,19 @@ def delete_panel(store, node, branch, children):
                 st.rerun()
 
 
+def archive_problem(exc):
+    """Why a file is not a story of ours, for a player: never a hint about the model."""
+    if not isinstance(exc, ValidationError):
+        return str(exc)
+    first = exc.errors()[0]
+    if first["type"] == "value_error":  # our own checks say it in Chinese
+        return str(first["ctx"]["error"])
+    if first["type"] == "json_invalid":
+        return "这个文件不是完整的 JSON，可能没下载完，或者被改动过。"
+    where = ".".join(str(part) for part in first["loc"])
+    return f"这不是本项目导出的故事，或者被改动过（问题在 {where or '开头'}）。"
+
+
 def import_panel(store):
     with st.expander("导入故事归档"):
         st.caption("支持本项目导出的 v1 JSON；校验通过后以全新节点 ID 导入，不覆盖已有故事。上限 8 MB。")
@@ -825,7 +839,7 @@ def import_panel(store):
                 raise ValueError("归档不能超过 8 MB")
             archive = StoryArchive.model_validate_json(raw)
         except ValueError as exc:
-            st.error("归档无效：" + describe_error(exc))
+            st.error("归档无效：" + archive_problem(exc))
             return
         st.info(f"待导入：{len(archive.nodes)} 个节点 / {len(archive.chats)} 轮对话")
         if st.button("确认导入归档", type="primary", width="stretch"):

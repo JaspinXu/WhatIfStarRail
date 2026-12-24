@@ -40,8 +40,9 @@ class ArchivedChat(BaseModel):
 class StoryArchive(BaseModel):
     model_config = ConfigDict(extra="forbid")
     version: Literal[1] = 1
-    nodes: list[ArchivedNode] = Field(min_length=1, max_length=2000)
-    chats: list[ArchivedChat] = Field(default_factory=list, max_length=10000)
+    # One evening of play is 1,500 lines; the file's own limit (8 MB) is what keeps it reasonable.
+    nodes: list[ArchivedNode] = Field(min_length=1, max_length=50000)
+    chats: list[ArchivedChat] = Field(default_factory=list, max_length=50000)
 
     @model_validator(mode="after")
     def validate_graph(self):

@@ -122,6 +122,16 @@ def test_tray_reads_configured_game_processes_and_handles_autostart_oserror(tmp_
     helper = tray.Tray(settings_path=tmp_path / "tray.json", database=db)
     assert helper._game_processes() == ["StarRail.exe", "云·星穹铁道.exe"]
 
+    # It sits there all day: the database is opened again only once something was written to it.
+    opened, read = [], tray._configured_games
+    monkeypatch.setattr(tray, "GAME_PROCESS_TTL", 0)
+    monkeypatch.setattr(tray, "_configured_games", lambda *a: opened.append(1) or read(*a))
+    for _ in range(3):
+        assert helper._game_processes() == ["StarRail.exe", "云·星穹铁道.exe"]
+    assert not opened
+    StoryStore(db).save_setting("capture_profile", CaptureProfile(game_process="Other.exe").model_dump())
+    assert helper._game_processes() == ["Other.exe"] and len(opened) == 1
+
     monkeypatch.setattr(tray, "autostart_enabled", lambda: False)
     monkeypatch.setattr(tray, "set_autostart", lambda on: (_ for _ in ()).throw(OSError("denied")))
     helper.toggle_autostart()  # swallows OSError instead of crashing the menu callback
