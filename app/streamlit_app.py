@@ -171,22 +171,22 @@ STAGE_ART = ASSET_DIR / "art" / "sim-thalassa.webp"  # the derelict ship, drawn 
 OFFICIAL_CHARACTER_URL = "https://hsr.hoyoverse.com/zh-cn/character"
 CHARACTER_MEDIA = {
     "march_7th": {
-        "art": ASSET_DIR / "characters" / "march-7th.png",
+        "art": ASSET_DIR / "characters" / "march-7th.webp",
         "voice": ASSET_DIR / "voices" / "march-7th.mp3",
         "cv": "诺亚",
     },
     "dan_heng": {
-        "art": ASSET_DIR / "characters" / "dan-heng.png",
+        "art": ASSET_DIR / "characters" / "dan-heng.webp",
         "voice": ASSET_DIR / "voices" / "dan-heng.mp3",
         "cv": "李春胤",
     },
     "himeko": {
-        "art": ASSET_DIR / "characters" / "himeko.png",
+        "art": ASSET_DIR / "characters" / "himeko.webp",
         "voice": ASSET_DIR / "voices" / "himeko.mp3",
         "cv": "林簌",
     },
     "welt": {
-        "art": ASSET_DIR / "characters" / "welt.png",
+        "art": ASSET_DIR / "characters" / "welt.webp",
         "voice": ASSET_DIR / "voices" / "welt.mp3",
         "cv": "彭博",
     },

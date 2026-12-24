@@ -160,13 +160,13 @@ def set_autostart(on: bool) -> None:
                 winreg.DeleteValue(key, RUN_NAME)
 
 
-def _first_instance():
-    """A named mutex held for the process's life; None if another tray already holds it."""
+def _first_instance(name=MUTEX):
+    """A named mutex held for the process's life; None if another process already holds it."""
     if sys.platform != "win32":
         return object()
     import ctypes
 
-    handle = _kernel32().CreateMutexW(None, False, MUTEX)
+    handle = _kernel32().CreateMutexW(None, False, name)
     if ctypes.get_last_error() == 183:  # ERROR_ALREADY_EXISTS
         release(handle)
         return None

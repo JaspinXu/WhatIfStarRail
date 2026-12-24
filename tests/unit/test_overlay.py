@@ -394,7 +394,8 @@ def test_the_panel_never_keeps_the_keyboard_from_the_game(tmp_path, offline, mon
 def test_the_player_resizes_the_panel_and_it_stays_that_size(tmp_path, offline, monkeypatch):
     api, store, _, _ = windowed(tmp_path, monkeypatch)
     api._screen = (1920, 1080)
-    store.save_setting("capture_profile", CaptureProfile(left=230, top=756, width=1459, height=259).model_dump())
+    framed = CaptureProfile(left=230, top=756, width=1459, height=259, auto=False)
+    store.save_setting("capture_profile", framed.model_dump())
     api.toggle_panel()
     width, height = api._panel_size
     api.resize_start()
@@ -472,10 +473,12 @@ def test_the_orb_starts_left_and_the_panel_stays_above_the_subtitles(tmp_path, o
     assert api._orb_position() == (12, 540)
     x, y, w, h = api._panel_rect()
     assert (x, w, h) == (12, 392, 640) and y + h <= 1080 - 12
-    store.save_setting("capture_profile", CaptureProfile(left=230, top=756, width=1459, height=259).model_dump())
+    framed = CaptureProfile(left=230, top=756, width=1459, height=259, auto=False)
+    store.save_setting("capture_profile", framed.model_dump())
     x, y, w, h = api._panel_rect()
     assert y + h <= 756 - 12 and h == 640  # the game's own subtitle stays readable
-    store.save_setting("capture_profile", CaptureProfile(left=100, top=500, width=1000, height=200).model_dump())
+    framed = CaptureProfile(left=100, top=500, width=1000, height=200, auto=False)
+    store.save_setting("capture_profile", framed.model_dump())
     assert api._panel_rect()[1:] == (12, 392, 476)  # shorter rather than covering the line
     store.save_setting("overlay_orb", {"x": 1700, "y": 410})
     x, *_ = api._panel_rect()
@@ -548,7 +551,8 @@ def test_toggling_capture_remembers_the_choice_for_next_launch(tmp_path, offline
     running = {"on": False}
     monkeypatch.setattr(type(api._service), "running", property(lambda self: running["on"]))
     monkeypatch.setattr(api, "_start_capture", lambda: running.update(on=True))
-    monkeypatch.setattr(api._service, "stop", lambda: running.update(on=False))
+    # The real service only asks its thread to stop: it is still running when stop() returns.
+    monkeypatch.setattr(api._service, "stop", lambda: None)
     assert api.toggle_capture() == {"ok": True} and store.setting("capture_autostart") is True
     assert api.toggle_capture() == {"ok": True} and store.setting("capture_autostart") is False
 
@@ -569,3 +573,82 @@ def test_model_setup_lists_services_and_reports_errors_in_words(tmp_path, offlin
     api.open_key_page("deepseek")
     api.open_key_page("https://example.com")  # not a listed service: nothing opens
     assert opened == ["https://platform.deepseek.com/api_keys"]
+
+
+def found(api, monkeypatch, **status):
+    """The status of a capture service that found the game window."""
+    status = {"region": {"left": 230, "top": 756, "width": 1459, "height": 259}, "dialogue": True, **status}
+    monkeypatch.setattr(api._service, "status", lambda real=api._service.status: {**real(), **status})
+    return status
+
+
+def test_the_panel_stays_off_the_subtitles_capture_found(tmp_path, offline, monkeypatch):
+    # Most players never frame the box by hand: only capture knows where it is.
+    from astral_agents import overlay
+
+    api, _, _, _ = windowed(tmp_path, monkeypatch)
+    api._screen = (1920, 1080)
+    monkeypatch.setattr(overlay, "_scale", lambda window: 1)
+    found(api, monkeypatch)
+    _, y, _, h = api._panel_rect()
+    assert y + h <= 756 - 12
+    # At 150 % the screen is 1280x720 to windows, while capture still counts physical pixels.
+    monkeypatch.setattr(overlay, "_scale", lambda window: 1.5)
+    api._screen = (1280, 720)
+    _, y, _, h = api._panel_rect()
+    assert (y + h) * 1.5 <= 756 - 12
+
+
+def test_the_sticker_lives_on_the_monitor_it_was_dragged_to(tmp_path, offline, monkeypatch):
+    from astral_agents import overlay
+
+    api, store, _, _ = windowed(tmp_path, monkeypatch)
+    monkeypatch.setattr(overlay, "_scale", lambda window: 1)
+    api._window = window = MovingWindow()
+    api._screen, api._screens = (1920, 1080), [(0, 0, 1920, 1080), (1920, -200, 2560, 1440)]
+    window.move(1800, 500)
+    api.drag_start()
+    api.drag_by(500, -600)
+    api.drag_end()
+    assert (window.x, window.y) == (2300, -100) and store.setting("overlay_orb") == {"x": 2300, "y": -100}
+    x, y, w, h = api._panel_rect()  # and the panel opens there too
+    assert x == 2300 and y >= -200 + 12 and y + h <= 1240 - 12
+    # Dialogue on that monitor: the sticker stays on the line when it is nudged along it.
+    found(api, monkeypatch, region={"left": 2150, "top": 756, "width": 1459, "height": 259})
+    assert api.set_perch(True) == "left"
+    at = window.x, window.y
+    api.drag_start()
+    api.drag_by(20, 0)
+    api.drag_end()
+    assert (window.x, window.y) == at and store.setting("overlay_perch") == "left"
+    api._screens = [(0, 0, 1920, 1080)]  # the second monitor was unplugged
+    assert api._orb_position() == (1840, 0)
+
+
+def test_the_sticker_follows_the_line_when_the_game_window_moves(tmp_path, offline, monkeypatch):
+    from astral_agents import overlay
+
+    api, store, _, _ = windowed(tmp_path, monkeypatch)
+    monkeypatch.setattr(overlay, "_scale", lambda window: 1)
+    api._window = window = MovingWindow()
+    window.move(12, 540)
+    status = found(api, monkeypatch)
+    store.save_setting("overlay_perch", "left")
+    api.snapshot(brief=True)
+    x, y = window.x, window.y
+    status["region"] = {**status["region"], "left": 330, "top": 700}
+    api.snapshot(brief=True)
+    assert (window.x, window.y) == (x + 100, y - 56)
+
+
+def test_a_second_overlay_leaves_instead_of_opening_another_sticker(tmp_path, monkeypatch, capsys):
+    import types
+
+    from astral_agents import overlay, tray
+
+    opened = []
+    webview = types.SimpleNamespace(screens=[], create_window=lambda *a, **k: opened.append(a))
+    monkeypatch.setitem(sys.modules, "webview", webview)
+    monkeypatch.setattr(tray, "_first_instance", lambda name=tray.MUTEX: None)
+    overlay.launch(tmp_path / "s.sqlite")
+    assert not opened and "已经开着" in capsys.readouterr().err

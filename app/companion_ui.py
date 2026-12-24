@@ -72,7 +72,7 @@ MAP_LIMIT = 40
 # ---------------------------------------------------------------- resources
 
 def media(path: str, max_side: int = 640, quality: int = 82):
-    """Downscaled WebP data URI: the originals are 2–3 MB PNGs, far too heavy to inline."""
+    """Downscaled WebP data URI: the originals are far too heavy to inline."""
     return _media(path, Path(path).stat().st_mtime, max_side, quality)  # a replaced file is read again
 
 
@@ -128,7 +128,7 @@ def capture_service(database: str):
 
 def portrait_path(name):
     slug = PORTRAITS.get(name)
-    path = ROOT / "app/assets/characters" / f"{slug}.png" if slug else None
+    path = ROOT / "app/assets/characters" / f"{slug}.webp" if slug else None
     return path if path and path.exists() else None
 
 

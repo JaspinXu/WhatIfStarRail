@@ -103,9 +103,11 @@ class OverlayApi:
         self._lineage = (None, [])  # (node id, root-to-node path); a node's lineage never changes
         self._drag_origin = None
         self._perched = ""  # the end of the dialogue's hairline it lies on now: "", "left", "right"
+        self._perch_at = None  # where that was when it lay down: the game window may move
         self._panel_size = None  # what the open panel measures now (logical pixels)
         self._resize_origin = None
         self._screen = (1920, 1080)
+        self._screens = []  # every monitor as (left, top, width, height), logical pixels
         self._busy = threading.Lock()
         self._reading = threading.Lock()
         self._engine = None
@@ -336,15 +338,16 @@ class OverlayApi:
     # ---------------------------------------------------------------- capture
 
     def toggle_capture(self):
+        capturing = self._service.running  # asked first: a stopping service still runs for a moment
         try:
-            if self._service.running:
+            if capturing:
                 self._service.stop()
             else:
                 self._start_capture()
         except Exception as exc:
             return {"ok": False, "error": str(exc) if isinstance(exc, ValueError) else describe_error(exc)}
         # Next launch does what the player chose last: capture again, or stay stopped.
-        self._store.save_setting("capture_autostart", self._service.running)
+        self._store.save_setting("capture_autostart", not capturing)
         return {"ok": True}
 
     def _start_capture(self):
@@ -563,7 +566,7 @@ class OverlayApi:
     def _place(self, move=True):
         """Put the sticker where it belongs: on the dialogue's hairline, or at its own spot."""
         if move:
-            spot = self._perch_spot(self._perched) if self._perched else None
+            spot = self._perch_at = self._perch_spot(self._perched) if self._perched else None
             self._window.move(*(spot or self._orb_position()))  # no spot: the game just closed
         _shape(self._window, "orb", (self._perched, PERCH[self._figure()][1]) if self._perched else None)
 
@@ -573,21 +576,22 @@ class OverlayApi:
 
     def _perch_spot(self, side):
         """Top left of the sticker lying on that end of the hairline; None without a game."""
-        region = self._service.status()["region"] or self._subtitle_region()
+        region = self._subtitle_region()
         if not region:
             return None
-        scale = _scale(self._window)  # the region is in physical pixels, windows move in logical ones
-        x = (region["left"] + region["width"] * RULE_ENDS[side == "right"]) / scale
-        y = (region["top"] + region["height"] * RULE_ROW) / scale
+        x = region["left"] + region["width"] * RULE_ENDS[side == "right"]
+        y = region["top"] + region["height"] * RULE_ROW
         end = PERCH[self._figure()][0]
         return round(x - (end if side == "left" else ORB[0] - end)), round(y - PERCH_ROW)
 
     def _follow_dialogue(self):
         """On the line while a dialogue is on screen, back to its own spot afterwards."""
         side = self._perch() if self._service.status()["dialogue"] else ""
-        if side and not self._perch_spot(side):
+        spot = self._perch_spot(side) if side else None
+        if not spot:
             side = ""
-        if side == self._perched or self._drag_origin:
+        moved = side and spot != self._perch_at  # the game window was dragged, or changed size
+        if self._drag_origin or (side == self._perched and not (moved and not self._expanded)):
             return
         self._perched = side
         if self._window and not self._expanded:
@@ -595,47 +599,68 @@ class OverlayApi:
 
     def set_perch(self, on):
         """The panel's switch: lie on the dialogue's line, at the end nearer to its own spot."""
-        side = "right" if self._orb_position()[0] + ORB[0] / 2 > self._screen[0] / 2 else "left"
+        x, y = self._orb_position()
+        left, _, width, _ = self._screen_at(x, y)
+        side = "right" if x + ORB[0] / 2 > left + width / 2 else "left"
         self._store.save_setting("overlay_perch", side if on else "")
         self._follow_dialogue()
         return self._perch()
 
+    def _screen_at(self, x, y):
+        """(left, top, width, height) of the monitor a sticker at x, y is on, or the nearest one
+        (a saved spot may be on a monitor that is no longer there)."""
+        x, y = x + ORB[0] / 2, y + ORB[1] / 2
+
+        def away(screen):
+            left, top, width, height = screen
+            return max(left - x, 0, x - left - width) ** 2 + max(top - y, 0, y - top - height) ** 2
+
+        return min(self._screens or [(0, 0, *self._screen)], key=away)
+
+    def _on_screen(self, x, y):
+        left, top, width, height = self._screen_at(x, y)
+        return min(max(left, x), left + width - ORB[0]), min(max(top, y), top + height - ORB[1])
+
     def _orb_position(self):
         saved = self._store.setting("overlay_orb") or {}
-        width, height = self._screen
-        x = saved.get("x", ORB_HOME[0])
-        y = saved.get("y", int(height * ORB_HOME[1]))
-        return (min(max(0, x), width - ORB[0]), min(max(0, y), height - ORB[1]))
+        return self._on_screen(saved.get("x", ORB_HOME[0]), saved.get("y", int(self._screen[1] * ORB_HOME[1])))
 
     def _panel_rect(self):
         """Where the panel opens: towards the middle of the screen from the orb, and above
         the subtitle region so the game's own lines stay readable (shorter if it must)."""
-        width, height = self._screen
         x, y = self._orb_position()
+        left, top, width, height = self._screen_at(x, y)
         saved = self._store.setting("overlay_panel") or {}
         panel_w, panel_h = self._clamp_panel(saved.get("width", PANEL[0]), saved.get("height", PANEL[1]))
-        px = x + ORB[0] - panel_w if x + ORB[0] / 2 > width / 2 else x
-        px = min(max(MARGIN, px), width - panel_w - MARGIN)
-        floor = height - MARGIN
+        px = x + ORB[0] - panel_w if x + ORB[0] / 2 > left + width / 2 else x
+        px = min(max(left + MARGIN, px), left + width - panel_w - MARGIN)
+        floor = top + height - MARGIN
         region = self._subtitle_region()
-        if region and px < region["left"] + region["width"] and region["left"] < px + panel_w:
-            floor = min(floor, region["top"] - MARGIN)
+        if (region and px < region["left"] + region["width"] and region["left"] < px + panel_w
+                and top < region["top"] < floor):  # on this monitor
+            floor = region["top"] - MARGIN
         if "height" not in saved:  # a height the player chose is kept, even over the subtitles
-            panel_h = max(MIN_PANEL_HEIGHT, min(panel_h, floor - MARGIN))
-        py = min(max(MARGIN, y - 48), max(MARGIN, floor - panel_h))
+            panel_h = max(MIN_PANEL_HEIGHT, min(panel_h, round(floor - top - MARGIN)))
+        py = round(min(max(top + MARGIN, y - 48), max(top + MARGIN, floor - panel_h)))
         return px, py, panel_w, panel_h
 
     def _subtitle_region(self):
-        saved = self._store.setting("capture_profile")
-        if not saved:
-            return None
-        try:
-            return CaptureProfile.model_validate(saved).region()
-        except ValueError:
-            return None
+        """The subtitle box in the coordinates windows move in: where capture found it in the game
+        window, else where the player framed it by hand. Capture works in physical pixels."""
+        region = self._service.status()["region"]
+        if not region:
+            try:
+                profile = CaptureProfile.model_validate(self._store.setting("capture_profile") or {})
+            except ValueError:
+                return None
+            if profile.auto:  # its numbers are placeholders until the game window is found
+                return None
+            region = profile.region()
+        scale = _scale(self._window)
+        return {key: region[key] / scale for key in ("left", "top", "width", "height")}
 
     def _clamp_panel(self, panel_w, panel_h):
-        width, height = self._screen
+        _, _, width, height = self._screen_at(*self._orb_position())
         panel_w = min(max(MIN_PANEL_WIDTH, int(panel_w)), MAX_PANEL_WIDTH, width - 2 * MARGIN)
         panel_h = min(max(MIN_PANEL_HEIGHT, int(panel_h)), height - 2 * MARGIN)
         return panel_w, panel_h
@@ -663,10 +688,7 @@ class OverlayApi:
 
     def drag_by(self, dx, dy):
         if self._window and self._drag_origin and not self._expanded:
-            width, height = self._screen
-            x = min(max(0, self._drag_origin[0] + int(dx)), width - ORB[0])
-            y = min(max(0, self._drag_origin[1] + int(dy)), height - ORB[1])
-            self._window.move(x, y)
+            self._window.move(*self._on_screen(self._drag_origin[0] + int(dx), self._drag_origin[1] + int(dy)))
 
     def drag_end(self):
         """Let go on the dialogue's line, it settles at the nearer end; anywhere else is its own spot."""
@@ -773,13 +795,19 @@ def launch(database, *, hotkey=HOTKEY, read_hotkey=READ_HOTKEY, capturable=False
     because the game started, so it closes itself once the game has exited."""
     import webview
 
-    from astral_agents.tray import OVERLAY_MUTEX, OVERLAY_TITLE, hold, release
+    from astral_agents.tray import OVERLAY_MUTEX, OVERLAY_TITLE, _first_instance, hold, release
 
-    alive = hold(OVERLAY_MUTEX)  # how the tray knows an overlay is running
+    # How the tray knows an overlay is running, and how a second one (two quick double-clicks on
+    # the shortcut) knows to leave. One started for a recording may sit next to the player's own.
+    alive = hold(OVERLAY_MUTEX) if capturable else _first_instance(OVERLAY_MUTEX)
+    if alive is None:
+        print("悬浮助手已经开着了：点屏幕边上的贴纸，或按快捷键展开。", file=sys.stderr or sys.stdout)
+        return
     api = OverlayApi(database)
     screens = getattr(webview, "screens", None) or []
     if screens:
         api._screen = (screens[0].width, screens[0].height)
+        api._screens = [(s.x, s.y, s.width, s.height) for s in screens]
     x, y = api._orb_position()
     window = webview.create_window(
         OVERLAY_TITLE, url=str(UI_DIR / "index.html"), js_api=api,

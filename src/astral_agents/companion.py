@@ -8,6 +8,7 @@ import re
 import sqlite3
 import sys
 import threading
+import time
 from collections import Counter
 from contextlib import contextmanager
 from datetime import UTC, datetime
@@ -97,6 +98,7 @@ class StoryStore:
                     source TEXT, event_id TEXT, timeline TEXT, payload TEXT,
                     node TEXT REFERENCES story_nodes(id), PRIMARY KEY(source, event_id));
                 CREATE INDEX IF NOT EXISTS ingest_timeline ON ingest_events(source, timeline);
+                CREATE INDEX IF NOT EXISTS ingest_node ON ingest_events(node);
                 CREATE TABLE IF NOT EXISTS story_recaps (
                     node TEXT PRIMARY KEY REFERENCES story_nodes(id), body TEXT NOT NULL, created TEXT NOT NULL);
             """)
@@ -600,7 +602,9 @@ _RECAP_SYSTEM = (
     "人物关系和悬念有什么变化，保留人名、地名和关键物件；不评价、不推测后续、不添加记录里没有的设定。"
     "改写（fork）记录代表这条分支的真实走向，以它为准。纯文本，不超过 300 字。"
 )
+RECAP_REST = 600.0  # seconds without another try after one that wrote nothing
 _recap_jobs: set[str] = set()
+_recap_rests: dict[str, float] = {}  # story database -> when it may try again
 _recap_guard = threading.Lock()
 
 
@@ -648,26 +652,31 @@ def refresh_recaps(store, node_id):
 
     Even the check for missing recaps runs in the thread: the capture worker calls this
     after every saved line, and a long session's lineage takes tens of milliseconds.
+    That is also why a failure rests: with no balance left, or a model that answers
+    nothing, every further line of the session would be another call to pay for.
     """
     if not model_ready(store):
         return False
     key = str(store.path)
     with _recap_guard:
-        if key in _recap_jobs:
+        if key in _recap_jobs or time.monotonic() < _recap_rests.get(key, 0):
             return False
         _recap_jobs.add(key)
 
     def run():
+        wrote = False
         try:
             branch = store.lineage(node_id)
-            points = recap_points(branch)
-            if len(store.recaps([branch[i]["id"] for i in points])) < len(points):
-                build_recaps(store, node_id)
+            points = [branch[i]["id"] for i in recap_points(branch)]
+            missing = len(points) - len(store.recaps(points))
+            wrote = not missing or build_recaps(store, node_id) >= missing
         except Exception as exc:  # a failed recap only means less context, never a failed reply
             store.save_setting("recap_error", describe_error(exc))
         finally:
             with _recap_guard:
                 _recap_jobs.discard(key)
+                if not wrote:
+                    _recap_rests[key] = time.monotonic() + RECAP_REST
 
     threading.Thread(target=run, name="recap", daemon=True).start()
     return True

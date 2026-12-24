@@ -30,7 +30,7 @@ whatifstarrail bridge                  # 可选本地接入 API，需要 WHATIF_
 ```
 
 - 模型配置读项目根目录的 `.env`（见 `.env.example`，已被 Git 忽略），shell 里已有的同名变量优先。**不要把任何密钥写进仓库、日志或提交信息。**
-- 玩家安装走 `install.ps1`（`irm … | iex`）或 `install.cmd`（解压的源码 zip）：uv 和 uv 管理的 Python 3.13 都装进 `%LOCALAPPDATA%\WhatIfStarRail`（`app` 源码、`.venv`、`python`、`tools\uv.exe`），装最新 Release 的 tag，更新时保留 `app\runs` 和 `app\.env`，连不上 PyPI / GitHub 就用清华 PyPI + npmmirror；GitHub 连不上时源码从 jsDelivr 逐个文件下载并按它的 SHA-256 校验。jsDelivr 把 `.ps1` 按 `application/octet-stream` 下发，5.1 的 `irm` 会按错误的编码解码，所以 README 里 jsDelivr 那条命令自己按 UTF-8 解码。更新和卸载先用 `Stop-Running` 关掉从这个目录运行的进程（托盘一直在后台）；更新把旧版本改名 `app.old`，依赖装好才删，失败由 `Restore-Previous` 换回；安装时写 `update.cmd`（托盘的「更新」运行它），缺 WebView2 时下载微软引导安装器补装（未实测）；卸载删掉指向本目录的 Run 项。只支持这种源码安装（以及 `pip install -e`）：`PROJECT_ROOT` 假定 `app/`、`scenarios/`、`prompts/` 就在包旁边，wheel 安装不可用。这个文件必须是**无 BOM 的 UTF-8**，而且只通过 `iex` 执行（BOM 会让 iex 报错；Windows PowerShell 5.1 用 `-File` 读无 BOM 文件会按系统代码页解码），所以里面不能用 `exit`（会关掉玩家的窗口，出错一律 throw），也不用 `Get-FileHash` / `Expand-Archive`（从 PowerShell 7 里启动 5.1 时这些模块加载不了）。改了安装器就在仓库外实跑安装、更新、卸载三遍：`WHATIF_DIR` 指到草稿目录，加 `WHATIF_SOURCE=本仓库`、`WHATIF_NO_SHORTCUT=1`、`WHATIF_NO_LAUNCH=1`，卸载加 `WHATIF_UNINSTALL=1`（会把草稿目录的 runs 移进回收站）；测更新的回滚就把 `WHATIF_SOURCE` 指到一份改坏依赖的源码副本；`WHATIF_MIRROR=1` 强制走镜像，`WHATIF_JSDELIVR=1` + `WHATIF_REF=已有的 tag` 测 jsDelivr。
+- 玩家安装走 `install.ps1`（`irm … | iex`）或 `install.cmd`（解压的源码 zip）：uv 和 uv 管理的 Python 3.13 都装进 `%LOCALAPPDATA%\WhatIfStarRail`（`app` 源码、`.venv`、`python`、`tools\uv.exe`），装最新 Release 的 tag，更新时保留 `app\runs` 和 `app\.env`，连不上 PyPI / GitHub 就用清华 PyPI + npmmirror；GitHub 连不上时源码从 jsDelivr 逐个文件下载并按它的 SHA-256 校验。jsDelivr 把 `.ps1` 按 `application/octet-stream` 下发，5.1 的 `irm` 会按错误的编码解码，所以 README 里 jsDelivr 那条命令自己按 UTF-8 解码。更新和卸载先用 `Stop-Running` 关掉从这个目录运行的进程（托盘一直在后台）；更新先把旧版本改名 `app.old`、换上新版本，再用 `Move-Kept` 搬 `runs` 和 `.env`（**搬故事永远放在改名之后**：先搬的话改名一失败，故事就留在下次会被清空的 `app.new` 里，v0.14.0 及更早的版本会这样丢掉整个故事库），依赖装好才删旧版本，失败由 `Restore-Previous` 换回；开头先从上次中断留下的 `app.new` / `app.old` 里把故事接回来，两边都有就另存 `kept-<时间>-runs`；安装时写 `update.cmd`（托盘的「更新」运行它），缺 WebView2 时下载微软引导安装器补装（未实测）；卸载删掉指向本目录的 Run 项。只支持这种源码安装（以及 `pip install -e`）：`PROJECT_ROOT` 假定 `app/`、`scenarios/`、`prompts/` 就在包旁边，wheel 安装不可用。这个文件必须是**无 BOM 的 UTF-8**，而且只通过 `iex` 执行（BOM 会让 iex 报错；Windows PowerShell 5.1 用 `-File` 读无 BOM 文件会按系统代码页解码），所以里面不能用 `exit`（会关掉玩家的窗口，出错一律 throw），也不用 `Get-FileHash` / `Expand-Archive`（从 PowerShell 7 里启动 5.1 时这些模块加载不了）。改了安装器就在仓库外实跑安装、更新、文件被占用时更新两次、卸载（卸载会删真实的桌面和开始菜单快捷方式，本机装着正式版时先把脚本里这两个路径换掉）：`WHATIF_DIR` 指到草稿目录，加 `WHATIF_SOURCE=本仓库`、`WHATIF_NO_SHORTCUT=1`、`WHATIF_NO_LAUNCH=1`，卸载加 `WHATIF_UNINSTALL=1`（会把草稿目录的 runs 移进回收站）；测更新的回滚就把 `WHATIF_SOURCE` 指到一份改坏依赖的源码副本；`WHATIF_MIRROR=1` 强制走镜像，`WHATIF_JSDELIVR=1` + `WHATIF_REF=已有的 tag` 测 jsDelivr。
 
 ## 代码地图
 
@@ -91,7 +91,7 @@ docs/                       使用指南、架构、评测、版本记录
 - 推理型模型会先消耗 token 再输出正文，`_MAX_TOKENS` 不要调小。
 - 台词记忆（提示词 v7）：`voice_lines` 只从 `lineage` 上的 capture 节点取（玩家看过的，不剧透、不跨分支），跳过最近窗口里已经在上下文的节点，按「玩家这句话 + 当前场景」的字符二元组 BM25 取前几句再按剧情顺序排。`_VOICE_RULE` 只在有 `voice_lines` 时才拼进系统提示，保证短分支的提示词和 v5 完全相同；改这里要跑 `chat-voice-memory`、`whatif-voice-cast`，并和关掉它的消融对比。v6（给每个人物附 voice 描述）试过无效，不要再加回去。
 - 群聊（提示词 v8，模式 `group`）：`group_members` 选人（点名的先说，其余按 `scene_cast` 的最近开口顺序，最多 `GROUP_SIZE` 人，少于 2 人不开放），同一个提示词按顺序每人调用一次，后说的人从 `group.just_now` 看到前面的话，`group.earlier_rounds` 带之前 `GROUP_ROUNDS` 轮全员发言（这时个人 `history` 去掉群聊条目）。每条回应存进该人物自己的 `story_chats`，问题前缀 `GROUP_MARK`、`round_id` 是这一轮的请求编号，`group_rounds` 按它拼回一轮（旧库打开时自动加列；导出只在有值时写 `round_id`，没有群聊的存档旧版本仍能读）。提示词保持最少的规则：「说只有你会说的」「别马上让步」「最后一个人提问」三版都更差且诱发编造（评测文档 v8），不要加回去。改这里跑三个 `group-*` 用例。
-- 前情提要（`story_recaps`）每 `RECAP_EVERY` 个节点一段，按节点缓存（节点的祖先链永不改变，所以兄弟分支共享前缀的提要），由 `refresh_recaps` 在后台线程补齐；失败只记 `recap_error`，绝不阻塞或打断回复。生成时用「最新一段提要 + 其后的节点」，没有提要就退回最近 16 个节点。
+- 前情提要（`story_recaps`）每 `RECAP_EVERY` 个节点一段，按节点缓存（节点的祖先链永不改变，所以兄弟分支共享前缀的提要），由 `refresh_recaps` 在后台线程补齐；失败只记 `recap_error`，绝不阻塞或打断回复，并歇 `RECAP_REST`（10 分钟）再试：采集每存一句就会叫它一次，不歇就是每句一次付费调用。生成时用「最新一段提要 + 其后的节点」，没有提要就退回最近 16 个节点。
 
 **安全**
 - Streamlit 只绑定 `127.0.0.1`（`.streamlit/config.toml` 与 `ui` 命令都要保持）：页面能启动屏幕捕捉。
@@ -114,6 +114,7 @@ docs/                       使用指南、架构、评测、版本记录
 - 只用 `RegisterHotKey`（`Ctrl+Shift+X` 面板、`Ctrl+Shift+Z` 读画面），不装键盘/鼠标钩子，不向任何窗口发送输入（反作弊与用户协议）。测试时也不要用自动化去点游戏：让玩家玩，用录屏 + 回放核对。
 - 面板默认从左边缘打开，并停在字幕区上方（`_panel_rect`，空间不够就变矮，最低 420）：星铁的对话选项在右侧、队伍列表在右边缘。
 - 深色「夜幕玻璃」（它长时间盖在游戏上，不能亮）：深靛底透主视觉的微光、上沿光谱高光、香槟金细边，消息像游戏短信（对方半透明气泡、玩家黄气泡 `--bubble`），发送是唯一的暖色（香槟金 `--confirm`）；窗口底色 `background_color` 要和 `--paper` 一致（圆角外露出来的就是它）。标记状态的颜色各管一件事：琥珀是游戏原剧情（「此刻」卡的花饰），粉紫渐变 `--whatif` 是「如果」分支（如果模式、没选的回答、分支故事的边），青色只表示采集在运行；其余颜色来自人物和主视觉的光谱。分支故事和前情提要用衬线体（`--serif`），是读的不是聊的。画面笔记（`【画面】`）不是人物：`companion.node_speaker` 要先排除它。
+- **坐标**：采集用物理像素，窗口移动用逻辑像素；字幕框一律从 `_subtitle_region()` 取（采集找到的优先，再是手动框的，已经换算好）。贴纸和面板限制在它所在的那块屏幕（`_screen_at`），不要写死第一块。`stop()` 是异步的，刚调用完 `running` 还是真。
 - `OverlayApi` 的公开属性都会被 pywebview 暴露给页面：内部状态一律下划线开头，`test_public_surface_hides_internals` 锁定公开方法清单，新增方法要同步改测试。
 - 页面只通过 `pywebview.api` 取数据，流式回复走 `window.overlay.receive(kind, request, payload)`；Python 侧每 50 ms 批量推送一次。请求编号由页面生成并传给 `ask` / `whatif`：离线回复几毫秒就结束，事件会先于调用返回到达。面板收起时轮询 `snapshot(brief=True)`，不构建场景。
 - 改界面后跑一遍真实窗口截图（`--capturable` + 页面 JS 驱动，脚本放仓库外），不要只看浏览器预览：WebView2 的字体和 DPI 与 Chrome 不完全一样。
@@ -174,8 +175,9 @@ docs/                       使用指南、架构、评测、版本记录
 - 仓库保持干净：不提交临时脚本、评测原始输出、数据库、截图等过程文件；`runs/`、`exports/` 只保留 `.gitkeep`。
 - 根目录 `CLAUDE.md` 只有一行 `@AGENTS.md`，规则都写在本文件。会话结束前更新本文件的「当前状态」，较长的历史写进 `docs/changelog.zh-CN.md`。
 
-## 当前状态（v0.14.0）
+## 当前状态（v0.14.0，main 上有未发布的修复）
 
+- **未发布**（见 changelog 的「未发布」）：更新失败再更新会删掉故事库的修复、停止采集记不住、面板挡字幕、前情提要失败不停重试、双屏、贴纸跟着游戏窗口、只开一个悬浮助手、立绘换 WebP。悬浮助手的定位在真实窗口里跑过（单屏、100% 缩放），**双屏和 125/150% 缩放没有实机看过**。发不发版由用户定。
 - 已发 GitHub Release v0.14.0「趴在对话框上」：贴纸能趴在对话框的细线上、艾利欧照 4.8 剧情重画并换了程序图标、台词存得更完整（含过场字幕）、设定库补齐官方角色页的 91 位、托盘不弹出的修复。v0.13.1「每一页都知道下一步」：空页面带路、头图让位、一屏一个主按钮、小字对比度。v0.13.0「艾利欧」：黑猫艾利欧成为默认形态，和三月七随时互换；设定库到 4.8（5.0 上线后再补）。v0.12.1「神态」：按状态换六种姿势、README 动态头图。v0.12.0「见面」：三月七贴纸代替悬浮球、三步开始清单、首次启动自动展开、README 先图后装。v0.11.1（OpenBLAS 单线程，私有内存 932 → 322 MB）。v0.11.0「待命」：托盘待命（游戏启动弹出悬浮球、随游戏退出、开机自启、每天查新版本）、按章节选进度、更新失败自动回滚、出错给下一步、故事库每日备份、视觉第二轮（磨砂玻璃金线、深色夜幕玻璃悬浮窗）。v0.10.0「上车」：一行命令安装（自带 Python）、自动找字幕框、打开即采集、面板里接模型，加上浅色苹果式视觉重做。v0.9.0「群星」：人物头像与命途徽记、星轨插画、命途星图。v0.8.0「专注主线」：按第一次星铁实机试玩（[docs/playtest.zh-CN.md](docs/playtest.zh-CN.md)）的意见改焦点、注意力、大小、自动分流、「……」、读画面版面、截屏失败重试，删掉朗读和分享卡。版本号只有 `pyproject.toml` 和 `astral_agents.__version__` 两处，`test_version_matches_pyproject` 保证一致，工作室侧栏从 `__version__` 读取。之后的改动记在 changelog 的「未发布」一节，升版本号时一起发版（tag + 中文发版说明，格式照 v0.4.0 / v0.6.0）。
 
 - 悬浮助手：贴纸（艾利欧 / 三月七）+ 侧边面板（左侧、字幕上方，可调大小）、跟随字幕、‹ › / ← → 翻看前几句、场景人物、流式对话、「大家」群聊、消息自动分流、一键「如果」（分支故事在对话区完整显示，没选的选项是快捷按钮）、读一下画面（可撤销）、智库条、前情提要、截屏排除、两个热键、进程锁、不拿键盘、剧情走几句自动收起。

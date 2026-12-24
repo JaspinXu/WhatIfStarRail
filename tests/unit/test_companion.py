@@ -1,5 +1,6 @@
 import contextlib
 import json
+import threading
 
 import pytest
 
@@ -444,3 +445,30 @@ def test_an_older_database_gains_the_round_column(tmp_path):
     assert [h["round_id"] for h in store.branch_history(["n"], "丹恒")] == [None, "r1"]
     assert [h["question"] for h in store.branch_history(["n"], "丹恒", solo=True)] == ["在吗"]
 
+
+def test_a_recap_that_fails_is_not_asked_for_again_on_every_line(tmp_path, monkeypatch):
+    # Capture asks after each saved line: with no balance left that was one paid call per line.
+    from astral_agents import companion
+
+    store = StoryStore(tmp_path / "s.sqlite")
+    node = None
+    for i in range(companion.CONTEXT_NODES + companion.RECAP_EVERY + 1):
+        node = store.add(f"第 {i} 句", f"台词 {i}", "三月七", "capture", node)
+    calls = []
+    answers = {"text": ""}
+    monkeypatch.setattr(companion, "model_ready", lambda store: True)
+    monkeypatch.setattr(companion, "_complete", lambda *a: calls.append(1) or answers["text"])
+
+    def line():
+        companion.refresh_recaps(store, node)
+        for thread in [t for t in threading.enumerate() if t.name == "recap"]:
+            thread.join(10)
+
+    for _ in range(5):
+        line()
+    assert len(calls) == 1
+    answers["text"] = "前情"
+    monkeypatch.setattr(companion, "_recap_rests", {})  # ten minutes later
+    line()
+    line()
+    assert len(calls) == 2 and companion.context_window(store, store.lineage(node))[0] == "前情"

@@ -130,13 +130,16 @@ if ($env:WHATIF_UNINSTALL) {
     if ($entry -and $entry.Contains($Dir)) { Remove-ItemProperty -Path $RunKey -Name 'WhatIfStarRail' }
     Remove-Item -LiteralPath (Join-Path $Desktop "$Name.lnk") -Force -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $Menu -Recurse -Force -ErrorAction SilentlyContinue
-    $stories = Join-Path $App 'runs'
-    if (Test-Path $stories) {
-        # The stories are the player's: to the Recycle Bin, where they can be restored.
+    # The stories are the player's: to the Recycle Bin, where they can be restored. Also those an
+    # interrupted update left beside app\ (see "the stories" below).
+    $stories = @(Get-ChildItem -LiteralPath $Dir -Directory -Force -ErrorAction SilentlyContinue | ForEach-Object {
+        if ($_.Name -in 'app', 'app.old', 'app.new') { Join-Path $_.FullName 'runs' } elseif ($_.Name -like 'kept-*-runs') { $_.FullName }
+    } | Where-Object { Test-Path -LiteralPath $_ })
+    foreach ($folder in $stories) {
         Add-Type -AssemblyName Microsoft.VisualBasic
-        [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory($stories, 'OnlyErrorDialogs', 'SendToRecycleBin')
-        Say "故事库已移到回收站（runs 文件夹），需要时可以还原。"
+        [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory($folder, 'OnlyErrorDialogs', 'SendToRecycleBin')
     }
+    if ($stories) { Say "故事库已移到回收站（runs 文件夹），需要时可以还原。" }
     # uninstall.cmd is still running from this folder: remove everything else now, the
     # folder itself a moment after this window closes.
     Get-ChildItem -LiteralPath $Dir -Force | Where-Object { $_.Name -ne 'uninstall.cmd' } |
@@ -198,9 +201,58 @@ if (-not (Test-Path $Uv)) {
     Say "uv $($wheel.Groups[2].Value)"
 }
 
+# ------------------------------------------------------------------ the stories
+# runs\ (stories) and .env (model settings) live inside the copy an update replaces. They stay
+# where they are until the new copy is in place, and no folder is deleted while it holds them.
+$new = Join-Path $Dir 'app.new'
+
+function Test-Kept([string]$Path) {
+    # The source has a runs\ of its own with nothing but a .gitkeep in it.
+    if (Test-Path -LiteralPath $Path -PathType Leaf) { return $true }
+    return [bool](Get-ChildItem -LiteralPath $Path -Recurse -File -Force -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -ne '.gitkeep' } | Select-Object -First 1)
+}
+
+# Move the stories and settings from one copy to another. The other copy has its own already
+# (it was used in between): both are kept, these in a folder of their own beside app\.
+function Move-Kept([string]$From, [string]$To) {
+    foreach ($keep in 'runs', '.env') {
+        $have = Join-Path $From $keep
+        if (-not (Test-Kept $have)) { continue }
+        $place = Join-Path $To $keep
+        if (Test-Kept $place) {
+            $place = Join-Path $Dir ('kept-{0:yyyyMMdd-HHmmss}-{1}' -f (Get-Date), $keep.TrimStart('.'))
+            Say "找到上次更新留下的另一份 $keep，放在 $place" 'Yellow'
+        } else {
+            Remove-Item -LiteralPath $place -Recurse -Force -ErrorAction SilentlyContinue
+        }
+        Move-Item -LiteralPath $have -Destination $place
+    }
+}
+
+function Restore-Previous {
+    if (-not (Test-Path $Previous)) { return }
+    Move-Kept $App $Previous
+    Remove-Item -LiteralPath $App -Recurse -Force -ErrorAction SilentlyContinue
+    if (Test-Path $App) {
+        # Something holds a file in it. The next run finds the stories in app.old.
+        Say "没能换回原来的版本：故事和模型设置在 $Previous，关掉别的程序后再运行一次就会接回来。" 'Yellow'
+        return
+    }
+    Rename-Item -LiteralPath $Previous -NewName (Split-Path $App -Leaf)
+    Say "更新没有完成，已换回原来的版本；故事和模型设置都还在。" 'Yellow'
+}
+
+# An update that was cut short (power, a closed window, a locked file) left them in app.new or app.old.
+if (-not (Test-Path $App) -and (Test-Path $Previous)) { Rename-Item -LiteralPath $Previous -NewName (Split-Path $App -Leaf) }
+foreach ($left in $new, $Previous) {
+    if (-not (Test-Path $left)) { continue }
+    New-Item -ItemType Directory -Force -Path $App | Out-Null
+    Move-Kept $left $App
+}
+
 # ------------------------------------------------------------------ source
 Step "下载$Name"
-$new = Join-Path $Dir 'app.new'
 Remove-Item -LiteralPath $new -Recurse -Force -ErrorAction SilentlyContinue
 if ($env:WHATIF_SOURCE) {
     $source = (Resolve-Path $env:WHATIF_SOURCE).Path
@@ -240,28 +292,17 @@ if ($env:WHATIF_SOURCE) {
 }
 # Updating keeps the stories (runs\) and the model settings (.env) of the copy it replaces.
 if (Test-Path $App) {
-    foreach ($keep in 'runs', '.env') {
-        $old = Join-Path $App $keep
-        if (Test-Path $old) {
-            Remove-Item -LiteralPath (Join-Path $new $keep) -Recurse -Force -ErrorAction SilentlyContinue
-            Move-Item -LiteralPath $old -Destination (Join-Path $new $keep)
-        }
-    }
     # Kept until the new copy's packages are installed: a failed update puts it back.
     Remove-Item -LiteralPath $Previous -Recurse -Force -ErrorAction SilentlyContinue
-    Rename-Item -LiteralPath $App -NewName (Split-Path $Previous -Leaf)
+    try { Rename-Item -LiteralPath $App -NewName (Split-Path $Previous -Leaf) }
+    catch { throw "有别的程序正在使用 $App 这个文件夹（比如在里面打开的终端），关掉它再运行一次。现在的版本和故事都没有动。" }
 }
-Move-Item -LiteralPath $new -Destination $App
-
-function Restore-Previous {
-    if (-not (Test-Path $Previous)) { return }
-    foreach ($keep in 'runs', '.env') {
-        $now = Join-Path $App $keep
-        if (Test-Path $now) { Move-Item -LiteralPath $now -Destination (Join-Path $Previous $keep) -Force }
-    }
-    Remove-Item -LiteralPath $App -Recurse -Force -ErrorAction SilentlyContinue
-    Rename-Item -LiteralPath $Previous -NewName (Split-Path $App -Leaf)
-    Say "更新没有完成，已换回原来的版本；故事和模型设置都还在。" 'Yellow'
+try {
+    Move-Item -LiteralPath $new -Destination $App
+    Move-Kept $Previous $App
+} catch {
+    Restore-Previous
+    throw "新版本没有换上去：$($_.Exception.Message)"
 }
 
 # ------------------------------------------------------------------ Python and packages
