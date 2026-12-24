@@ -572,3 +572,13 @@ def test_format_premise_and_check_connection_clean_think(tmp_path, monkeypatch):
     text, _ms = companion.check_connection(store)
     assert text == "连接成功"
     assert captured["timeout"] == (60.0, 10.0)
+
+
+def test_the_longest_message_to_everyone_survives_an_archive(tmp_path):
+    from astral_agents.companion import GROUP_MARK
+
+    store = StoryStore(tmp_path / "long.sqlite")
+    leaf = _scene(store, [("三月七", "留下来吧！"), ("丹恒", "时间不多了。")])
+    store.chat(leaf, "丹恒", GROUP_MARK + "大" * 4000, "嗯。", round_id="r1")  # what the panel lets a player type
+    copy = StoryStore(tmp_path / "copy.sqlite")
+    assert copy.import_archive(store.export(leaf))

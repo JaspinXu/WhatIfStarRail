@@ -459,7 +459,7 @@ def capture_settings(store, service):
                    "字幕换了才识别；说话人按版面识别（名字在上、台词在下），会自动加入在场人物，菜单、任务栏和选项不会存成台词。")
         auto = st.toggle("自动找到游戏里的字幕（推荐）", value=saved.auto, key="capture_auto",
                          help="按游戏窗口的位置和大小算出对话字幕在哪，全屏、无边框、窗口化都可以；"
-                              "窗口移动或改分辨率时自动跟上。关掉后可以手动框选区域。")
+                              "窗口移动或改分辨率时自动跟上。关掉后可以选预设或填屏幕坐标。")
         if auto != saved.auto:
             saved = saved.model_copy(update={"auto": auto})
             store.save_setting("capture_profile", saved.model_dump())
@@ -1132,7 +1132,7 @@ def connections(store, ready):
                 try:
                     with st.spinner("正在查可用模型，并请模型说一句话…"):
                         chosen, reply, latency = model_setup.connect(
-                            store, provider, key or (os.getenv("OPENAI_API_KEY", "") if same else ""), model, base)
+                            store, provider, key, model, base)
                 except Exception as exc:
                     st.error(describe_error(exc))
                 else:

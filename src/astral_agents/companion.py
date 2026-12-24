@@ -360,6 +360,12 @@ class StoryStore:
                                "replies": [(r["actor"], r["answer"])]})
         return rounds[-limit:]
 
+    def round_replies(self, round_id):
+        """Who has answered in one "大家" round, in turn: [(actor, answer)]."""
+        with self.connect() as db:
+            return [(r["actor"], r["answer"]) for r in db.execute(
+                "SELECT actor, answer FROM story_chats WHERE round_id=? ORDER BY id", (round_id,))]
+
     def chat(self, node_id, actor, question, answer, round_id=None):
         with self.connect() as db:
             db.execute("INSERT INTO story_chats(node,actor,question,answer,round_id) VALUES (?,?,?,?,?)",
@@ -958,6 +964,17 @@ def generate(store, node_id, instruction, *, actor=None, live=False, mode=None, 
     return text
 
 
+def answer_text(response):
+    """What a test call answered. Nothing at all means the service does not really work with this
+    model; a reasoning model that used up the small budget thinking (cut at the length) does."""
+    choices = getattr(response, "choices", None) or []
+    message = choices[0].message if choices else None
+    text = (getattr(message, "content", None) or "") if message else ""
+    if not clean_reply(text) and (not message or getattr(choices[0], "finish_reason", None) != "length"):
+        raise ValueError("模型没有返回正文，换一个模型再试。")
+    return text
+
+
 def check_connection(store):
     """One tiny round trip so Settings can show a real verdict instead of 'configured'."""
     if not model_ready(store):
@@ -972,6 +989,5 @@ def check_connection(store):
             reply = client.chat.completions.create(
                 model=model, max_tokens=400,
                 messages=[{"role": "user", "content": "只回复：连接成功"}])
-            choices = getattr(reply, "choices", None) or []
-            text = choices[0].message.content if choices else ""
+            text = answer_text(reply)
     return clean_reply(text or "")[:40], round((time.perf_counter() - started) * 1000)

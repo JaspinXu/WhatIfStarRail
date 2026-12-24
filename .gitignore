@@ -13,8 +13,7 @@ venv/
 .env
 .DS_Store
 .idea/
-.vscode/*
-!.vscode/settings.json
+.vscode/
 
 runs/*
 !runs/.gitkeep

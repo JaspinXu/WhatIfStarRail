@@ -19,7 +19,7 @@ from astral_agents.companion_models import CaptureProfile
 from astral_agents.domain.models import StateChange
 
 OUT = ROOT / "docs" / "assets" / "readme"
-HERE = Path(__file__).parent  # flow-*.webp: the strips on top of the cards, drawn for this figure
+HERE = Path(__file__).parent  # the strips on top of the cards are real: see overlay.py for where they come from
 EVERY = CaptureProfile.model_fields["interval"].default
 CHANGES = len(get_args(StateChange.model_fields["kind"].annotation))
 
@@ -77,6 +77,15 @@ def art(name):
     return f'<img class="art" src="flow-{name}.webp" alt="">'
 
 
+def subtitle_strip():
+    """The name and line in the recorded frame, boxed the way capture reads them."""
+    left, top, scale = 542, 754, .45  # of the frame's own pixels
+    boxes = "".join(f'<i style="left:{(x - left) * scale:g}px;top:{(y - top) * scale:g}px;width:{w * scale:g}px;height:{h * scale:g}px"></i>'
+                    for x, y, w, h in [(896, 794, 128, 52), (556, 852, 810, 46)])
+    return (f'<div class="art seen" style="background-image:url(game.webp);background-size:{1856 * scale}px auto;'
+            f'background-position:{-left * scale:g}px {-top * scale:g}px">{boxes}</div>')
+
+
 def page(size, css, body):
     return (f'<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><style>{BASE}'
             f'html, body {{ width: {size[0]}px; height: {size[1]}px; }}{css}</style></head><body>{body}</body></html>')
@@ -85,7 +94,9 @@ def page(size, css, body):
 GRAPH_CSS = """
 .graph { position: absolute; left: 0; top: 158px; }
 .art { display: block; width: calc(100% + 40px); height: 92px; margin: -20px -20px 8px; border-radius: 22px 22px 0 0;
-  mask-image: linear-gradient(#000 76%, transparent); }
+  object-fit: cover; }
+.seen { position: relative; overflow: hidden; }
+.seen i { position: absolute; border: 2px solid #00c2ff; border-radius: 6px; box-shadow: 0 0 10px rgba(0, 194, 255, .6); }
 .graph text { font-size: 15px; fill: #474c70; }
 .graph .say { font-weight: 800; fill: #1b1d3a; }
 .graph .if { font-weight: 800; fill: #b3208f; }
@@ -143,7 +154,7 @@ def pipeline():
     top, height = 100, 606
     body = f"""<header><h1>一句台词的旅程</h1><p>截图和故事库都留在你的电脑上；生成时，才把需要的文字发给你选的模型。</p></header>
 <section class="card" style="--light:{cyan};left:40px;top:{top}px;width:376px;height:{height}px">
-{art("capture")}{head(1, "捕捉", "看见屏幕上的台词")}
+{subtitle_strip()}{head(1, "捕捉", "看见屏幕上的台词")}
 <div class="lane"><b>采样线程 · 每 {EVERY:g} 秒看一眼</b>
 {step("找到字幕", "跟着游戏窗口走；被别的窗口挡住就跳过")}
 {step("等它停稳", "画面停住、又换了字，才算新的一句")}
@@ -180,7 +191,7 @@ def pipeline():
 <div class="door"><img src="march.webp" alt=""><h3>工作室</h3><p>看分支地图、改角色、写开局</p></div>
 <div class="door"><span class="plug">API</span><h3>本地接口</h3><p>别的字幕工具也能送台词进来</p></div>
 </div>"""
-    shoot(page(size, GRAPH_CSS, body), size, OUT / "pipeline.webp", files=[UI / "elio.webp", UI / "march.webp", *HERE.glob("flow-*.webp")])
+    shoot(page(size, GRAPH_CSS, body), size, OUT / "pipeline.webp", files=[UI / "elio.webp", UI / "march.webp", HERE / "game.webp", *HERE.glob("flow-*.webp")])
 
 
 SIM_CSS = """

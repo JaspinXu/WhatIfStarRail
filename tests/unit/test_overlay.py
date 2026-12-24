@@ -124,6 +124,33 @@ def test_a_message_to_everyone_is_answered_in_turn(tmp_path, offline):
     assert api.group_chats(second) == []  # an earlier point of the branch never sees it
 
 
+def test_a_round_that_broke_off_goes_on_with_whoever_had_not_answered(tmp_path, monkeypatch, offline):
+    recorder = Recorder()
+    api, store, (_, _, narration) = make_api(tmp_path, recorder)
+    question, broken, asked = "你们怎么看？", [True], []
+
+    def answer(store, node, question, *, actor, live, mode, group):
+        asked.append((actor, [s["name"] for s in group["just_now"]]))
+        if actor == "伊莉莎" and broken[0]:
+            raise ValueError("余额不足")
+        yield f"{actor}的回答。"
+
+    monkeypatch.setattr("astral_agents.overlay.stream_generate", answer)
+    api.ask_group(narration, question, "rgroup01")
+    assert recorder.finished.wait(5) and recorder.events[-1][0] == "error"
+    broken[0] = False
+    recorder.finished.clear()
+    while not api._busy.acquire(timeout=5):  # the first round has let go
+        pass
+    api._busy.release()
+    assert api.ask_group(narration, question, "rgroup02", "rgroup01")["ok"]
+    assert recorder.finished.wait(5) and recorder.events[-1][0] == "done"
+    # The first one is not asked (and paid for) twice; the second still hears what they said.
+    assert asked == [("蒂玛·声波", []), ("伊莉莎", ["蒂玛·声波"]), ("伊莉莎", ["蒂玛·声波"])]
+    rounds = api.group_chats(narration)
+    assert [[r["who"] for r in one["replies"]] for one in rounds] == [["蒂玛·声波", "伊莉莎"]]
+
+
 def test_everyone_needs_two_people_in_the_scene(tmp_path, offline):
     store = StoryStore(tmp_path / "alone.sqlite")
     alone = capture(store, "伊莉莎\n打住。", 1)
@@ -509,13 +536,15 @@ def test_reading_the_screen_saves_a_note_that_can_be_taken_back(tmp_path, offlin
     api, store, (_, _, narration) = make_api(tmp_path)
     store.save_setting("capture_timeline", "t")  # set when capture starts: the read joins the live story
     screen = {"left": 0, "top": 0, "width": 1920, "height": 1080}
-    monkeypatch.setattr(api, "_look", lambda profile, region: (screen, np.zeros((1080, 1920, 3), np.uint8), None))
+    chat_window = [(100, 500), (148, 500)]  # a chat program over the left of the game
+    monkeypatch.setattr(api, "_look", lambda *_: (screen, np.zeros((1080, 1920, 3), np.uint8), None, chat_window))
 
     def box(x, y, text, score=0.99):
         return [[[x, y], [x + 400, y], [x + 400, y + 30], [x, y + 30]], text, score]
 
     results = [box(888, 853, "#27鲁珀特"), box(625, 889, "天才俱乐部#27号会员，自号「帝皇」。"),
-               box(37, 1041, "UID:100000001"), box(1709, 401, "大丽花"), box(56, 13, "生研院"), box(77, 960, "Enter")]
+               box(37, 1041, "UID:100000001"), box(1709, 401, "大丽花"), box(56, 13, "生研院"), box(77, 960, "Enter"),
+               box(60, 490, "今晚别忘了回我消息")]
     api._engine = lambda frame: (results, None)
     read = api.read_screen()
     assert read["ok"] and read["text"] == "#27鲁珀特\n天才俱乐部#27号会员，自号「帝皇」。"  # no UID, no HUD
@@ -527,7 +556,7 @@ def test_reading_the_screen_saves_a_note_that_can_be_taken_back(tmp_path, offlin
     assert api.undo_read(read["node"])["ok"] and store.latest("capture")["id"] == narration
     assert not api.undo_read(narration)["ok"]  # only this session's reads
 
-    monkeypatch.setattr(api, "_look", lambda profile, region: (screen, None, "msedge.exe"))
+    monkeypatch.setattr(api, "_look", lambda *_: (screen, None, "msedge.exe", []))
     blocked = api.read_screen()
     assert not blocked["ok"] and "Edge 浏览器" in blocked["error"]
 
@@ -718,3 +747,25 @@ def test_shared_ocr_engine_reuses_one_instance(tmp_path, offline, monkeypatch):
     api_two, *_ = make_api(tmp_path)
     assert api_one._ocr() is api_two._ocr()
     assert len(created) == 1
+
+
+def test_only_the_game_window_is_read_and_other_windows_over_it_are_marked(tmp_path, offline, monkeypatch):
+    from types import SimpleNamespace
+
+    from astral_agents import overlay, screen_owner
+
+    api, *_ = make_api(tmp_path)
+    monkeypatch.setattr("astral_agents.choices.screen_of", lambda region: {"left": 0, "top": 0, "width": 1920, "height": 1080})
+    monkeypatch.setattr(overlay, "covering_program", lambda *a: None)
+    monkeypatch.setattr(overlay, "grab", lambda region: region)
+    monkeypatch.setattr(overlay, "foreign_spots", lambda region, games: [(1, 2)])
+    profile = SimpleNamespace(game_processes=lambda: ["StarRail.exe"])
+    window = {"left": 400, "top": 200, "width": 1600, "height": 900}  # hangs over the right and bottom edges
+    screen, frame, blocker, foreign = api._look(profile, None, window)
+    assert screen == frame == {"left": 400, "top": 200, "width": 1520, "height": 880}
+    assert blocker is None and foreign == [(1, 2)]
+
+    region = {"left": 100, "top": 50, "width": 192, "height": 96}
+    owners = lambda points: ["weixin.exe" if x < 148 else "StarRail.exe" for x, _ in points]  # noqa: E731
+    assert screen_owner.foreign_spots(region, ["starrail.exe"], owners=owners) == [(24, 24), (24, 72)]
+    assert screen_owner.foreign_spots(region, ["starrail.exe"], owners=lambda points: None) == []

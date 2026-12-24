@@ -173,6 +173,22 @@ def friendly_name(program: str) -> str:
     return _FRIENDLY.get(program.casefold(), program[:-4] if program.casefold().endswith(".exe") else program)
 
 
+def foreign_spots(region: Region, games: Iterable[str], step: int = 48, owners=None) -> list[tuple[int, int]]:
+    """Points of the region, every ``step`` pixels, where another program's window shows (relative
+    to its corner). A small chat window beside the middle is enough to put its words in a full
+    read of the screen; empty when owners cannot be determined."""
+    wanted = {name.casefold() for name in games if name}
+    if not wanted:
+        return []
+    spots = [(x, y) for y in range(step // 2, region["height"], step) for x in range(step // 2, region["width"], step)]
+    points = [(region["left"] + x, region["top"] + y) for x, y in spots]
+    try:
+        found = (owners or point_owners)(points)
+    except Exception:  # pragma: no cover - defensive, like region_owners
+        found = None
+    return [spot for spot, name in zip(spots, found or [], strict=False) if name and name.casefold() not in wanted]
+
+
 def covering_program(
     region: Region,
     games: Iterable[str],
@@ -312,7 +328,16 @@ def click_through(ex_style: int) -> bool:
     return (ex_style & both) == both
 
 
+def point_owners(points: list[tuple[int, int]]) -> list[str | None] | None:
+    """The executable showing at each point of the screen, or None if that cannot be read."""
+    return _windows_point_owners(points) if sys.platform == "win32" else None
+
+
 def _windows_region_owners(region: Region) -> list[str] | None:
+    return [name for name in _windows_point_owners(probe_points(region)) if name] or None
+
+
+def _windows_point_owners(points) -> list[str | None]:
     import ctypes
     from ctypes import wintypes as w
 
@@ -342,19 +367,15 @@ def _windows_region_owners(region: Region) -> list[str] | None:
             while root and not shows_at(root, x, y):
                 root = user32.GetWindow(root, 2)
         return None
-    # Region coordinates are physical pixels (as mss uses them); read the points the same way.
+
+    # The points are physical pixels (as mss uses them); read them the same way.
     with _per_monitor_dpi(user32):
         pids = []
-        for x, y in probe_points(region):
-            root = visible_root(x, y)
-            if not root:
-                continue
-            pid = w.DWORD()
-            user32.GetWindowThreadProcessId(root, ctypes.byref(pid))
-            pids.append(pid.value)
-    if not pids:
-        return None
-
-    names = _cached_process_names(pids)
-    found = [names[pid] for pid in pids if pid in names]
-    return found or None
+        for x, y in points:
+            root, pid = visible_root(x, y), w.DWORD()
+            if root:
+                user32.GetWindowThreadProcessId(root, ctypes.byref(pid))
+            pids.append(pid.value if root else None)
+    known = [pid for pid in pids if pid is not None]
+    names = _cached_process_names(known) if known else {}
+    return [names.get(pid) for pid in pids]

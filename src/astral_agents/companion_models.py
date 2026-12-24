@@ -32,7 +32,7 @@ class ArchivedChat(BaseModel):
     id: int | None = None
     node: str
     actor: str = Field(min_length=1, max_length=120)
-    question: str = Field(min_length=1, max_length=4000)
+    question: str = Field(min_length=1, max_length=4100)  # 4000 typed, plus the mark of a "大家" message
     answer: str = Field(min_length=1, max_length=24000)
     round_id: str | None = Field(default=None, max_length=64)  # replies to one "大家" message
 

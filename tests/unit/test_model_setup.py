@@ -1,4 +1,5 @@
 import os
+from contextlib import nullcontext
 
 import pytest
 
@@ -103,7 +104,8 @@ def test_find_models_and_try_model_strip_reasoning_and_guard_empty_choices(monke
     for reply, expected in [
         (SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content="<think>思考</think>\n连接成功"))]), "连接成功"),
         (SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content="推理中</think>OK"))]), "OK"),
-        (SimpleNamespace(choices=[]), ""),
+        # Thought through the whole small budget: the model works, it just had no room to say so.
+        (SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=""), finish_reason="length")]), ""),
     ]:
         monkeypatch.setattr(model_setup, "_client", lambda *a, reply=reply, **kw: FakeClient(reply))
         text, latency = model_setup.try_model("deepseek", "sk-ok", "deepseek-chat")
@@ -133,3 +135,35 @@ def test_model_setup_client_uses_short_connect_timeout():
         assert (client.timeout.connect, client.timeout.read) == (6.0, 12.0)
     finally:
         client.close()
+
+
+def test_a_service_that_answers_nothing_is_not_saved_over_a_working_one(tmp_path, monkeypatch):
+    from types import SimpleNamespace as NS
+
+    env = tmp_path / ".env"
+    env.write_text("OPENAI_API_KEY=works\n", encoding="utf-8")
+    store = StoryStore(tmp_path / "s.sqlite")
+    for reply in (NS(choices=[]), NS(choices=[NS(message=NS(content="<think>嗯</think>"), finish_reason="stop")])):
+        client = NS(chat=NS(completions=NS(create=lambda reply=reply, **kw: reply)))
+        monkeypatch.setattr(model_setup, "_client", lambda *a, client=client, **kw: nullcontext(client))
+        with pytest.raises(ValueError, match="没有返回正文"):
+            model_setup.connect(store, "deepseek", "sk-new", "mute", env_path=env)
+    assert env.read_text(encoding="utf-8") == "OPENAI_API_KEY=works\n" and not store.setting("model")
+
+
+def test_a_saved_key_is_only_ever_sent_to_the_service_it_belongs_to(tmp_path, monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-of-a")
+    monkeypatch.setenv("OPENAI_BASE_URL", "https://a.example/v1/")
+    store, env, sent = StoryStore(tmp_path / "s.sqlite"), tmp_path / ".env", []
+    monkeypatch.setattr(model_setup, "try_model", lambda provider, key, model, base="": sent.append(key) or ("好", 1))
+    monkeypatch.setattr(model_setup, "save_env", lambda values, path=None: None)
+    for provider, base in (("custom", "https://b.example/v1"), ("deepseek", "")):
+        with pytest.raises(ValueError, match="密钥"):
+            model_setup.connect(store, provider, "", "m", base, env_path=env)
+    assert sent == []
+    model_setup.connect(store, "custom", "", "m", "https://a.example/v1", env_path=env)  # same place: keep it
+    assert sent == ["sk-of-a"]
+    # The panel says 「已保存，留空就用原来的」 for the preset services too.
+    monkeypatch.setenv("OPENAI_BASE_URL", "https://api.deepseek.com")
+    model_setup.connect(store, "deepseek", "", "m", env_path=env)
+    assert sent == ["sk-of-a", "sk-of-a"]

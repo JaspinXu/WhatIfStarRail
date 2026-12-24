@@ -14,7 +14,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-from astral_agents.companion import clean_reply
+from astral_agents.companion import answer_text, clean_reply
 from astral_agents.env import PROJECT_ROOT
 
 # Services a player in China can sign up for and reach directly, plus a free local one.
@@ -114,9 +114,14 @@ def try_model(provider: str, key: str, model: str, base_url: str = "") -> tuple[
             response = client.chat.completions.create(
                 model=model, max_tokens=400,
                 messages=[{"role": "user", "content": "只回复：连接成功"}])
-            choices = getattr(response, "choices", None) or []
-            raw = choices[0].message.content if choices and choices[0].message else ""
+            raw = answer_text(response)
     return clean_reply(raw or "")[:40], round((time.perf_counter() - started) * 1000)
+
+
+def saved_key(provider: str, base_url: str = "") -> str:
+    """The key in use, if this is the service it belongs to: another one must never be sent it."""
+    here, saved = endpoint(provider, base_url), os.getenv("OPENAI_BASE_URL", "").strip().rstrip("/")
+    return os.getenv("OPENAI_API_KEY", "") if here == saved else ""
 
 
 def connect(store, provider: str, key: str, model: str = "", base_url: str = "", env_path: Path | None = None):
@@ -124,10 +129,12 @@ def connect(store, provider: str, key: str, model: str = "", base_url: str = "",
     (model, reply, milliseconds). Nothing is saved unless the model answered."""
     preset = PROVIDERS.get(provider, PROVIDERS["custom"])
     key = LOCAL_KEY if preset.get("local") else key.strip()
-    if not key and provider != "custom":
+    if not key and provider != "custom" and not saved_key(provider, base_url):
         raise ValueError("先粘贴这个服务的密钥。")
-    if not key:
-        key = os.getenv("OPENAI_API_KEY", "")  # "其他服务" kept its saved key
+    if not key:  # left empty: the saved key, but only for the address it was given for
+        key = saved_key(provider, base_url)
+        if not key and os.getenv("OPENAI_API_KEY"):
+            raise ValueError("接口地址换了，请粘贴这个服务自己的密钥（不用密钥的服务随便填一个）。")
     model = model.strip() or find_models(provider, key, base_url)[1]
     reply, latency = try_model(provider, key, model, base_url)
     save_env({"OPENAI_API_KEY": key, "OPENAI_BASE_URL": endpoint(provider, base_url), "ASTRAL_OPENAI_MODEL": model},

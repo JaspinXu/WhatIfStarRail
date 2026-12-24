@@ -531,7 +531,6 @@ state = repository.get_state(selected_run)
 manifest = repository.get_manifest(selected_run)
 label, label_class = status_label(state.status)
 metrics = evaluate_run(repository, selected_run)
-run_code = selected_run.split("-")[-1].upper()
 max_rounds = manifest.max_rounds or bundle.scenario.max_rounds
 # Runs created before a scenario YAML edit can be viewed but not advanced or replayed.
 compatible = (
@@ -1067,17 +1066,17 @@ with tabs[4]:
     layer_content = [
         (
             "01 / 公开设定",
-            "蓝色矩形 · 不可修改",
+            "不可修改",
             "只保存本次实验需要的最小公开角色事实，并记录来源与访问版本。",
         ),
         (
             "02 / 场景真相",
-            "青色圆形 · 事件确认",
+            "事件确认",
             "地点、资源、线索与任务状态只能由白名单里的事件经规则引擎更新。",
         ),
         (
             "03 / 角色认知",
-            "琥珀菱形 · 可能错误",
+            "可能错误",
             "角色只接收权限过滤后的观察和本人记忆；信念始终保留证据来源。",
         ),
     ]

@@ -737,15 +737,26 @@
     text = (text ?? $("input").value).trim();
     if (!text || state.request || state.aiming || !state.nodeId) return;
     const cast = (state.snap && state.snap.node && state.snap.node.cast) || [];
-    const to = again && (again.whatif || again.actor === GROUP || cast.includes(again.actor)) ? again : route(text);
+    const to = again || route(text);
     if (!to.whatif && !to.actor) { flash("这一刻还没有可以对话的人物。想改写剧情，可以写「如果……」。"); return; }
     state.aiming = true;  // loading the earlier conversation: a second Enter must not send twice
-    try { await aim(to); } finally { state.aiming = false; }
+    try {
+      // The story has moved on. A rewrite belongs to the moment it was written for, a broken-off
+      // round to its scene, and someone who has left can only be asked back there.
+      const stays = again && !again.whatif && !again.partly && (again.actor === GROUP ? cast.length > 1 : cast.includes(again.actor));
+      if (again && !stays && again.nodeId !== state.nodeId) {
+        state.follow = false; state.nodeId = again.nodeId;
+        await refresh();
+        if (state.nodeId !== again.nodeId) { flash("那一刻的剧情已经删掉了，换一句重新说吧。"); return; }
+      }
+      await aim(to);
+    } finally { state.aiming = false; }
     const whatif = state.whatif, actor = state.actor, nodeId = state.nodeId, group = !whatif && actor === GROUP;
-    const sent = state.lastSent = { text, whatif, actor };
-    state.failure = null;
     // The page names the request: its first events can arrive before the call below returns.
     const request = `r${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+    const goesOn = !!(again && again.partly && group);  // the rest of a round some have answered
+    const sent = state.lastSent = { text, whatif, actor, nodeId, round: goesOn ? again.round : request };
+    state.failure = null;
     state.request = request;
     const thread = $("thread");
     thread.querySelectorAll(".hint, .msg.flash").forEach((n) => n.remove());
@@ -762,7 +773,7 @@
     reply.dataset.request = request;
     state.streamBody = reply.querySelector(".body");
     waitFor(state.streamBody, whatif ? "正在改写" : (group ? "大家在想" : `${actor}在想`));
-    thread.append(said, reply);
+    thread.append(...(goesOn ? [reply] : [said, reply]));
     scrollThread();
     $("send").disabled = true;
     if (!again) $("input").value = "";
@@ -770,7 +781,7 @@
     let result;
     try {
       result = whatif ? await api.whatif(nodeId, text, request)
-        : (group ? await api.ask_group(nodeId, text, request) : await api.ask(nodeId, actor, text, request));
+        : (group ? await api.ask_group(nodeId, text, request, goesOn ? sent.round : null) : await api.ask(nodeId, actor, text, request));
     } catch (err) {
       result = { ok: false, error: "悬浮助手没有响应，请重试。" };
     }

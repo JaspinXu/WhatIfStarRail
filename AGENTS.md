@@ -7,7 +7,7 @@
 非官方、非商业的《崩坏：星穹铁道》同人伴游。产品主体是**悬浮助手**，Streamlit 页面是配套的**工作室**，另有一个实验性的多人物模拟器：
 
 - **悬浮助手**（`whatifstarrail overlay`，主产品，Windows）：收起时是屏幕边上的贴纸（艾利欧或三月七），点开是侧边面板。跟随实时字幕，不切屏就能和当前场景的人物对话，或写「如果」生成分支。
-- **工作室 · 星铁伴游**（`whatifstarrail ui`）：框选字幕区域、配置模型、故事档案与分支地图、角色档案、原创开局与续演。和悬浮助手读写同一个故事库。
+- **工作室 · 星铁伴游**（`whatifstarrail ui`）：调整字幕区域、配置模型、故事档案与分支地图、角色档案、原创开局与续演。和悬浮助手读写同一个故事库。
 - **多人物模拟**（实验）：「静默航线」原创封闭调查场景，四名角色依据各自观察与私有记忆行动，规则裁决后确定性归约，事件日志可回放与审计。
 
 伴游与模拟分别存库，伴游生成的自由文本永远不写入模拟器的事件日志。
@@ -15,7 +15,7 @@
 ## 环境与命令
 
 - 本机是 Windows，使用现有 conda 环境 `pytorch_env`（Miniforge、Python 3.13，2026-12-11 从 Anaconda / 3.11 迁移，包都是最新版），**不要新建环境**。共享环境里安装用 `pip install -e . --no-deps`，避免升级其他项目依赖的包；缺依赖时只装缺的那个。
-- 依赖：`streamlit>=1.52,<2`（本机 1.68）、`openai>=1.109,<4`（本机 3.x）、PyYAML、Pydantic、Typer、Rich；可选 `capture`（mss、rapidocr 3.x、onnxruntime）、`overlay`（pywebview）、`bridge`（fastapi、uvicorn）。上限只挡下一个大版本，新大版本出来后实测再放开。
+- 依赖：`streamlit>=1.52,<2`（本机 1.68）、`openai>=1.109,<4`（本机 3.x）、PyYAML、Pydantic、Typer、Rich；可选 `capture`（mss、rapidocr 3.x、onnxruntime）、`overlay`（pywebview、pystray）、`bridge`（fastapi、uvicorn）。上限只挡下一个大版本，新大版本出来后实测再放开。
 - openai 3 的 HTTP 库从 httpx 换成了 httpx2，也不再自动装 httpx：传给 `OpenAI(timeout=...)` 的超时对象用 `openai.Timeout`，不要 `import httpx`（`test_real_client_gets_a_short_connect_timeout`）。
 - OCR 用 `rapidocr` 3.x，固定 PP-OCRv4 mobile 模型（和旧包 `rapidocr_onnxruntime` 同一套文件，两段录像的逐帧回放结果逐字节一致）；旧包只支持到 Python 3.12，`ocr_engine()` 在没装新包时回退到它。新包第一次创建引擎时下载模型（约 16 MB）。onnxruntime 还没有 Python 3.15 的包，所以 CI 只在 Windows 3.13 那组装 `capture`。Windows 自带 OCR 实测过，快 20 倍但台词逐字一致只有 13–22%，没有采用（docs/capture-eval.zh-CN.md），别再当成「顺手的优化」接进来。截屏统一走 `subtitles.screen()`（mss 10.2 起 `mss.mss` 已弃用）。
 
@@ -100,7 +100,7 @@ docs/                       使用指南、架构、评测、版本记录
 - 过场动画的字幕（`CAPTION_BOX` / `caption`）比字幕框低：没有对话细线时才另截那一窄条，认出居中、白色、一行字高的字，就挪到黑底画面上台词的位置，后面的门控、识别、去重都不变，一律当旁白。不要为它加高 `SUBTITLE_BOX`：两种对话版式的常数都是按这个框的比例量的。
 - 对话选项（`choices.py`）：开拓者的回答不会出现在字幕里，只能从选项拿。选中项先看高亮边框，再看 `GetCursorPos`（只读查询，不是钩子）；判断不了就不存，宁缺勿错。没选的项存在 `ingest_events` 的 payload（`IngestEvent.options`，为空时不写入，保证旧事件重试的幂等比对不变），`StoryStore.capture_options` 读取。选择节点在对方那句之后、回应之前（识别线程先 `committer.flush()` 再存）。
 - 说话人纠错只用 `mend_speaker`：不在设定库、和设定库里恰好一个人物差一个字、且那个人物本场已开口（或在采集设置的人物列表里），才改名。不要放宽成只看设定库（「青镞」会变「青雀」）。比较「是不是同一句」用 `_same_line`（只比字，不比标点括号：同一句短台词曾经因为括号每次认得不同存了四遍）。分页合并（`LineCommitter`）只接同一人、上一页至少 `MIN_PAGE` 字、在 `CONTINUE_HOLD` 秒内的下一页；新读到的句子包含挂起那页大部分内容时是「同一句读得更好」，替换而不是拼接。
-- 读画面（`OverlayApi.read_screen`）由玩家触发，不做持续全屏 OCR；`screen_lines` 必须去掉上下 5% 条带（玩家 UID 在左下角）。版面用递归 XY 切分（`_blocks`：在最宽的空白处切，分栏要求空白 ≥1.5 倍字高且不窄于行距），块内再按行合并；去重只去掉和上一行相同的行（短信里同一个发送人会连续出现多次）。
+- 读画面（`OverlayApi.read_screen`）由玩家触发，不做持续全屏 OCR；`screen_lines` 必须去掉上下 5% 条带（玩家 UID 在左下角）。只截游戏窗口，截的同时用 `foreign_spots` 每 48 像素看一次窗口归属，别的程序的窗口盖住的字一律不要（只查中间会把屏幕一侧的聊天窗口读进剧情）。版面用递归 XY 切分（`_blocks`：在最宽的空白处切，分栏要求空白 ≥1.5 倍字高且不窄于行距），块内再按行合并；去重只去掉和上一行相同的行（短信里同一个发送人会连续出现多次）。
 - 只有「……」的台词：OCR 检测框不出六个小点，`read_subtitle` 读空时用 `ellipsis_below` 在名字下方 0.45–1.6 个名字高度的带里找一排大小相近、间距均匀、居中的小亮块（≥3 个），认作「……」。条件收紧过：名字下的装饰线、底部翻页圆点、偏离中心的点都不算（`test_other_marks_under_a_name_are_not_an_ellipsis`），放宽前先在录像上跑一遍随机帧看误认。有字但停在半截的句子由 `_finish` 在最后一个字右边找六个点或两段几乎相接的短横，补回「……」「——」（OCR 有时会丢）；已经有句末标点的不看。句中的「一一」一律当破折号，只有 `_ONE_BY_ONE` 和前一个字（唯、万……）说明是那个词时才留（存下的 615 句里 29 处全是破折号）。`meaningful` 里有说话人时纯标点（「……」「？！」）也算一句，旁白不算。
 - 字幕区域默认自动（`CaptureProfile.auto`）：`game_window` 用 EnumWindows + Toolhelp 找游戏进程最大的可见窗口，客户区坐标在 PER_MONITOR_AWARE_V2 下取（物理像素，和 mss 一致），`subtitle_region` 取居中 16:9 画面里的 `SUBTITLE_BOX`（1920×1080 上和手动框选的一致）。区域一律从 `CaptureService.where()` 拿；采样线程每 `FOLLOW_EVERY` 秒重新定位，变了就重绑截图和选项版面、重置门控；找不到窗口是 `waiting`（不是停止）。没有 `auto` 字段的旧配置是玩家框选过的，读入时 `auto=False`，不要改。注入 `grab_frame` 的测试不定位（除非传 `locate_game`）。
 - 截屏失败（UAC 安全桌面、游戏切换显示模式时 BitBlt 会失败）不改变门控和上一帧，跳过这一拍；连续失败超过 `GRAB_GIVE_UP`（60 秒）才抛出停止。选项检测同理，连续失败 60 秒才关掉。
@@ -108,7 +108,7 @@ docs/                       使用指南、架构、评测、版本记录
 - 采集每帧先用 `covering_program` 判断字幕区域是否由 `CaptureProfile.game_process`（默认 `StarRail.exe`）显示，15 个探测点（5×3 网格，离边 3%，`PROBE_X` / `PROBE_Y`）有一个不是就跳过该帧（状态 `paused`）：只盖住字幕区一条边的窗口（实机里是加速器窗口的顶边、托盘菜单的一角）OCR 照样会读进去，原来离角 10% 的 5 个点漏掉过。宁可漏帧也不把网页文字存成剧情；探测失败或非 Windows 时放行。查进程名用 Toolhelp 快照，不要改成 `OpenProcess`（反作弊进程会拒绝）。
 
 **悬浮助手**
-- 打开即用：`launch` 后 `_autostart()` 直接开始采集，除非玩家上次手动停过（`toggle_capture` 记 `capture_autostart`）或工作室在采集。没接模型时 `snapshot().offer_setup` 让页面弹一次「接上 AI 模型」（`model_setup`：`/models` 挑模型 → 试答一句 → `save_env` 只改这三个变量、保留其他行），「先不接，看看样子」记 `model_setup_dismissed`；`open_key_page` 只开 `PROVIDERS` 里写死的网址。桌面快捷方式是 `pythonw`：`cli.main` 没有 stderr 时把输出追加到 `runs/whatifstarrail.log`（悬浮助手；其他命令是 `whatifstarrail-<命令>.log`，托盘和它启动的悬浮助手同时在跑，不能共用一个文件；超过 1 MB 轮换一次），失败弹 MessageBox；从悬浮助手开工作室（和 `ui --background`）用同目录的 `python.exe` + `CREATE_NO_WINDOW`。
+- 打开即用：`launch` 后 `_autostart()` 直接开始采集，除非玩家上次手动停过（`toggle_capture` 记 `capture_autostart`）或工作室在采集。没接模型时 `snapshot().offer_setup` 让页面弹一次「接上 AI 模型」（`model_setup`：`/models` 挑模型 → 试答一句 → `save_env` 只改这三个变量、保留其他行），「先不接，看看样子」记 `model_setup_dismissed`；留空密钥沿用旧的只在接口地址没变时成立（`saved_key`），换了地址绝不能把旧密钥发过去；试答没有正文不算连上（想太久被截断的推理模型除外）；`open_key_page` 只开 `PROVIDERS` 里写死的网址。桌面快捷方式是 `pythonw`：`cli.main` 没有 stderr 时把输出追加到 `runs/whatifstarrail.log`（悬浮助手；其他命令是 `whatifstarrail-<命令>.log`，托盘和它启动的悬浮助手同时在跑，不能共用一个文件；超过 1 MB 轮换一次），失败弹 MessageBox；从悬浮助手开工作室（和 `ui --background`）用同目录的 `python.exe` + `CREATE_NO_WINDOW`。
 - 托盘（`tray.py`）是单独的轻进程：不 import webview、OCR、`overlay`（它们约 320 MB），`pystray` 只在 `Tray.run` 里导入；判断逻辑放在纯函数里测（`Watch` 每次游戏启动只弹一次、`Leave` 游戏退出 `GAME_GONE` 秒且面板空闲才关、`newer`）。只看 Toolhelp 进程名（`screen_owner.running`），不碰游戏进程。命名互斥量 `Local\WhatIfStarRail.Tray` 保证一份，第二份只负责 `--open`。悬浮助手开没开看它持有的 `Local\WhatIfStarRail.Overlay`，不要按窗口标题找：关掉以后资源管理器会留一个同名的影子窗口（`TabProxyWindow`）。开机自启只在第一次运行时打开一次（`runs/tray.json` 记下），之后只由菜单改；测试和手动试跑不要往真机写 Run 项（用草稿安装目录，`tray.json` 里先写 `"autostart": false`）。悬浮助手每天第一次启动时 `StoryStore.backup_daily()`（SQLite 在线备份，`runs/backups` 留 5 份）。
 - 窗口默认 `WDA_EXCLUDEFROMCAPTURE`（对截屏不可见），所以盖在字幕上也不影响 OCR；`--capturable` 只给录屏用。改窗口代码时保住这一条，`screen_owner` 也依赖它来穿透自己的窗口。
 - 只用 `RegisterHotKey`（`Ctrl+Shift+X` 面板、`Ctrl+Shift+Z` 读画面），不装键盘/鼠标钩子，不向任何窗口发送输入（反作弊与用户协议）。测试时也不要用自动化去点游戏：让玩家玩，用录屏 + 回放核对。
@@ -118,16 +118,16 @@ docs/                       使用指南、架构、评测、版本记录
 - `OverlayApi` 的公开属性都会被 pywebview 暴露给页面：内部状态一律下划线开头，`test_public_surface_hides_internals` 锁定公开方法清单，新增方法要同步改测试。
 - 页面只通过 `pywebview.api` 取数据，流式回复走 `window.overlay.receive(kind, request, payload)`；Python 侧每 50 ms 批量推送一次。请求编号由页面生成并传给 `ask` / `whatif`：离线回复几毫秒就结束，事件会先于调用返回到达。面板收起时轮询 `snapshot(brief=True)`，不构建场景。
 - 改界面后跑一遍真实窗口截图（`--capturable` + 页面 JS 驱动，脚本放仓库外），不要只看浏览器预览：WebView2 的字体和 DPI 与 Chrome 不完全一样。
-- 群聊的流式事件：每个人 `speaker` 开一个气泡、`chunk` 流式、`said` 收尾（带存下的全文），全轮结束 `done`（`group: true`）；中途有人失败时，已经说完的人保留，错误单独显示。
+- 群聊的流式事件：每个人 `speaker` 开一个气泡、`chunk` 流式、`said` 收尾（带存下的全文），全轮结束 `done`（`group: true`）；中途有人失败时，已经说完的人保留，错误单独显示；重试把那一轮的请求编号当 `after` 传给 `ask_group`，只问还没答的人，存进同一轮。失败记录里带着当时的 `nodeId`：剧情走开以后，「如果」、断掉的群聊、对已经离场的人说的话，重试都先翻回那一刻再发，不要拿现在的场景去 `route`。
 - **面板不拿键盘**：星铁在后台会静音、收不到 WASD（实机试玩里「游戏突然没声音」「按键打进了悬浮助手」都是这个原因）。展开面板（`_set_expanded`）不抢前台，如果当时前台是自己就 `_give_back()` 还给最近一个不是自己的前台窗口（`_outside`，玩家可能开面板后才切回游戏）；页面上点到输入框以外的地方、发出消息后都调 `release_focus()`。只有输入框获得焦点的那一会儿面板在前台。`setMode` 不要再自动聚焦输入框，`test_the_panel_never_keeps_the_keyboard_from_the_game` 锁定这一点。
 - **收起时的贴纸**（`overlay_ui/<形态>.webp`、`<形态>-<姿势>.webp`，窗口 `ORB` 80×108）：逐像素透明靠 `_see_through`（DWM blur-behind 空区域 + WebView2 透明底），不要改用 pywebview 的 `transparent=True`（每次导航都 `Activate()`，会抢键盘）；`_shape` 裁圆角让四角点击归游戏，并关掉 Windows 11 的窗口描边。贴纸永远静止，状态由 `.orb-lens`（采集）、`.orb-badge`（回复）和它换的姿势说：`poseOf` 选姿势（等游戏、睡着、写回复、有消息、出错），回复优先于采集，**新台词不换姿势**；画布一律 246×324、脚底对齐。形态有两个（`overlay.FIGURES` 与 app.js 的 `FIGURES`，存 `overlay_figure`，默认 `elio`），右键贴纸、顶栏按钮、引导里都能换；加形态要画齐六个姿势和 `-perch`（测试会查）。艾利欧必须照官方画面画（4.8 剧情里的黑猫）：匀称的黑猫、外眼角上挑的金色杏仁眼和细竖瞳、几乎全黑（口鼻胡须隐在黑里）、毛梢像水墨散开，不穿衣服、不笑、不加白边；换形象时连 `icon.ico`（每个尺寸单独画，托盘用 32 px 那张）和 README 配图一起换；设定库里不要写「黑猫就是艾利欧」。画已有角色前先找官方画面当参考。没有剧情时面板是 `renderStart` 的三步清单（`.is-start` 藏掉名牌和输入框）；`_welcome` 只在第一次启动时自动展开面板，并把键盘还给原来的窗口。
 - **趴在对话线上**（`overlay_perch`：left / right / 空）：星铁对话没有框，只有名字下一条细线；`subtitles.dialogue_rule` 看这条线在不在（不用 OCR），采集线程记成 `status()["dialogue"]`，断 `DIALOGUE_LINGERS` 秒才算结束（镜头切换会断到 2.8 秒）。只趴两头：最长的台词从线头往里 19 px 开始，`PERCH` 里每个形态垂到线下的部分不能越过它；线以下其余的点击归游戏（`_shape` 的 `perch`）。原来的位置另存 `overlay_orb`，面板仍从那边展开。
 - **不抢注意力**：新台词进来时贴纸不做动画、采集灯不呼吸（玩家反馈「没法专注主线」）。面板展开且玩家不在面板上（`snapshot().focused` 为假）、没有请求在跑、输入框为空时，剧情走过 `STEP_ASIDE`（3）句就自动收起；点面板、打字都会重新计数。回复在收起后才写完，贴纸上冒一个粉色气泡。
 - **消息自己决定去向**（`route`）：以「如果 / 假如 / 要是 / 假设 / 倘若 / 万一」开头且引号外没有「你」→ 写分支，写完回到聊天；「大家 / 你们 / 各位」或提到两个以上场景人物且没有「你」→ 群聊；以名字开头是点名（「三月七，你……」）；对当前人物说「你」时提到别人不改对象（「你觉得三月七怎么样」）；只提到一个人 → 和 TA 说；否则不变。单字名（「刃」）只在句首算，名字互相包含时只算长的。只看字面，不调用模型；点名牌和「如果」开关照样能手动选。换了对象先载入和 TA 的旧对话再发（`aim` 等 `loadThread`）。
-- 面板大小：右下角 `.grip` 拖动调用 `resize_start` / `resize_by` / `resize_end`，宽 `MIN_PANEL_WIDTH`–`MAX_PANEL_WIDTH`，存进 `overlay_panel` 设置；存过高度时不再用字幕区上沿限高（玩家主动选的）。
+- 面板大小：右下角 `.grip` 拖动调用 `resize_start` / `resize_by` / `resize_end`，宽 `MIN_PANEL_WIDTH`–`MAX_PANEL_WIDTH`（改顶栏或输入区后在 320 宽下看一遍，v0.14.2 及更早的版本窄于约 380 时发送和关闭按钮会被切掉），存进 `overlay_panel` 设置；存过高度时不再用字幕区上沿限高（玩家主动选的）。
 - 朗读和分享卡在 v0.8.0 按试玩意见删掉了（系统语音难听、逐人配音工作量太大；分享卡没人用），不要加回来。
 - README「工作原理」和「多人物模拟」两张图由 `python docs/assets/readme/src/flow.py` 生成，间隔、窗口大小、台词条数这些数字直接从代码常量读，步骤和措辞是写死的：改了采集流程、上下文组成、分流或模拟器一轮的顺序，就重看并重跑（2026-12-24 才发现原来的手画图还停在没有悬浮助手的时候）。
-- README 的悬浮助手配图由 `python docs/assets/readme/src/overlay.py` 生成（真实页面 + 演示数据 + 无头 Edge），界面改了就重新生成；演示台词是原创的，不要换成游戏台词，长度要让玩家的黄气泡和回答都露在画面里。头图（`hero.py`：主视觉 `app/assets/art/keyart.webp` + 标题字 `app/assets/ui/logo.webp`，同时出静态图和 `hero-live.webp` 循环动图；动图从原图算出来，视频模型做含三月七的画面过不了平台审核，别再试）和命途星图（`paths.py`）同样由脚本生成。悬浮助手配图是两帧动图（播三遍停在面板）：贴纸等在「游戏画面」边上（开局插画 `starter-departure` + 仿游戏字幕），点一下展开面板；不要把贴纸和面板并排摆在空白底上。
+- README 的悬浮助手配图由 `python docs/assets/readme/src/overlay.py` 生成（真实页面 + 演示数据 + 无头 Edge），界面改了就重新生成；背景 `game.webp` 是作者自己试玩录下的真实画面（用户 2026-12-24 定的：画出来的假游戏画面太有 AI 味；换图时裁掉最下面的 UID，不露玩家的游戏昵称，挑不剧透的一幕），面板和贴纸按代码里的位置规则摆，回答是真模型在这段剧情上答的原话；长度要让玩家的黄气泡和回答都露在画面里。「工作原理」图三条题图也用真实画面，不要再换回插画。头图（`hero.py`：主视觉 `app/assets/art/keyart.webp` + 标题字 `app/assets/ui/logo.webp`，同时出静态图和 `hero-live.webp` 循环动图；动图从原图算出来，视频模型做含三月七的画面过不了平台审核，别再试）和命途星图（`paths.py`）同样由脚本生成。悬浮助手配图是两帧动图（播三遍停在面板）：艾利欧趴在对话线上，点一下展开面板；截图偶尔下半截是黑的（无头 Edge 没画完就拍了，`simulation.webp` 就这样发出去过一次），`render.screenshots` 会查、重拍，跑完仍要打开每张图看一眼；不要把贴纸和面板并排摆在空白底上。
 - 人物的面孔（`face`）：头像和立绘来自官方角色页的公开接口（`scripts/avatars.py`，官方页上的每个角色都要在设定库里：新形态写进本人的 `forms`，联动角色单独一条；少了会在最后一行列出来）。说话人的立绘是面板顶部的横幅（`.panel-art`，只在 capture 节点显示，换人不做动画），来源与非商业说明写在 `app/assets/README.md`，新增素材要同步写进去。命途徽记是原创线稿，不要换成游戏图标。命途由 `lore.path_of` 按进度揭示（`follows` 的 `since`），和智库条共用一次 `branch_progress`（`_lore_view` 按节点缓存）。命途只用徽记形状表达，不给命途配颜色。
 
 **设定库**（详见 docs/lore.zh-CN.md）

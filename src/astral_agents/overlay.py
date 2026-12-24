@@ -48,7 +48,13 @@ from astral_agents.companion import (
 )
 from astral_agents.companion_models import CaptureProfile, IngestEvent
 from astral_agents.lore import branch_progress, default_lore, glossary, path_of
-from astral_agents.screen_owner import _per_monitor_dpi, covering_program, friendly_name, running
+from astral_agents.screen_owner import (
+    _per_monitor_dpi,
+    covering_program,
+    foreign_spots,
+    friendly_name,
+    running,
+)
 from astral_agents.subtitles import RULE_ENDS, RULE_ROW, grab, screen_lines, shared_ocr_engine
 
 ORB = (80, 108)  # the collapsed assistant: a character sticker, not a round button
@@ -297,11 +303,12 @@ class OverlayApi:
             return {"ok": False, "error": "先选一个剧情时刻和人物。"}
         return self._start(self._run_ask, node_id, actor, question, request=request)
 
-    def ask_group(self, node_id, question, request=None):
+    def ask_group(self, node_id, question, request=None, after=None):
         """Say something to everyone in the scene; up to GROUP_SIZE people answer in turn.
 
         Each one sees what the earlier ones just said. A "speaker" event opens each reply,
-        "said" closes it with the saved text, "done" ends the round.
+        "said" closes it with the saved text, "done" ends the round. ``after``: the request of a
+        round that broke off; whoever answered in it is not asked (and paid for) again.
         """
         question = (question or "").strip()
         if not question:
@@ -311,7 +318,7 @@ class OverlayApi:
         members = group_members(self._path(node_id), question)
         if len(members) < 2:
             return {"ok": False, "error": "这一刻在场的人不到两位，先单独聊吧。"}
-        return self._start(self._run_group, node_id, members, question, request=request)
+        return self._start(self._run_group, node_id, members, question, after, request=request)
 
     def whatif(self, node_id, change, request=None):
         change = (change or "").strip()
@@ -347,9 +354,13 @@ class OverlayApi:
         self._store.chat(node_id, actor, question, answer)
         self._emit("done", request, {"answer": answer, "offline": not live})
 
-    def _run_group(self, request, node_id, members, question):
-        live, said = model_ready(self._store), []
+    def _run_group(self, request, node_id, members, question, after=None):
+        live = model_ready(self._store)
+        said = [{"name": who, "says": text} for who, text in (self._store.round_replies(after) if after else [])]
+        answered, fresh, round_id = {s["name"] for s in said}, 0, after if said else request
         for actor in members:
+            if actor in answered:
+                continue
             self._emit("speaker", request, actor)
             try:
                 text = self._stream(request, stream_generate(
@@ -359,13 +370,14 @@ class OverlayApi:
                 if not answer:
                     raise ValueError("模型未返回正文，请重试。")
             except Exception as exc:
-                if not said:
+                if not fresh:
                     raise
                 names = "、".join(s["name"] for s in said)
                 self._emit("error", request, f"{actor}没有接上：{describe_error(exc)} {names}的回应已保存。")
                 return
             # Saved in each person's own history: a later one-to-one chat remembers it.
-            self._store.chat(node_id, actor, GROUP_MARK + question, answer, round_id=request)
+            self._store.chat(node_id, actor, GROUP_MARK + question, answer, round_id=round_id)
+            fresh += 1
             said.append({"name": actor, "says": answer})
             self._emit("said", request, {"name": actor, "answer": answer})
         self._emit("done", request, {"group": True, "offline": not live})
@@ -485,12 +497,13 @@ class OverlayApi:
         try:
             saved = self._store.setting("capture_profile")
             profile = CaptureProfile.model_validate(saved) if saved else CaptureProfile(cast="开拓者")
-            region, _ = self._service.where(profile)
-            screen, frame, blocker = self._look(profile, region)
+            region, window = self._service.where(profile)
+            screen, frame, blocker, foreign = self._look(profile, region, window)
             if blocker:
                 return {"ok": False, "error": f"画面上是「{friendly_name(blocker)}」，不是游戏：切回游戏再读"}
             skip = region and {**region, "left": region["left"] - screen["left"], "top": region["top"] - screen["top"]}
-            lines = screen_lines(self._ocr()(frame)[0], screen["width"], screen["height"], skip)
+            results = [r for r in self._ocr()(frame)[0] or [] if not _touches(r[0], foreign)]
+            lines = screen_lines(results, screen["width"], screen["height"], skip)
             if not lines:
                 return {"ok": False, "error": "画面上没有读到字幕以外的文字"}
             text = "\n".join(lines)[:SCREEN_LIMIT]
@@ -522,16 +535,25 @@ class OverlayApi:
         self._read_nodes.discard(node_id)
         return {"ok": True}
 
-    def _look(self, profile, region):
-        """(screen, frame, blocker): the game's monitor and its pixels, unless another program covers it."""
+    def _look(self, profile, region, window=None):
+        """(screen, frame, blocker, foreign): the game's window (its monitor when the window is not
+        known) and its pixels, unless another program covers it; ``foreign`` are the spots where a
+        smaller window of another program shows, whose words are not the game's."""
         from astral_agents.choices import screen_of
 
         monitor = screen_of(region or {"left": 0, "top": 0, "width": 1, "height": 1})
         screen = {key: monitor[key] for key in ("left", "top", "width", "height")}
+        if window:  # not the desktop around a windowed game
+            left, top = max(window["left"], screen["left"]), max(window["top"], screen["top"])
+            screen = {"left": left, "top": top,
+                      "width": min(window["left"] + window["width"], screen["left"] + screen["width"]) - left,
+                      "height": min(window["top"] + window["height"], screen["top"] + screen["height"]) - top}
         middle = {"left": screen["left"] + screen["width"] // 4, "top": screen["top"] + screen["height"] // 4,
                   "width": screen["width"] // 2, "height": screen["height"] // 2}
         blocker = covering_program(middle, profile.game_processes())
-        return screen, None if blocker else grab(screen), blocker
+        if blocker:
+            return screen, None, blocker, []
+        return screen, grab(screen), None, foreign_spots(screen, profile.game_processes())
 
     def _ocr(self):
         if self._engine is None:
@@ -1015,6 +1037,12 @@ def _window_coordinates(window, region):
         width, height = width * sw / pw, height * sh / ph
     scale = _scale(window)  # pywebview multiplies what it is given by this
     return {"left": left / scale, "top": top / scale, "width": width / scale, "height": height / scale}
+
+
+def _touches(box, spots, reach=24):
+    """Whether any of those spots lies on (or right beside) this piece of text."""
+    xs, ys = [p[0] for p in box], [p[1] for p in box]
+    return any(min(xs) - reach <= x <= max(xs) + reach and min(ys) - reach <= y <= max(ys) + reach for x, y in spots)
 
 
 def _shape(window, kind, perch=None):
