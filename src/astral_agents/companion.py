@@ -955,12 +955,22 @@ _CUT_SHORT = {"content_filter", "sensitive"}  # finish reasons of an answer the 
 _BROKEN_OFF = {"insufficient_system_resource", "network_error"}  # ... and that the service itself did not finish
 
 
+_NEW_LIMIT = set()  # models that refused max_tokens: OpenAI's newer ones call it max_completion_tokens
+
+
 def _when_free(create, **request):
     """Send the request; while the service says it is too busy, wait a little and send it again."""
-    for pause in (*BUSY_WAITS, None):
+    pauses = iter(BUSY_WAITS)
+    while True:
+        if request.get("model") in _NEW_LIMIT and "max_tokens" in request:
+            request["max_completion_tokens"] = request.pop("max_tokens")
         try:
             return create(**request)
         except Exception as exc:
+            if "max_tokens" in request and "max_completion_tokens" in str(exc):
+                _NEW_LIMIT.add(request.get("model"))
+                continue
+            pause = next(pauses, None)
             if pause is None or type(exc).__name__ != "RateLimitError" or _NO_MONEY.search(str(exc)):
                 raise
             time.sleep(pause)
@@ -1026,8 +1036,8 @@ def check_connection(store):
             text = client.responses.create(model=model, input="只回复：连接成功",
                                            max_output_tokens=400).output_text
         else:
-            reply = client.chat.completions.create(
-                model=model, max_tokens=400,
+            reply = _when_free(
+                client.chat.completions.create, model=model, max_tokens=400,
                 messages=[{"role": "user", "content": "只回复：连接成功"}],
                 **request_extras(os.getenv("OPENAI_BASE_URL", ""), model))
             text = answer_text(reply)

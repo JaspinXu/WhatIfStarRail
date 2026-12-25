@@ -542,6 +542,25 @@ def test_a_busy_model_is_waited_for_and_an_empty_account_is_not(monkeypatch):
     assert waited == [] and answers == ["好"]
 
 
+def test_a_model_that_wants_the_limit_under_its_new_name_gets_it(monkeypatch):
+    from astral_agents import companion
+
+    monkeypatch.setattr(companion, "_NEW_LIMIT", set())
+    refusal = "Unsupported parameter: 'max_tokens' is not supported with this model. Use 'max_completion_tokens' instead."
+    sent = []
+
+    def create(**request):
+        sent.append(request)
+        if "max_tokens" in request:
+            raise type("BadRequestError", (Exception,), {"status_code": 400})(refusal)
+        return "好"
+
+    assert companion._when_free(create, model="new", max_tokens=9) == "好"
+    assert sent[-1] == {"model": "new", "max_completion_tokens": 9}
+    sent.clear()
+    assert companion._when_free(create, model="new", max_tokens=9) == "好" and len(sent) == 1  # known by now
+
+
 def test_thinking_is_switched_off_only_where_that_is_possible():
     from astral_agents.companion import request_extras
 

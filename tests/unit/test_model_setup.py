@@ -35,15 +35,23 @@ def test_a_service_said_to_be_free_is_given_a_free_model(monkeypatch):
     monkeypatch.setattr(model_setup, "_client", client(["glm-4.7-flashx", "glm-4.5-flash"]))  # one was retired
     assert model_setup.find_models("zhipu", "id.secret")[1] == "glm-4.5-flash"
     # The service documents no model list: the names on its price list do, and the test message checks the key.
-    no_list = type("NotFoundError", (Exception,), {"status_code": 404})
-    monkeypatch.setattr(model_setup, "_client", client(no_list()))
-    assert model_setup.find_models("zhipu", "id.secret") == (list(zhipu["free"]), "glm-4.7-flash")
+    # Its "no such API" (code 1222) is written down as a 400.
+    for name, status in (("BadRequestError", 400), ("NotFoundError", 404)):
+        no_list = type(name, (Exception,), {"status_code": status})
+        monkeypatch.setattr(model_setup, "_client", client(no_list()))
+        assert model_setup.find_models("zhipu", "id.secret") == (list(zhipu["free"]), "glm-4.7-flash")
     with pytest.raises(no_list):  # a service without free models still needs its list
         model_setup.find_models("deepseek", "sk")
     wrong_key = type("AuthenticationError", (Exception,), {"status_code": 401})
     monkeypatch.setattr(model_setup, "_client", client(wrong_key()))
     with pytest.raises(wrong_key):
         model_setup.find_models("zhipu", "id.secret")
+
+
+def test_a_pasted_key_loses_what_came_along_unseen():
+    assert model_setup.clean_key(" sk-1\u200b2\n3\ufeff ") == "sk-123"
+    with pytest.raises(ValueError, match="别的字符"):
+        model_setup.clean_key("密钥：sk-123")
 
 
 def test_an_endpoint_is_matched_back_to_its_service():

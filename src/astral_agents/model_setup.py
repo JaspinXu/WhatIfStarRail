@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import tempfile
 import time
 import urllib.request
@@ -97,23 +98,31 @@ def _client(base_url: str, key: str, timeout: float = 20.0, connect: float = 10.
     return openai.OpenAI(api_key=key or LOCAL_KEY, base_url=base_url or None, timeout=bound, max_retries=0)
 
 
+def clean_key(key: str) -> str:
+    """A pasted key without what came along unseen: a web page or a chat can add zero-width characters."""
+    key = re.sub(r"[\s\u200b-\u200f\u2060\ufeff]", "", key)
+    if not key.isascii():
+        raise ValueError("密钥里混进了别的字符：重新复制一次，只要密钥本身。")
+    return key
+
+
 def find_models(provider: str, key: str, base_url: str = "") -> tuple[list[str], str]:
     """(chat models this key can use, the one to pick). Raises the SDK's error if the key
     or the address is wrong: listing models costs nothing, so it is the check."""
     preset = PROVIDERS.get(provider, PROVIDERS["custom"])
-    base = endpoint(provider, base_url)
-    if not preset.get("local") and not key.strip():
+    base, key = endpoint(provider, base_url), clean_key(key)
+    if not preset.get("local") and not key:
         raise ValueError("先粘贴这个服务的密钥。")
     if provider == "custom" and not base:
         raise ValueError("先填接口地址，例如 https://api.example.com/v1。")
     free = list(preset.get("free", ()))
-    with _client(base, key.strip(), timeout=12.0, connect=6.0) as client:
+    with _client(base, key, timeout=12.0, connect=6.0) as client:
         try:
             listed = [m.id for m in client.models.list()]
         except Exception as exc:
-            if not free or getattr(exc, "status_code", None) not in (404, 405):
+            if not free or getattr(exc, "status_code", None) not in (400, 404, 405):
                 raise
-            listed = []  # no such list here: the test message will tell whether the key works
+            listed = []  # no such list here (a 400 can say so too): the test message will tell whether the key works
     models = free + sorted(set(chat_models(listed)) - set(free))
     if not models:
         raise ValueError("这个服务没有返回可用的对话模型" + ("：先在 Ollama 的窗口里下载一个模型（比如 qwen3）。" if preset.get("local") else "。"))
@@ -126,7 +135,7 @@ def try_model(provider: str, key: str, model: str, base_url: str = "") -> tuple[
     so the token budget is generous; the reply asked for is a few characters."""
     base = endpoint(provider, base_url)
     started = time.perf_counter()
-    with _client(base, key.strip(), timeout=60.0, connect=10.0) as client:
+    with _client(base, clean_key(key), timeout=60.0, connect=10.0) as client:
         if not base and hasattr(client, "responses"):  # api.openai.com speaks the Responses API
             raw = client.responses.create(model=model, input="只回复：连接成功", max_output_tokens=400).output_text
         else:
@@ -149,7 +158,7 @@ def connect(store, provider: str, key: str, model: str = "", base_url: str = "",
     preset = PROVIDERS.get(provider, PROVIDERS["custom"])
     if not endpoint(provider, base_url):  # the SDK would send the key to the service in use now
         raise ValueError("先填接口地址，例如 https://api.example.com/v1。")
-    key = LOCAL_KEY if preset.get("local") else key.strip()
+    key = LOCAL_KEY if preset.get("local") else clean_key(key)
     if not key and provider != "custom" and not saved_key(provider, base_url):
         raise ValueError("先粘贴这个服务的密钥。")
     if not key:  # left empty: the saved key, but only for the address it was given for
