@@ -81,7 +81,7 @@
       else if (stacked.matches || still.matches) open(true);
       else if (!typing) said();
     }
-    if (collapse) { open(false); sticker.focus({ preventScroll: true }); }
+    if (collapse) { open(false); sticker.focus({ preventScroll: !stacked.matches }); }  // above the panel on a phone: go to it
     if (figure) dress(figure);
     if (install) $("install").scrollIntoView();
   });

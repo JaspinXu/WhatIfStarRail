@@ -5,8 +5,8 @@
 #   下载了源码 zip：双击里面的 install.cmd
 #   卸载：开始菜单「星铁如果说」文件夹里的「卸载星铁如果说」
 #
-# 全部装进 %LOCALAPPDATA%\WhatIfStarRail：自带 uv 和 Python，不改系统里的 Python、PATH 和注册表，
-# 不需要管理员权限。连不上 PyPI 或 GitHub 时自动改用国内镜像（清华 PyPI、npmmirror）。
+# 全部装进 %LOCALAPPDATA%\WhatIfStarRail：自带 uv 和 Python，不改系统里的 Python 和 PATH，
+# 不需要管理员权限。注册表里只有一项：托盘第一次运行时登记的开机启动，右键托盘图标能关，卸载时一起删掉。连不上 PyPI 或 GitHub 时自动改用国内镜像（清华 PyPI、npmmirror）。
 #
 # 打不开 raw.githubusercontent.com 时从 jsDelivr 取这个脚本（它按二进制下发，要自己按 UTF-8 解码）：
 #     iex ([Text.Encoding]::UTF8.GetString((iwr https://cdn.jsdelivr.net/gh/JaspinXu/WhatIfStarRail@main/install.ps1 -UseBasicParsing).RawContentStream.ToArray()))
@@ -152,7 +152,7 @@ if ($env:WHATIF_UNINSTALL) {
 
 Say ''
 Say "  $Name · WhatIfStarRail" 'Cyan'
-Say "  安装到 $Dir（自带 Python，不改系统设置）"
+Say "  安装到 $Dir（自带 Python，不动系统里的 Python 和 PATH）"
 
 if ([Environment]::OSVersion.Version.Major -lt 10 -or -not [Environment]::Is64BitOperatingSystem) {
     throw "需要 64 位的 Windows 10 或 11。"

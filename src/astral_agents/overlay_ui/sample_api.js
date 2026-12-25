@@ -59,6 +59,7 @@
       group_chats: async (id) => spoken(id, GROUP),
       ask: async (id, who, question, request) => answer(find(asks[id][who], question), request, async ({ q, a }) => {
         await write(request, a);
+        if (request !== playing) return;  // starting over has emptied what was said
         said.push({ node: id, who, q, a });
         send("done", request, { answer: a });
       }),
@@ -68,6 +69,7 @@
           await write(request, r.a);
           send("said", request, { name: r.who, answer: r.a });
         }
+        if (request !== playing) return;
         said.push({ node: id, who: GROUP, q, replies });
         send("done", request, { group: true });
       }),

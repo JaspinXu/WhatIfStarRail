@@ -295,7 +295,12 @@
 
   // The example's own way on: in the game this is the player clicking to the next line.
   function advance() {
-    if (state.follow && state.sample.last()) { state.sample.again(); state.threadKey = state.offersKey = ""; }
+    if (state.follow && state.sample.last()) {
+      if (state.request) finish();  // a reply cut off here never says that it is done
+      state.sample.again();
+      state.threadKey = state.offersKey = "";
+      $("thread").replaceChildren();
+    }
     else if (state.follow) state.sample.next();
     state.follow = true; state.nodeId = null; state.whatif = false; state.failure = null;
     syncComposer();

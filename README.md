@@ -215,6 +215,7 @@ whatifstarrail inspect RUN_ID --character dan_heng --round 3
 <summary><b>测试与评测</b></summary>
 
 ```bash
+python -m pip install -e ".[dev,llm]"
 python -m pytest
 python -m ruff check .
 whatifstarrail eval-companion -m 生成模型 --judge 评审模型   # 需要模型密钥
