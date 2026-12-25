@@ -14,20 +14,26 @@ import time
 import urllib.request
 from pathlib import Path
 
-from astral_agents.companion import answer_text, clean_reply
+from astral_agents.companion import answer_text, clean_reply, request_extras
 from astral_agents.env import PROJECT_ROOT
 
 # Services a player in China can sign up for and reach directly, plus a free local one.
-# Model names change with every release, so none is hard-coded: the list comes from the
-# service and ``prefer`` only says which kind to pick (fast and cheap chat models first).
+# Model names change with every release, so the list comes from the service and ``prefer``
+# only says which kind to pick (fast and cheap chat models first). ``free``: the models the
+# service's price list gives away, best first. They are named here because the player was told
+# it costs nothing, and because this service has no documented model list to look them up in.
 PROVIDERS = {
-    "deepseek": {"name": "DeepSeek", "base_url": "https://api.deepseek.com",
+    "deepseek": {"name": "DeepSeek", "tag": "推荐", "base_url": "https://api.deepseek.com",
                  "key_page": "https://platform.deepseek.com/api_keys", "prefer": ("flash", "chat", "pro"),
-                 "note": "推荐。DeepSeek 开放平台：手机号注册，充值几块钱就能用很久，在「API keys」里创建密钥。国内直连。"},
+                 "note": "回答又快又好。DeepSeek 开放平台：手机号注册，先充值几块钱（能用很久），再到「API keys」里创建密钥。国内直连。"},
+    "zhipu": {"name": "智谱 GLM", "tag": "免费", "base_url": "https://open.bigmodel.cn/api/paas/v4",
+              "key_page": "https://bigmodel.cn/usercenter/proj-mgmt/apikeys", "prefer": ("flash",),
+              "free": ("glm-4.7-flash", "glm-4.5-flash", "glm-4-flash-250414"),
+              "note": "一分钱不花。智谱开放平台：手机号注册，创建密钥就能用，默认选免费的 GLM-4.7-Flash。用的人多时要排队，回答会慢一些。国内直连。"},
     "qwen": {"name": "通义千问", "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
              "key_page": "https://help.aliyun.com/zh/model-studio/get-api-key",
              "prefer": ("qwen-plus", "qwen-flash", "qwen-turbo", "qwen"),
-             "note": "阿里云百炼：用阿里云账号开通模型服务（新用户有免费额度），再创建密钥。国内直连。"},
+             "note": "阿里云百炼：用阿里云账号开通并实名，新用户每个模型送一份 90 天的免费额度，用完自动按量计费（可以在控制台设成用完即停）。国内直连。"},
     "ollama": {"name": "本机 Ollama", "base_url": "http://127.0.0.1:11434/v1", "key_page": "https://ollama.com/download",
                "prefer": ("qwen", "deepseek", "glm", "llama"), "local": True,
                "note": "免费、不用密钥，模型在你自己的电脑上跑（电脑越好越快）。先装好 Ollama，在它的窗口里下载一个模型（比如 qwen3）。"},
@@ -58,8 +64,12 @@ def chat_models(models: list[str]) -> list[str]:
     return [m for m in models if not any(word in m.casefold() for word in _NOT_CHAT)]
 
 
-def pick_model(models: list[str], prefer=()) -> str:
-    """The first model whose name holds the most preferred word, else the first one."""
+def pick_model(models: list[str], prefer=(), free=()) -> str:
+    """The first model whose name holds the most preferred word, else the first one. Of a service
+    with free models, one of those and no other: "glm-4.7-flashx" is a flash too, and is not free."""
+    for name in free:
+        if name in models:
+            return name
     for word in prefer:
         for model in models:
             if word in model.casefold():
@@ -95,11 +105,19 @@ def find_models(provider: str, key: str, base_url: str = "") -> tuple[list[str],
         raise ValueError("先粘贴这个服务的密钥。")
     if provider == "custom" and not base:
         raise ValueError("先填接口地址，例如 https://api.example.com/v1。")
+    free = list(preset.get("free", ()))
     with _client(base, key.strip(), timeout=12.0, connect=6.0) as client:
-        models = sorted(chat_models([m.id for m in client.models.list()]))
+        try:
+            listed = [m.id for m in client.models.list()]
+        except Exception as exc:
+            if not free or getattr(exc, "status_code", None) not in (404, 405):
+                raise
+            listed = []  # no such list here: the test message will tell whether the key works
+    models = free + sorted(set(chat_models(listed)) - set(free))
     if not models:
         raise ValueError("这个服务没有返回可用的对话模型" + ("：先在 Ollama 的窗口里下载一个模型（比如 qwen3）。" if preset.get("local") else "。"))
-    return models, pick_model(models, preset["prefer"])
+    offered = [m for m in free if m in listed] or free  # one of them may have been retired
+    return models, pick_model(models, preset["prefer"], offered)
 
 
 def try_model(provider: str, key: str, model: str, base_url: str = "") -> tuple[str, int]:
@@ -113,7 +131,7 @@ def try_model(provider: str, key: str, model: str, base_url: str = "") -> tuple[
         else:
             response = client.chat.completions.create(
                 model=model, max_tokens=400,
-                messages=[{"role": "user", "content": "只回复：连接成功"}])
+                messages=[{"role": "user", "content": "只回复：连接成功"}], **request_extras(base, model))
             raw = answer_text(response)
     return clean_reply(raw or "")[:40], round((time.perf_counter() - started) * 1000)
 

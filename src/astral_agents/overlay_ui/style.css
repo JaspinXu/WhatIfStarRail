@@ -200,7 +200,9 @@ button { cursor: pointer; border: 0; background: none; }
   padding: 6px 13px; border-radius: 999px; font-size: 13px; font-weight: 700; color: var(--ink-2);
   background: var(--card); box-shadow: inset 0 0 0 1px var(--rule-2);
 }
+.provider small { margin-left: 5px; font-size: 11px; font-weight: 700; color: var(--gold-2); }
 .provider:hover { color: var(--ink); }
+.provider[aria-checked="true"] small { color: inherit; opacity: .72; }
 .provider[aria-checked="true"] { color: var(--night); background: var(--solid); box-shadow: 0 6px 14px -8px rgba(179, 164, 255, .8); }
 .setup-note { margin: 10px 0 12px; color: var(--ink-3); font-size: 12px; line-height: 1.7; }
 .setup-field { display: grid; gap: 5px; margin-bottom: 10px; }
@@ -223,6 +225,24 @@ button { cursor: pointer; border: 0; background: none; }
 .setup .send.is-done { background: #82dd5f; color: #0d2a12; --lip: #4f9f33; }
 .setup-foot { margin: 14px 0 0; color: var(--ink-3); font-size: 11px; text-align: center; }
 .msg.system button { margin-left: 6px; padding: 4px 0; font-weight: 700; color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
+
+/* ----------------------------------------------------- the example scene */
+/* One thin line under the bar: this is not the player's story, and the way out of it. */
+.sample {
+  display: flex; align-items: center; gap: 8px; margin: 2px 12px 0; padding: 4px 6px 4px 4px; border-radius: 999px;
+  background: rgba(22, 25, 66, .72); box-shadow: inset 0 0 0 1px var(--goldline); color: var(--ink-2); font-size: 12px; line-height: 1.5;
+}
+.sample b { flex: none; padding: 1px 9px; border-radius: 999px; color: #2a1e05; background: var(--confirm); font-size: 11.5px; }
+.sample span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sample i { flex: none; font-style: normal; font-variant-numeric: tabular-nums; color: var(--ink-3); }
+.sample button { flex: none; padding: 1px 8px; font-weight: 700; color: var(--link); }
+.sample button:hover { color: var(--pink-ink); }
+.panel.is-sample { grid-template-rows: auto auto auto auto minmax(0, 1fr) auto; }
+@media (min-height: 700px) { .panel.is-sample.has-art .moment { padding-top: 84px; } }
+.is-sample .follow { color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--goldline); }
+.is-sample .follow:hover { background: var(--card-2); }
+/* The website has no window to size or close, no studio, no screen to read. */
+[data-web] :is(#read, #studio, #perch, #quit, #grip, #sample-exit) { display: none; }
 
 /* ------------------------------------------------------- the moment card */
 .moment { --accent: var(--gold-2); position: relative; padding: 10px 20px 14px; text-align: center; max-height: 42vh; overflow-y: auto; }
@@ -327,6 +347,8 @@ button { cursor: pointer; border: 0; background: none; }
 /* what scrolls out at the top fades instead of being cut through */
 .thread { -webkit-mask: linear-gradient(180deg, transparent 0, #000 14px); mask: linear-gradient(180deg, transparent 0, #000 14px);
   overflow-y: auto; padding: 8px 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+/* The thread scrolls, its cards do not give way: a story squeezed into the panel lost its end. */
+.thread > * { flex: none; }
 .msg { max-width: 86%; line-height: 1.65; font-size: 13.5px; white-space: pre-wrap; word-break: break-word; }
 /* the player's words: the yellow bubble of the game's phone */
 .msg.me {
@@ -403,22 +425,24 @@ button { cursor: pointer; border: 0; background: none; }
 .start-pick img { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; object-position: 50% 0; background: #dfe4fb; }
 .start .note { margin-top: 14px; }
 .start ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.start li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 14px; }
-.start li > i {
+.start li, .start-sample { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 14px; }
+.start li > i, .start-sample > i {
   width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-weight: 800; font-size: 13px;
   color: var(--ink-3); box-shadow: inset 0 0 0 2px var(--rule-2);
 }
-.start li b { display: block; font-size: 14px; color: var(--ink-2); }
-.start li small { display: block; margin-top: 1px; font-size: 12px; line-height: 1.5; color: var(--ink-3); }
+.start :is(li, .start-sample) b { display: block; font-size: 14px; color: var(--ink-2); }
+.start :is(li, .start-sample) small { display: block; margin-top: 1px; font-size: 12px; line-height: 1.5; color: var(--ink-3); }
+.start-sample { margin-top: 10px; box-shadow: inset 0 0 0 1px var(--rule-2); }
+.start-sample > i { font-size: 10px; text-indent: 2px; }
 .start li.is-now { background: rgba(255, 255, 255, .08); }
 .start li.is-now b { color: var(--ink); }
 .start li.is-now small { color: var(--ink-2); }
 .start li.is-now > i { color: #2a1e05; background: var(--confirm); box-shadow: none; }
 .start li.is-done > i { color: #0d2a12; background: #82dd5f; box-shadow: none; }
 .start li.is-done b { color: var(--ink-3); }
-.start li button { padding: 7px 16px; border-radius: 999px; font-size: 13px; font-weight: 700; color: #2a1e05; background: var(--confirm); }
-.start li button:hover { filter: brightness(1.08); }
-.start li button.later { color: var(--ink); background: rgba(255, 255, 255, .1); --lip: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px var(--rule-2), 0 3px 0 var(--lip); }
+.start :is(li, .start-sample) button { padding: 7px 16px; border-radius: 999px; font-size: 13px; font-weight: 700; color: #2a1e05; background: var(--confirm); }
+.start :is(li, .start-sample) button:hover { filter: brightness(1.08); }
+.start :is(li, .start-sample) button.later { color: var(--ink); background: rgba(255, 255, 255, .1); --lip: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px var(--rule-2), 0 3px 0 var(--lip); }
 .start-else { margin: 12px 4px 0; font-size: 12px; line-height: 1.6; color: var(--ink-3); }
 .start-else button { padding: 4px 0; font-weight: 700; color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
 
@@ -443,6 +467,7 @@ button { cursor: pointer; border: 0; background: none; }
 .field { display: flex; gap: 8px; align-items: flex-end; }
 textarea {
   flex: 1; resize: none; min-height: 40px; max-height: 120px; padding: 9px 13px; border-radius: 20px;
+  field-sizing: content;  /* one line until more is written: the room belongs to the conversation */
   border: 1.5px solid transparent; background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06);
   line-height: 1.5; font-size: 13.5px; color: var(--ink);
 }
@@ -457,9 +482,9 @@ textarea:focus { outline: none; border-color: var(--accent); background: rgba(25
 .composer.is-whatif .send { background: var(--whatif); color: #fff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 8px 18px -10px rgba(255, 61, 139, .7); }
 .send:hover:not(:disabled) { filter: brightness(1.08); }
 /* The buttons that do something stand on a lip and sink onto it when pressed; the rest just give a little. */
-.send, .start li button { --lip: #b08a3e; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), 0 3px 0 var(--lip); translate: 0 -1px; transition: translate .12s ease-out, box-shadow .12s ease-out, filter .16s ease-out; }
+.send, .start :is(li, .start-sample) button { --lip: #b08a3e; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), 0 3px 0 var(--lip); translate: 0 -1px; transition: translate .12s ease-out, box-shadow .12s ease-out, filter .16s ease-out; }
 .composer.is-whatif .send { --lip: #7a2f9c; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 3px 0 var(--lip); }
-.send:active:not(:disabled), .start li button:active { translate: 0 2px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), 0 0 0 var(--lip); }
+.send:active:not(:disabled), .start :is(li, .start-sample) button:active { translate: 0 2px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), 0 0 0 var(--lip); }
 .quick button, .who, .provider, .icon, .step, .follow, .whatif-toggle, .untaken button { transition: scale .12s ease-out, background-color .16s ease-out, color .16s ease-out; }
 .quick button:active, .who:active, .provider:active, .icon:active, .step:active:not(:disabled), .follow:active, .whatif-toggle:active, .untaken button:active { scale: .95; }
 .send:disabled { opacity: .4; cursor: default; }
@@ -471,6 +496,32 @@ textarea:focus { outline: none; border-color: var(--accent); background: rgba(25
   background: linear-gradient(135deg, transparent 55%, var(--goldline) 55%, var(--goldline) 62%, transparent 62%,
     transparent 72%, var(--goldline) 72%, var(--goldline) 79%, transparent 79%);
   border-bottom-right-radius: 16px; touch-action: none;
+}
+
+/* ----------------------------------------------------------- a low panel */
+/* The panel ends above the game's subtitles, which leaves 480-580 px on a laptop at 125-150 %. There the
+   picture steps back and what is left of the height goes to the conversation: the line itself is on the
+   screen beside the panel. The row under the line stays in sight at any height. */
+@media (max-height: 699px) {
+  .panel-art { height: 150px; opacity: .42; }
+  .panel.has-art .moment { padding-top: 6px; }
+  .moment { padding: 6px 16px 10px; }
+  .moment-speaker { margin-bottom: 3px; font-size: 15px; }
+  .moment-speaker .face { width: 28px; height: 28px; }
+  .moment-line { font-size: 14px; line-height: 1.6; max-height: 4.8em; }
+  .untaken, .terms { margin-top: 5px; }
+  .moment-tools { margin-top: 7px; }
+  .cast { padding: 8px 12px 4px; }
+  .composer { padding: 8px 12px; }
+  .quick { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-bottom: 7px; }
+  .note { margin-top: 5px; font-size: 11px; }
+  .setup { scroll-padding-bottom: 70px; }  /* the button that connects stays in reach, its answer above it */
+  .setup-actions { position: sticky; bottom: -18px; margin: 0 -18px; padding: 12px 18px 10px; background: linear-gradient(180deg, transparent, var(--paper) 30%); }
+  .setup-foot { margin-top: 4px; }
+}
+@media (max-height: 539px) {
+  .terms, .untaken small { display: none; }
+  .cast { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

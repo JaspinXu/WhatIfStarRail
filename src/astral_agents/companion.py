@@ -610,7 +610,7 @@ _OPENAI_ERRORS = {
     "AuthenticationError": "密钥无效或已过期（401）：确认密钥属于所选的模型服务。",
     "PermissionDeniedError": "这个密钥用不了当前的模型（403）：重新接一次模型，会换成它能用的。",
     "NotFoundError": "找不到这个模型（404）：模型可能已经下线，重新接一次模型会自动挑一个能用的。",
-    "RateLimitError": "请求太频繁或余额用完了（429）：稍等一会儿再试，或到模型服务的网站看看余额。",
+    "RateLimitError": "这个模型现在用的人太多，或者请求太频繁（429）：过一会儿再试；一直这样，就换一个模型。",
     "APITimeoutError": "模型响应超时，可稍后重试或换一个更快的模型。",
     "APIConnectionError": "连不上模型服务：检查网络，以及接口地址是否正确。",
     "InternalServerError": "模型服务暂时出错（5xx），请稍后重试。",
@@ -637,18 +637,28 @@ _HAS_CJK = re.compile(r"[\u4e00-\u9fff]")
 # A 400 is not always a wrong model: DeepSeek, DashScope, Zhipu, Azure and others answer a story their
 # review stops, or one too long for the model, the same way.
 _REFUSED = re.compile(r"content[ _]?(?:filter|exists|policy|management)|data_?inspection|sensitive|moderation|敏感|违规|不安全", re.I)
+# Out of money, or never topped up: DeepSeek says 402, DashScope 400 "Arrearage" or 403 "FreeTierOnly",
+# Zhipu 429 with code 1113. Trying again never helps, unlike with the other 429s.
+_NO_MONEY = re.compile(r"insufficient[ _]balance|arrear|good standing|free ?tier|欠费|余额不足|充值", re.I)
+_NO_MODEL = re.compile(r"模型不存在|model[ _]not[ _](?:found|exist)|model.{0,60}does not exist", re.I)
+_BLOCKED = "这段内容被模型服务商的内容审核拦下了。换个说法再试，或者在工作室换一家模型。"
 _TOO_LONG = re.compile(r"context[ _](?:length|window)|too long|maximum.{0,20}(?:context|input|token)|range of input length|上下文|超长|过长", re.I)
 
 
 def describe_error(exc):
     """Turn SDK exceptions into a next step the player can act on."""
     name = type(exc).__name__
+    reason = f"{exc} {getattr(exc, 'code', '')}"
+    if getattr(exc, "status_code", None) == 402 or (name in _OPENAI_ERRORS or name == "BadRequestError") and _NO_MONEY.search(reason):
+        return ("这个账户没有余额（还没充值、用完了，或者免费额度到头了）：去这家服务的网站充值就能接着用，"
+                "或者重新接一次模型，选「智谱 GLM」的免费模型。")
     if name == "BadRequestError":
         if sys.stderr:
             print(f"generation failed: {name}: {exc}", file=sys.stderr)
-        reason = f"{exc} {getattr(exc, 'code', '')}"
+        if _NO_MODEL.search(reason):  # Zhipu answers this with 400, not 404
+            return _OPENAI_ERRORS["NotFoundError"]
         if _REFUSED.search(reason):
-            return "这段内容被模型服务商的内容审核拦下了。换个说法再试，或者在工作室换一家模型。"
+            return _BLOCKED
         if _TOO_LONG.search(reason):
             return "这条剧情太长，超出了这个模型一次能读的长度。重新接一次模型，选上下文更长的。"
         return "模型拒绝了这次请求（400）：请检查所选模型和接口协议是否匹配，或重新接一次模型。"
@@ -921,7 +931,6 @@ def stream_generate(store, node_id, instruction, *, actor=None, live=False, mode
     model = configured_model(store)
     if not model_ready(store):
         raise ValueError("请先配置 OPENAI_API_KEY 和模型名称（见「连接与设置」）。")
-    refresh_recaps(store, node_id)
     mode, system, data = build_request(store, node_id, instruction, actor=actor, mode=mode, group=group)
     think_key = f"reasoning_in_answer:{model}"  # remembered once the model shows an orphan </think>
     # Reasoning models sometimes stop after thinking with an empty answer (finish_reason "stop",
@@ -935,25 +944,53 @@ def stream_generate(store, node_id, instruction, *, actor=None, live=False, mode
                 produced = produced or bool(piece.strip())
                 yield piece
         if produced:
+            if mode != "group":  # the others are still to answer: whoever runs the round does it at the end
+                refresh_recaps(store, node_id)  # after the reply: a free model takes one request at a time
             return
     raise ValueError("模型未返回正文，请重试。")
 
 
+BUSY_WAITS = (3.0, 8.0)  # seconds: a free model is often full for a moment, and an error costs the player more
+_CUT_SHORT = {"content_filter", "sensitive"}  # finish reasons of an answer the service's review stopped halfway
+
+
+def _when_free(create, **request):
+    """Send the request; while the service says it is too busy, wait a little and send it again."""
+    for pause in (*BUSY_WAITS, None):
+        try:
+            return create(**request)
+        except Exception as exc:
+            if pause is None or type(exc).__name__ != "RateLimitError" or _NO_MONEY.search(str(exc)):
+                raise
+            time.sleep(pause)
+
+
+def request_extras(base_url, model):
+    """GLM-4.5 to 4.7 think before every answer unless told not to: a minute of silence for one line of
+    dialogue, out of the same token budget. The models after them refuse the switch."""
+    if "bigmodel.cn" in base_url and re.match(r"glm-4\.[5-7]", model):
+        return {"extra_body": {"thinking": {"type": "disabled"}}}
+    return {}
+
+
 def _raw_stream(client, store, model, mode, system, data):
     if configured_protocol(store) == "responses" and hasattr(client, "responses"):
-        events = client.responses.create(model=model, instructions=system, input=data,
-                                         max_output_tokens=_MAX_TOKENS[mode], stream=True)
+        events = _when_free(client.responses.create, model=model, instructions=system, input=data,
+                            max_output_tokens=_MAX_TOKENS[mode], stream=True)
         for event in events:
             if getattr(event, "type", "") == "response.output_text.delta" and event.delta:
                 yield event.delta
     else:
-        chunks = client.chat.completions.create(
-            model=model, max_tokens=_MAX_TOKENS[mode], stream=True,
-            messages=[{"role": "system", "content": system}, {"role": "user", "content": data}])
+        chunks = _when_free(
+            client.chat.completions.create, model=model, max_tokens=_MAX_TOKENS[mode], stream=True,
+            messages=[{"role": "system", "content": system}, {"role": "user", "content": data}],
+            **request_extras(os.getenv("OPENAI_BASE_URL", ""), model))
         for chunk in chunks:
-            delta = chunk.choices[0].delta.content if chunk.choices else None
-            if delta:
-                yield delta
+            choice = chunk.choices[0] if chunk.choices else None
+            if choice and choice.delta.content:
+                yield choice.delta.content
+            if choice and getattr(choice, "finish_reason", None) in _CUT_SHORT:
+                raise ValueError(_BLOCKED)
 
 
 def generate(store, node_id, instruction, *, actor=None, live=False, mode=None, group=None):
@@ -988,6 +1025,7 @@ def check_connection(store):
         else:
             reply = client.chat.completions.create(
                 model=model, max_tokens=400,
-                messages=[{"role": "user", "content": "只回复：连接成功"}])
+                messages=[{"role": "user", "content": "只回复：连接成功"}],
+                **request_extras(os.getenv("OPENAI_BASE_URL", ""), model))
             text = answer_text(reply)
     return clean_reply(text or "")[:40], round((time.perf_counter() - started) * 1000)

@@ -10,6 +10,8 @@
 <p>边玩《崩坏：星穹铁道》，边和这一幕里的人物说话；或者写一句「如果」，让故事驶上另一条星轨。<br>
 <sub>A fan-made story companion for Honkai: Star Rail. Talk to anyone in the scene, then rewrite the moment.</sub></p>
 
+<p><a href="https://jaspinxu.github.io/WhatIfStarRail/"><b>在浏览器里先试一段，不用安装</b></a></p>
+
 <p>
 <a href="https://github.com/JaspinXu/WhatIfStarRail/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/JaspinXu/WhatIfStarRail/ci.yml?branch=main&label=CI&logo=githubactions&logoColor=white" alt="CI status"></a>
 <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white" alt="Python 3.11+">
@@ -41,11 +43,11 @@ irm https://raw.githubusercontent.com/JaspinXu/WhatIfStarRail/main/install.ps1 |
 
 不用先装 Python，也不需要管理员权限。装完面板会自己打开，三步就能开始：
 
-1. **接上 AI 模型**：选一家服务，贴上密钥，模型自动挑好、试一句通了才保存。还没有密钥，面板里有申请入口。
+1. **接上 AI 模型**：选一家服务，贴上密钥，模型自动挑好、试一句通了才保存。还没有密钥，面板里有申请入口；智谱有免费的模型，用的人多时要排队。
 2. **打开《崩坏：星穹铁道》**：艾利欧（或三月七，你来选）会自己出现在屏幕左边，自动找到字幕位置开始记录。
 3. **推进一句剧情**：说话的人出现在面板上，点名字就能聊。
 
-以后直接开游戏就行，小助手跟着游戏来，也跟着游戏走。现在不玩游戏？在工作室里选一张原创开局，也能写一段故事。
+以后直接开游戏就行，小助手跟着游戏来，也跟着游戏走。现在不玩游戏？面板里可以先玩一段示例，不用密钥；或者在工作室里选一张原创开局，写一段自己的故事。
 
 <details>
 <summary><b>打不开 GitHub，或者想用安装包</b></summary>
@@ -118,7 +120,7 @@ iex ([Text.Encoding]::UTF8.GetString((iwr https://cdn.jsdelivr.net/gh/JaspinXu/W
 - **故事档案与分支地图**：每一句捕捉、每一次改写都是一个节点，可以回到任意一刻再写一个「如果」，对比两条分支。
 - **续演与原创开局**：让改写后的故事继续往下走，或者从一张开局卡片写一段全新的星铁故事。
 - **角色档案与设定图谱**：编辑人物的身份、语气和知识边界；按你的进度查看人物和组织之间的关系，也能导出成 [SillyTavern](https://github.com/SillyTavern/SillyTavern) 的世界书和角色卡。
-- **连接任意模型**：DeepSeek、通义千问、本地 Ollama 或其他 OpenAI 兼容服务，在面板或工作室里贴上密钥就能用，一键测试连接；不接模型也能离线走一遍流程。
+- **连接任意模型**：DeepSeek、智谱 GLM（有免费的）、通义千问、本地 Ollama 或其他 OpenAI 兼容服务，在面板或工作室里贴上密钥就能用，一键测试连接；不接模型也能离线走一遍流程。
 - **故事库**：看故事存在哪、有多大，随时备份一份；悬浮助手每天第一次打开时也会自动备份。
 
 ## 工作原理
@@ -158,7 +160,7 @@ whatifstarrail ui        # 工作室（只监听 127.0.0.1，因为它能启动�
 
 </details>
 
-模型在悬浮助手的面板或工作室的「连接与设置」里接上就行：DeepSeek、通义千问、本机 Ollama，或者任何 OpenAI 兼容服务。密钥只存在项目目录的 `.env` 里，只发给你选的服务。也可以手动把 `.env.example` 复制为 `.env` 填写，启动时自动读取（终端里已设置的同名变量优先）：
+模型在悬浮助手的面板或工作室的「连接与设置」里接上就行：DeepSeek、智谱 GLM、通义千问、本机 Ollama，或者任何 OpenAI 兼容服务。密钥只存在项目目录的 `.env` 里，只发给你选的服务。也可以手动把 `.env.example` 复制为 `.env` 填写，启动时自动读取（终端里已设置的同名变量优先）：
 
 ```dotenv
 OPENAI_API_KEY=你的密钥
@@ -235,7 +237,9 @@ src/astral_agents/
   lore.py, lore/            星铁设定库：实体链接、按版本防剧透
   bridge_api.py             可选本地接入 API
   domain/ simulation/ …     多人物模拟
+site/                       网站（scripts/website.py 把它和面板页拼在一起）
 scripts/avatars.py          从官方角色页刷新头像与立绘
+scripts/sample.py           面板和网站里那段示例剧情，回答都由模型写
 docs/                       使用指南、评测、试玩报告、版本记录
 ```
 
@@ -269,4 +273,4 @@ docs/                       使用指南、评测、试玩报告、版本记录
 
 本项目是非官方、非商业的同人项目，与 HoYoverse 无隶属或背书关系。**Honkai: Star Rail / 崩坏：星穹铁道** 及其人物、世界观归相应权利人所有，生成的故事不属于官方剧情。
 
-README 头图、标题字、工作室的开局插画与贴纸、模拟页的场景图是用图像模型为本项目绘制的同人插画；悬浮助手和工作室里的人物头像、立绘与角色语音片段来自官方角色页的公开资源，配图里的游戏画面是作者试玩时录的，仅作非商业展示；命途徽记是本项目原创线稿。素材来源见 [素材说明](app/assets/README.md)。代码按 [MIT License](LICENSE) 发布，该许可不授予第三方素材的任何权利。
+README 头图、标题字、工作室的开局插画与贴纸、模拟页的场景图、网站的三幕画面是用图像模型为本项目绘制的同人插画；悬浮助手和工作室里的人物头像、立绘与角色语音片段来自官方角色页的公开资源，配图里的游戏画面是作者试玩时录的，仅作非商业展示；命途徽记是本项目原创线稿。素材来源见 [素材说明](app/assets/README.md)。代码按 [MIT License](LICENSE) 发布，该许可不授予第三方素材的任何权利。

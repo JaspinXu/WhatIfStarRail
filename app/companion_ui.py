@@ -1116,7 +1116,8 @@ def connections(store, ready):
         providers = list(model_setup.PROVIDERS)
         current = model_setup.provider_of(base_url) if os.getenv("OPENAI_API_KEY") else "deepseek"
         provider = st.radio("模型服务", providers, index=providers.index(current), key="model_provider",
-                            horizontal=True, format_func=lambda key: model_setup.PROVIDERS[key]["name"])
+                            horizontal=True, format_func=lambda key: " · ".join(
+                                filter(None, (model_setup.PROVIDERS[key]["name"], model_setup.PROVIDERS[key].get("tag")))))
         preset = model_setup.PROVIDERS[provider]
         page = f"（[{'下载 Ollama' if preset.get('local') else '申请密钥'}]({preset['key_page']})）" if preset["key_page"] else ""
         st.caption(preset["note"] + page)

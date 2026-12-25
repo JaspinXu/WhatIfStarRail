@@ -1,5 +1,6 @@
 import contextlib
 import json
+import re
 import threading
 
 import pytest
@@ -490,6 +491,112 @@ def test_a_refused_request_says_what_to_do_about_it(message, expected):
 
     said = describe_error(type("BadRequestError", (Exception,), {})(message))
     assert expected in said and not any(word in said for word in ("Error", "token", "Risk"))
+
+
+@pytest.mark.parametrize(("name", "status", "message", "expected"), [
+    # As the providers' own documentation gives them. A new DeepSeek account has no balance: the very first
+    # connection test got "try again", and it never helped.
+    ("APIStatusError", 402, "Error code: 402 - {'error': {'message': 'Insufficient Balance'}}", "没有余额"),
+    ("BadRequestError", 400, "{'message': 'Access denied, please make sure your account is in good standing.', 'code': 'Arrearage'}", "没有余额"),
+    ("PermissionDeniedError", 403, "{'message': 'The free tier of the model has been exhausted.', 'code': 'AllocationQuota.FreeTierOnly'}", "没有余额"),
+    ("RateLimitError", 429, "{'error': {'code': '1113', 'message': '您的账户已欠费，请充值后重试'}}", "没有余额"),
+    ("RateLimitError", 429, "{'error': {'code': '1305', 'message': '该模型当前访问量过大，请您稍后再试'}}", "过一会儿再试"),
+    ("RateLimitError", 429, "{'error': {'code': '1302', 'message': '您的账户已达到速率限制，请您控制请求频率'}}", "过一会儿再试"),
+    ("RateLimitError", 429, "Requests rate limit exceeded, please try again later.", "过一会儿再试"),
+    ("BadRequestError", 400, "{'error': {'code': '1211', 'message': '模型不存在，请检查模型代码'}}", "找不到这个模型"),
+])
+def test_out_of_money_and_too_busy_are_two_different_things(name, status, message, expected):
+    from astral_agents.companion import describe_error
+
+    exc = type(name, (Exception,), {"status_code": status})(message)
+    said = describe_error(exc)
+    assert expected in said and not re.search(r"Error|Balance|Arrearage|FreeTier|1113|1305", said)
+
+
+def _busy(message="{'error': {'code': '1305', 'message': '该模型当前访问量过大，请您稍后再试'}}"):
+    return type("RateLimitError", (Exception,), {"status_code": 429})(message)
+
+
+def test_a_busy_model_is_waited_for_and_an_empty_account_is_not(monkeypatch):
+    from astral_agents import companion
+
+    waited, answers = [], []
+    monkeypatch.setattr(companion.time, "sleep", waited.append)
+
+    def create(**request):
+        answer = answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer, request
+
+    answers[:] = [_busy(), _busy(), "好"]
+    assert companion._when_free(create, model="m") == ("好", {"model": "m"}) and waited == list(companion.BUSY_WAITS)
+    answers[:] = [_busy() for _ in range(9)]
+    with pytest.raises(Exception, match="访问量过大"):
+        companion._when_free(create)
+    assert len(answers) == 9 - len(companion.BUSY_WAITS) - 1
+    waited.clear()
+    answers[:] = [_busy("您的账户已欠费，请充值后重试"), "好"]
+    with pytest.raises(Exception, match="欠费"):
+        companion._when_free(create)
+    assert waited == [] and answers == ["好"]
+
+
+def test_thinking_is_switched_off_only_where_that_is_possible():
+    from astral_agents.companion import request_extras
+
+    zhipu = "https://open.bigmodel.cn/api/paas/v4"
+    for model in ("glm-4.7-flash", "glm-4.5-flash", "glm-4.6"):
+        assert request_extras(zhipu, model) == {"extra_body": {"thinking": {"type": "disabled"}}}
+    # The older ones do not know it, and GLM-5.3 answers it with an error.
+    assert not any(request_extras(zhipu, m) for m in ("glm-4-flash-250414", "glm-5.3-flash", "glm-5.4"))
+    assert request_extras("https://api.deepseek.com", "glm-4.7-flash") == {}
+
+
+def test_the_recap_waits_until_the_reply_is_written(tmp_path, monkeypatch):
+    from types import SimpleNamespace as NS
+
+    from astral_agents import companion
+
+    store = StoryStore(tmp_path / "order.sqlite")
+    node = store.add("起点", "列车停了。", "三月七，丹恒")
+    order = []
+
+    def chunks(**request):
+        order.append("reply")
+        for text, end in (("我才", None), ("不怕呢！", "stop")):
+            yield NS(choices=[NS(delta=NS(content=text), finish_reason=end)])
+        order.append("written")
+
+    client = NS(chat=NS(completions=NS(create=chunks)))
+    monkeypatch.setenv("OPENAI_BASE_URL", "https://api.example.com/v1")
+    monkeypatch.setattr(companion, "model_ready", lambda store: True)
+    monkeypatch.setattr(companion, "refresh_recaps", lambda store, node_id: order.append("recap"))
+    monkeypatch.setattr(companion, "_client", lambda: contextlib.nullcontext(client))
+    assert companion.generate(store, node, "你好", actor="三月七", live=True) == "我才不怕呢！"
+    assert order == ["reply", "written", "recap"]
+    # In a round the next one is still to answer.
+    order.clear()
+    companion.generate(store, node, "走吗", actor="丹恒", live=True, mode="group", group={"present": ["丹恒", "三月七"], "just_now": []})
+    assert "recap" not in order
+
+
+def test_an_answer_the_review_cuts_short_is_not_kept_as_an_answer(tmp_path, monkeypatch):
+    from types import SimpleNamespace as NS
+
+    from astral_agents import companion
+
+    store = StoryStore(tmp_path / "cut.sqlite")
+    node = store.add("起点", "列车停了。", "三月七")
+    monkeypatch.setenv("OPENAI_BASE_URL", "https://api.example.com/v1")
+    monkeypatch.setattr(companion, "model_ready", lambda store: True)
+    for reason in ("sensitive", "content_filter"):
+        reply = [NS(choices=[NS(delta=NS(content="我其实"), finish_reason=None)]),
+                 NS(choices=[NS(delta=NS(content=None), finish_reason=reason)])]
+        client = NS(chat=NS(completions=NS(create=lambda reply=reply, **request: iter(reply))))
+        monkeypatch.setattr(companion, "_client", lambda client=client: contextlib.nullcontext(client))
+        with pytest.raises(ValueError, match="内容审核"):
+            companion.generate(store, node, "你好", actor="三月七", live=True)
 
 
 def test_an_offline_what_if_does_not_say_if_twice(tmp_path):

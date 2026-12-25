@@ -16,6 +16,36 @@ def test_the_model_is_picked_from_what_the_key_can_use():
     assert model_setup.pick_model(["a", "b"], ()) == "a" and model_setup.pick_model([], ("x",)) == ""
 
 
+def test_a_service_said_to_be_free_is_given_a_free_model(monkeypatch):
+    from types import SimpleNamespace as NS
+
+    zhipu = model_setup.PROVIDERS["zhipu"]
+
+    def client(listed):
+        def models():
+            if isinstance(listed, Exception):
+                raise listed
+            return [NS(id=m) for m in listed]
+        return lambda *a, **kw: nullcontext(NS(models=NS(list=models)))
+
+    # A paid model with almost the same name is offered, and never picked by itself.
+    monkeypatch.setattr(model_setup, "_client", client(["glm-4.7-flashx", "glm-5.4", "glm-4.7-flash", "embedding-3"]))
+    models, pick = model_setup.find_models("zhipu", "id.secret")
+    assert pick == "glm-4.7-flash" and "glm-5.4" in models and "embedding-3" not in models
+    monkeypatch.setattr(model_setup, "_client", client(["glm-4.7-flashx", "glm-4.5-flash"]))  # one was retired
+    assert model_setup.find_models("zhipu", "id.secret")[1] == "glm-4.5-flash"
+    # The service documents no model list: the names on its price list do, and the test message checks the key.
+    no_list = type("NotFoundError", (Exception,), {"status_code": 404})
+    monkeypatch.setattr(model_setup, "_client", client(no_list()))
+    assert model_setup.find_models("zhipu", "id.secret") == (list(zhipu["free"]), "glm-4.7-flash")
+    with pytest.raises(no_list):  # a service without free models still needs its list
+        model_setup.find_models("deepseek", "sk")
+    wrong_key = type("AuthenticationError", (Exception,), {"status_code": 401})
+    monkeypatch.setattr(model_setup, "_client", client(wrong_key()))
+    with pytest.raises(wrong_key):
+        model_setup.find_models("zhipu", "id.secret")
+
+
 def test_an_endpoint_is_matched_back_to_its_service():
     assert model_setup.provider_of("https://api.deepseek.com/") == "deepseek"
     assert model_setup.provider_of("https://dashscope.aliyuncs.com/compatible-mode/v1") == "qwen"

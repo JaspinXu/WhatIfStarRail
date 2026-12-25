@@ -14,11 +14,13 @@
     moved: 0,  // lines the story moved on since the player last touched the panel
     setup: null,  // the model setup sheet: { info, provider, timer } while it is open
     setupOffered: false,
+    sample: null,  // the example scene, while it is shown instead of the player's own story
   };
   // After this many new lines with the player back in the game, the panel steps aside.
   const STEP_ASIDE = 3;
   // A message that starts like this rewrites the story instead of talking to someone.
   const WHATIF_START = /^(如果|假如|要是|假设|倘若|万一)/;
+  const WEB = new URLSearchParams(location.search).has("try");  // the website: the example, with no program behind it
   let api = null;
 
   // ------------------------------------------------------------ helpers
@@ -220,9 +222,11 @@
   // ------------------------------------------------------------ polling
   async function refresh() {
     // The collapsed orb only needs capture state; skip building the scene while the game runs.
-    const brief = !state.expanded;
+    const brief = !state.expanded, asked = api;
     const snap = await api.snapshot(state.follow ? null : state.nodeId, brief);
-    if (brief && state.expanded) return;  // the panel opened meanwhile; a full refresh is on its way
+    // The panel opened meanwhile, or the example did or closed: a refresh of its own is on its way.
+    if ((brief && state.expanded) || asked !== api) return;
+    if (state.sample && snap.began) { leaveSample(); toast("游戏里的剧情开始了，示例先收起来。"); return; }
     state.snap = snap;
     state.figure = state.picking || snap.figure;
     renderCapture(snap.capture);
@@ -249,6 +253,63 @@
     }
   }
 
+  // ------------------------------------------------------------ the example scene
+  // An original scene with its answers ready, for whoever has no model or no game at hand yet. It answers
+  // the same calls as the program (sample_api.js), so everything on this page works in it as in a real story.
+  const load = (src) => new Promise((done, failed) => {
+    const script = el("script");
+    script.src = src; script.onload = done; script.onerror = failed;
+    document.head.append(script);
+  });
+
+  async function openSample() {
+    if (state.sample || state.opening) return;
+    state.opening = true;
+    try {
+      if (!window.SAMPLE) await load("sample.js");  // read only when it is wanted
+      if (!window.sampleApi) await load("sample_api.js");
+    } finally { state.opening = false; }
+    const program = api;
+    api = window.sampleApi(program, state.snap ? state.snap.latest : null);
+    api.sample.program = program;
+    showStory(api.sample);
+  }
+
+  function leaveSample() {
+    if (!state.sample) return;
+    state.sample.stop();
+    api = state.sample.program;
+    showStory(null);
+  }
+
+  // Another story from here on: nothing on the page may carry over from the one before.
+  function showStory(sample) {
+    if (state.request) finish();
+    Object.assign(state, { sample, follow: true, nodeId: null, actor: null, whatif: false, threadKey: "", snap: null,
+                           lastLatest: undefined, moved: 0, failure: null, prefill: null, offersKey: "", shown: null });
+    $("input").value = "";
+    $("thread").replaceChildren();
+    syncComposer();
+    return refresh();
+  }
+
+  // The example's own way on: in the game this is the player clicking to the next line.
+  function advance() {
+    if (state.follow && state.sample.last()) { state.sample.again(); state.threadKey = state.offersKey = ""; }
+    else if (state.follow) state.sample.next();
+    state.follow = true; state.nodeId = null; state.whatif = false; state.failure = null;
+    syncComposer();
+    refresh();
+  }
+
+  // Where the example ends and the player's own story would begin.
+  function onward() {
+    const go = el("button", "", WEB ? "装到电脑上" : state.snap.connected ? "退出示例" : "接上 AI 模型");
+    go.type = "button";
+    go.addEventListener("click", () => (WEB ? api.page({ install: true }) : state.snap.connected ? leaveSample() : openSetup()));
+    return go;
+  }
+
   // ------------------------------------------------------------ model setup
   // Pick a service, paste a key: the key is checked by listing the models it can use,
   // one is picked, and "连接" saves only after the model has answered once.
@@ -258,6 +319,7 @@
     state.setup = { info, provider: null, timer: 0 };
     $("providers").replaceChildren(...info.providers.map((p) => {
       const b = el("button", "provider", p.name);
+      if (p.tag) b.append(el("small", "", p.tag));
       b.type = "button"; b.dataset.id = p.id; b.setAttribute("role", "radio");
       b.addEventListener("click", () => chooseProvider(p.id));
       return b;
@@ -289,7 +351,7 @@
     $("key-page").hidden = !p.key_page;
     $("key-page").textContent = p.local ? "还没装 Ollama？去下载" : `还没有密钥？去 ${p.name} 申请`;
     const saved = setup.info.current;
-    $("api-key").placeholder = saved.has_key && saved.provider === p.id ? "已保存，留空就用原来的" : "粘贴这家服务给你的密钥，通常是 sk- 开头";
+    $("api-key").placeholder = saved.has_key && saved.provider === p.id ? "已保存，留空就用原来的" : "粘贴这家服务给你的密钥";
     if (!keepModel) $("model-name").value = "";
     $("model-list").replaceChildren();
     setupStatus("");
@@ -305,6 +367,7 @@
     const status = $("setup-status");
     status.textContent = text;
     status.dataset.tone = tone || "";
+    if (text) status.scrollIntoView({ block: "nearest" });  // below the fold in a low panel
   }
 
   // Typing or pasting a key: look up the models it can use once the input settles.
@@ -327,7 +390,8 @@
     if (!r.ok) { setupStatus(r.error, "error"); return; }
     $("model-list").replaceChildren(...r.models.map((m) => { const o = el("option"); o.value = m; return o; }));
     if (!r.models.includes($("model-name").value)) $("model-name").value = r.pick;
-    setupStatus(`密钥可用，找到 ${r.models.length} 个对话模型，已选 ${$("model-name").value}。`, "ok");
+    if (r.checked) setupStatus(`密钥可用，找到 ${r.models.length} 个对话模型，已选 ${$("model-name").value}。`, "ok");
+    else setupStatus(`已选 ${$("model-name").value}，点「连接」试试这个密钥。`);
   }
 
   async function connectModel() {
@@ -346,7 +410,7 @@
       go.classList.add("is-done");
       $("api-key").value = "";
       state.threadKey = "";  // the offline notice goes away
-      setTimeout(() => { if (state.setup === setup) closeSetup(); refresh(); }, 900);
+      setTimeout(() => { if (state.setup === setup) closeSetup(); leaveSample(); refresh(); }, 900);
     } finally {
       go.disabled = false;
     }
@@ -406,8 +470,13 @@
     moment.classList.toggle("is-screen", !!node && node.kind === "capture" && node.speaker === SCREEN);
     moment.classList.toggle("is-choice", options.length > 0);
     renderUntaken(options);
-    $("follow").setAttribute("aria-pressed", String(state.follow));
-    $("follow").textContent = state.follow ? "跟随游戏" : "回到游戏进度";
+    const sample = state.sample;
+    $("panel").classList.toggle("is-sample", !!sample);
+    $("sample").hidden = !sample;
+    // A switch between the game and a moment held; in the example it only plays on.
+    if (sample) $("follow").removeAttribute("aria-pressed"); else $("follow").setAttribute("aria-pressed", String(state.follow));
+    $("follow").textContent = !sample ? (state.follow ? "跟随游戏" : "回到游戏进度")
+      : !state.follow ? "回到最新一句" : sample.last() ? "从头再看" : "推进剧情";
     if (!node) {
       $("speaker").textContent = "";
       showArt("");
@@ -418,7 +487,7 @@
       return;
     }
     $("prev").disabled = !node.prev;
-    $("next").disabled = !node.next;
+    $("next").disabled = !node.next && !(sample && state.follow && !sample.last());
     state.nodeId = node.id;
     if (node.kind === "capture") nameTag($("speaker"), node.speaker);
     else $("speaker").textContent = node.title;
@@ -426,12 +495,21 @@
     $("line").textContent = node.line;
     const keep = state.actor === GROUP ? node.cast.length > 1 : node.cast.includes(state.actor);
     if (!keep) state.actor = node.cast[0] || null;
+    if (sample && state.shown !== node.id) {
+      state.shown = node.id;
+      state.actor = sample.company(node.id, node.cast, state.actor);
+      if (WEB) api.page({ moment: node.id });
+    }
     renderCast(node.cast, node.speaker);
     renderTerms(node.terms || []);
-    if (options.join("|") !== state.optionsKey) { state.optionsKey = options.join("|"); syncComposer(); }
+    $("whatif-toggle").hidden = !!sample && !sample.changes(node.id);
+    if (sample) $("sample-at").textContent = sample.at(node.id) ? `${sample.at(node.id)} / ${sample.size}` : "如果";
+    // What is offered above the text box depends on the moment: the replies not taken, the example's own questions.
+    const offers = suggestions().join("|");
+    if (offers !== state.offersKey) { state.offersKey = offers; syncComposer(); }
     const key = `${node.id}|${state.actor}|${state.whatif}`;
     if (key !== state.threadKey && !state.request) { state.threadKey = key; loadThread(); }
-    $("input").placeholder = state.whatif ? "如果……写下这一刻不一样的地方" :
+    $("input").placeholder = sample ? (offers ? "这是示例，先点上面的一句试试" : "这里的话说完了，换个人或推进剧情") : state.whatif ? "如果……写下这一刻不一样的地方" :
       (state.actor === GROUP ? "想对大家说什么？在场的人会轮流回应" :
         (state.actor ? `想对${state.actor}说什么？` : "这一刻还没有可以对话的人物"));
   }
@@ -447,7 +525,7 @@
       const b = el("button", "", o);
       b.type = "button";
       b.title = `写成「如果」：如果我当时回答「${o}」`;
-      b.addEventListener("click", () => startWhatif(`如果我当时回答「${o}」`));
+      b.addEventListener("click", () => (state.sample ? send : startWhatif)(`如果我当时回答「${o}」`));
       return b;
     }));
   }
@@ -545,22 +623,32 @@
     const chats = await api.chats(state.nodeId, state.actor);
     if (key !== state.threadKey) return;  // the scene, person or mode changed while loading
     if (state.request) { state.threadKey = ""; return; }  // a reply started; reload once it is done
-    const items = leadItems(!chats.length);
-    if (!chats.length) items.push(el("p", "hint", `和${state.actor}聊聊这一刻吧。TA 只知道这条分支里已经发生的事。`));
-    for (const c of chats) {
-      items.push(bubble("me", c.q, !c.here));
-      items.push(bubble("them", c.a, !c.here));
-    }
+    const items = [...leadItems(!chats.length), ...inOrder(chats, (c) => [bubble("me", c.q, !c.here), bubble("them", c.a, !c.here)])];
+    if (!chats.length) items.push(el("p", "hint", `${state.sample ? "点下面的一句，" : ""}和${state.actor}聊聊这一刻吧。TA 只知道这条分支里已经发生的事。`));
     fill(items, chats.length);
   }
 
-  // Draw the thread anew: to its end, or to its start where a story or recap is to be read. What
+  // What was said, as it happened: a branch's story comes after what was said before the branch.
+  function inOrder(rounds, bubbles) {
+    const here = rounds.findIndex((r) => r.here), split = here < 0 ? rounds.length : here;
+    return [...rounds.slice(0, split).flatMap(bubbles), storyCard(), ...rounds.slice(split).flatMap(bubbles)].filter(Boolean);
+  }
+
+  // Draw the thread anew: to its end, or to the start of a story just told, or of a recap. What
   // went wrong with the last message is saved nowhere, so it is drawn again too: the story moving
   // on (every few seconds in game) must not take the player's words and the retry button away.
   function fill(items, toEnd) {
     const thread = $("thread"), left = failureItems();
+    if (state.sample && state.sample.last() && state.follow && !state.whatif) {
+      const end = el("p", "msg system", "示例到这里就演完了。你自己的剧情，每一句都能这样聊。");
+      end.append(onward());
+      items = [...items, end];
+    }
     thread.replaceChildren(...items.filter((n) => !left.length || !n.matches(".hint")), ...left);
-    if (toEnd || left.length) scrollThread(); else thread.scrollTop = 0;
+    const story = thread.querySelector(".story:last-child");  // nothing said about it yet: read it first
+    if (story) thread.scrollTop += story.getBoundingClientRect().top - thread.getBoundingClientRect().top - 14;  // clear of the fade
+    else if (toEnd || left.length) scrollThread();
+    else thread.scrollTop = 0;
   }
 
   // The message whose reply failed, why, and what to do about it: until something else is sent.
@@ -571,7 +659,7 @@
     const cast = (state.snap && state.snap.node && state.snap.node.cast) || [];
     const here = f.actor === GROUP ? cast.length > 1 : cast.includes(f.actor);
     if (!f.whatif && f.actor !== state.actor && here) return [];
-    if (f.note) return [el("p", "msg system flash", f.note)];
+    if (f.note) return [noteItem(f.note)];
     const reply = bubble("them", f.reason, false, f.actor === GROUP ? "" : f.actor || "");
     if (f.whatif) reply.querySelector(".who-name").textContent = "改写中的分支";
     reply.classList.add("is-error");
@@ -596,8 +684,8 @@
     return said;
   }
 
-  // What opens a conversation: the offline notice, the branch story, and (before the
-  // first message) the recap of what came before.
+  // What opens a conversation: the offline notice and, before the first message, the recap of
+  // what came before (in a branch, its own story is what to read).
   function leadItems(fresh) {
     const items = [];
     if (state.snap && !state.snap.live) {
@@ -608,10 +696,8 @@
       notice.append(connect);
       items.push(notice);
     }
-    const card = storyCard();
-    if (card) items.push(card);
-    const recap = state.snap && state.snap.node && state.snap.node.recap;
-    if (fresh && recap && !card) items.push(recapCard(recap));
+    const node = state.snap && state.snap.node;
+    if (fresh && node && node.recap && !node.story) items.push(recapCard(node.recap));
     return items;
   }
 
@@ -620,13 +706,10 @@
     const rounds = await api.group_chats(state.nodeId);
     if (key !== state.threadKey) return;
     if (state.request) { state.threadKey = ""; return; }
-    const items = leadItems(!rounds.length);
+    const items = [...leadItems(!rounds.length), ...inOrder(rounds, (r) =>
+      [bubble("me", r.q, !r.here), ...r.replies.map((reply) => bubble("them", reply.a, !r.here, reply.who))])];
     if (!rounds.length) {
       items.push(el("p", "hint", "对在场的人一起说一句：最多三个人轮流回应，后说的人会接前面的话。点名谁，谁就先开口。"));
-    }
-    for (const r of rounds) {
-      items.push(bubble("me", r.q, !r.here));
-      for (const reply of r.replies) items.push(bubble("them", reply.a, !r.here, reply.who));
     }
     fill(items, rounds.length);
   }
@@ -684,6 +767,12 @@
       }
       return li;
     }));
+    // Nothing to connect and no game to open first: what it is like, in two minutes.
+    const example = el("div", "start-sample"), about = el("span"), look = el("button", "later", "看看");
+    about.append(el("b", "", "先玩一段示例"), el("small", "", "不用密钥也能聊：三月七捡到一封信"));
+    look.type = "button";
+    look.addEventListener("click", openSample);
+    example.append(el("i", "", "▶"), about, look);
     const other = el("p", "start-else", "现在不玩游戏？"), studio = el("button", "", "去工作室写一段原创开局");
     studio.type = "button";
     studio.addEventListener("click", () => api.open_studio());
@@ -706,7 +795,7 @@
     say.append(el("p", "", GUIDE[state.figure === "march" ? "march" : "elio"][now]), pick);
     guide.append(face, say);
     const card = el("section", "start");
-    card.append(guide, list, other, el("p", "note", "非官方同人推演，只用你已经看过的剧情"));
+    card.append(guide, list, example, other, el("p", "note", "非官方同人推演，只用你已经看过的剧情"));
     $("thread").replaceChildren(card);
     $("thread").scrollTop = 0;
   }
@@ -805,9 +894,14 @@
   // reason that needs reading is not gone before it is read.
   function flash(message) {
     $("thread").querySelectorAll(".msg.flash").forEach((n) => n.remove());
-    const note = el("p", "msg system flash", message);
-    $("thread").append(note);
+    $("thread").append(noteItem(message));
     scrollThread();
+  }
+
+  function noteItem(message) {
+    const note = el("p", "msg system flash", message);
+    if (state.sample) note.append(onward());
+    return note;
   }
 
   // Reasoning models think for 10-20 s before the first word; show that the wait is alive.
@@ -962,19 +1056,22 @@
     $("whatif-toggle").setAttribute("aria-pressed", String(state.whatif));
     $("composer").classList.toggle("is-whatif", state.whatif);
     $("send").textContent = state.whatif ? "写下这个如果" : "发送";
-    const quick = $("quick");
-    // At a choice the game offered, the replies not taken come first.
-    const taken = (state.snap && state.snap.node && state.snap.node.options) || [];
-    const whatifs = [...taken.map((o) => `如果我当时回答「${o}」`), ...WHATIF_QUICK].slice(0, 3);
-    const chat = state.actor === GROUP ? GROUP_QUICK : QUICK;
-    quick.replaceChildren(...(state.whatif ? whatifs : chat).map((q) => {
+    $("quick").replaceChildren(...suggestions().map((q) => {
       const b = el("button", "", q);
       b.type = "button";
       b.addEventListener("click", () => {
-        if (state.whatif) startWhatif(q); else send(q);
+        if (state.whatif && !state.sample) startWhatif(q); else send(q);
       });
       return b;
     }));
+  }
+
+  // At a choice the game offered, the replies not taken come first. The example has its own questions.
+  function suggestions() {
+    const node = state.snap && state.snap.node;
+    if (state.sample) return node ? state.sample.ready(node.id, state.whatif ? null : state.actor) : [];
+    if (!state.whatif) return state.actor === GROUP ? GROUP_QUICK : QUICK;
+    return [...((node && node.options) || []).map((o) => `如果我当时回答「${o}」`), ...WHATIF_QUICK].slice(0, 3);
   }
 
   // ------------------------------------------------------------ wiring
@@ -1025,15 +1122,19 @@
     $("key-page").addEventListener("click", () => state.setup && api.open_key_page(state.setup.provider));
     $("setup-connect").addEventListener("click", connectModel);
     $("setup-skip").addEventListener("click", () => {
+      const nothing = state.snap && !state.snap.live && !state.snap.node;
       if (!(state.snap && state.snap.live)) api.model_setup(true);
       closeSetup();
+      if (nothing) openSample();  // "看看样子": there is no story of the player's own to look at yet
     });
+    $("sample-exit").addEventListener("click", leaveSample);
     for (const id of ["api-key", "model-name", "base-url"]) {
       $(id).addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); connectModel(); } });
     }
     $("prev").addEventListener("click", () => step(-1));
     $("next").addEventListener("click", () => step(1));
     $("follow").addEventListener("click", () => {
+      if (state.sample) { advance(); return; }
       state.follow = !state.follow;
       if (state.follow) state.nodeId = null;
       refresh();
@@ -1048,7 +1149,7 @@
   function step(direction) {
     const node = state.snap && state.snap.node;
     const target = node && (direction < 0 ? node.prev : node.next);
-    if (!target) return;
+    if (!target) { if (direction > 0 && state.sample && state.follow && !state.sample.last()) advance(); return; }
     state.follow = target === state.snap.latest;
     state.nodeId = state.follow ? null : target;
     refresh();
@@ -1056,6 +1157,21 @@
 
   function loop() {
     refresh().catch(() => {}).finally(() => setTimeout(loop, state.expanded || (state.snap && state.snap.perch) ? 1000 : 2000));
+  }
+
+  // On the website the page around the panel plays the game's part: it shows the line, a click on it plays on.
+  if (WEB) {
+    load("sample.js").then(() => load("sample_api.js")).then(() => {
+      document.documentElement.dataset.web = "";
+      api = window.webApi();
+      wire();
+      openSample();
+      setMode(true);
+      loop();
+      window.addEventListener("message", (e) => {
+        if (e.source === window.parent && e.origin === location.origin && e.data.next) advance();
+      });
+    });
   }
 
   window.addEventListener("pywebviewready", () => {

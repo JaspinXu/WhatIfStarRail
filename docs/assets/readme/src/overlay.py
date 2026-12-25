@@ -38,7 +38,7 @@ ANSWER = ("敢啊，这有什么不敢的！——喂，别又用那种眼神看
 # The screen in the units windows are placed in, and the part of it the frame still shows.
 SCREEN, SHOWN = (1536, 864), (1485, 835)
 PANEL = (392, 804)  # dragged taller than it opens: beside this line, not over it
-REPLY_TOP = 478  # where the answer starts in that panel
+REPLY_TOP = 484  # where the answer starts in that panel
 RULE = (SCREEN[0] * (SUBTITLE_BOX[0] + SUBTITLE_BOX[2] * RULE_ENDS[0]),
         SCREEN[1] * (SUBTITLE_BOX[1] + SUBTITLE_BOX[3] * RULE_ROW))
 STICKER = (round(RULE[0] - PERCH["elio"][0]), round(RULE[1] - PERCH_ROW))  # OverlayApi._perch_spot, left

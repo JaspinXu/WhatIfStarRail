@@ -38,20 +38,35 @@ def _route_source():
     return "\n".join(constants) + "\n" + page[start:end]
 
 
-def test_messages_go_where_the_player_means():
+def _route(cases):
+    """Where the page sends each (text, actor in front of the player, people in the scene)."""
     script = _route_source() + f"""
 const results = [];
-for (const [text, actor] of {json.dumps([[t, a] for t, a, _ in CASES], ensure_ascii=False)}) {{
-  globalThis.state = {{ whatif: false, actor, snap: {{ node: {{ cast: {json.dumps(CAST, ensure_ascii=False)} }} }} }};
+for (const [text, actor, cast] of {json.dumps(cases, ensure_ascii=False)}) {{
+  globalThis.state = {{ whatif: false, actor, snap: {{ node: {{ cast }} }} }};
   results.push(route(text));
 }}
 process.stdout.write(JSON.stringify(results));
 """
     done = subprocess.run([NODE, "-e", script],
                           capture_output=True, text=True, encoding="utf-8", check=True)
-    got = json.loads(done.stdout)
+    return json.loads(done.stdout)
+
+
+def test_messages_go_where_the_player_means():
+    got = _route([[text, actor, CAST] for text, actor, _ in CASES])
     for (text, _, expected), result in zip(CASES, got, strict=True):
         assert result == expected, text
+
+
+def test_the_questions_of_the_example_reach_whoever_they_are_for():
+    data = json.loads(re.search(r"window\.SAMPLE = (\{.*\});", (UI_DIR / "sample.js").read_text(encoding="utf-8"), re.S)[1])
+    cases = [(item["q"], who, node["cast"], {"actor": who})
+             for key, node in data["nodes"].items() for who, items in data["asks"][key].items() for item in items]
+    cases += [(item["q"], who, data["nodes"][key]["cast"], {"whatif": True})
+              for key, items in data["whatifs"].items() for item in items for who in data["nodes"][key]["cast"]]
+    for (text, who, _, expected), result in zip(cases, _route([case[:3] for case in cases]), strict=True):
+        assert result == expected, f"{text} ({who})"
 
 
 POSES = [

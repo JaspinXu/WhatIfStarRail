@@ -58,7 +58,7 @@ whatifstarrail ui
 ```dotenv
 OPENAI_API_KEY=你的密钥
 ASTRAL_OPENAI_MODEL=你有权限使用的模型名称
-# 兼容服务（DeepSeek、通义千问、本地 Ollama 等）再加一行：
+# 兼容服务（DeepSeek、智谱、通义千问、本地 Ollama 等）再加一行：
 OPENAI_BASE_URL=https://api.deepseek.com
 ```
 

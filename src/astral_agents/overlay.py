@@ -40,6 +40,7 @@ from astral_agents.companion import (
     model_ready,
     node_speaker,
     recap_points,
+    refresh_recaps,
     scene_cast,
     seed_default_cards,
     split_title,
@@ -68,7 +69,7 @@ FIGURES = ("elio", "march")
 PERCH = {"elio": (6, 19), "march": (24, 39)}
 PERCH_ROW = 76
 SNAP = 60
-PANEL = (392, 640)
+PANEL = (392, 760)  # where there is room above the subtitles: on a 1080p screen 732, on a laptop less
 MIN_PANEL_HEIGHT = 420
 MIN_PANEL_WIDTH = 320
 MAX_PANEL_WIDTH = 760
@@ -381,6 +382,7 @@ class OverlayApi:
             said.append({"name": actor, "says": answer})
             self._emit("said", request, {"name": actor, "answer": answer})
         self._emit("done", request, {"group": True, "offline": not live})
+        refresh_recaps(self._store, node_id)  # once everyone has answered, as after any other reply
 
     def _run_whatif(self, request, node_id, change):
         live = model_ready(self._store)
@@ -460,7 +462,7 @@ class OverlayApi:
         base = os.getenv("OPENAI_BASE_URL", "")
         has_key = bool(os.getenv("OPENAI_API_KEY"))
         return {
-            "providers": [{"id": key, "name": p["name"], "note": p["note"], "local": bool(p.get("local")),
+            "providers": [{"id": key, "name": p["name"], "tag": p.get("tag", ""), "note": p["note"], "local": bool(p.get("local")),
                            "key_page": bool(p["key_page"])} for key, p in model_setup.PROVIDERS.items()],
             "current": {"provider": model_setup.provider_of(base) if has_key else "",
                         "base_url": base, "model": configured_model(self._store), "has_key": has_key},
@@ -472,7 +474,9 @@ class OverlayApi:
             models, pick = model_setup.find_models(provider, key or "", base_url or "")
         except Exception as exc:
             return {"ok": False, "error": describe_error(exc)}
-        return {"ok": True, "models": models[:80], "pick": pick}
+        # Only the names this program knows itself: the service has no list, so the key is not checked yet.
+        checked = models != list(model_setup.PROVIDERS.get(provider, {}).get("free", ()))
+        return {"ok": True, "models": models[:80], "pick": pick, "checked": checked}
 
     def connect_model(self, provider, key, model="", base_url=""):
         try:

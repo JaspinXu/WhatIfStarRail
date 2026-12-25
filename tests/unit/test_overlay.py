@@ -127,7 +127,7 @@ def test_a_message_to_everyone_is_answered_in_turn(tmp_path, offline):
 def test_a_round_that_broke_off_goes_on_with_whoever_had_not_answered(tmp_path, monkeypatch, offline):
     recorder = Recorder()
     api, store, (_, _, narration) = make_api(tmp_path, recorder)
-    question, broken, asked = "你们怎么看？", [True], []
+    question, broken, asked, recaps = "你们怎么看？", [True], [], []
 
     def answer(store, node, question, *, actor, live, mode, group):
         asked.append((actor, [s["name"] for s in group["just_now"]]))
@@ -136,6 +136,7 @@ def test_a_round_that_broke_off_goes_on_with_whoever_had_not_answered(tmp_path, 
         yield f"{actor}的回答。"
 
     monkeypatch.setattr("astral_agents.overlay.stream_generate", answer)
+    monkeypatch.setattr("astral_agents.overlay.refresh_recaps", lambda store, node: recaps.append((node, len(asked))))
     api.ask_group(narration, question, "rgroup01")
     assert recorder.finished.wait(5) and recorder.events[-1][0] == "error"
     broken[0] = False
@@ -149,6 +150,9 @@ def test_a_round_that_broke_off_goes_on_with_whoever_had_not_answered(tmp_path, 
     assert asked == [("蒂玛·声波", []), ("伊莉莎", ["蒂玛·声波"]), ("伊莉莎", ["蒂玛·声波"])]
     rounds = api.group_chats(narration)
     assert [[r["who"] for r in one["replies"]] for one in rounds] == [["蒂玛·声波", "伊莉莎"]]
+    while not api._busy.acquire(timeout=5):
+        pass
+    assert recaps == [(narration, 3)]  # written once, when everyone has answered: a free model takes one request at a time
 
 
 def test_everyone_needs_two_people_in_the_scene(tmp_path, offline):
@@ -499,11 +503,11 @@ def test_the_orb_starts_left_and_the_panel_stays_above_the_subtitles(tmp_path, o
     # Star Rail keeps the left edge clear in dialogue; choices and the party list are on the right.
     assert api._orb_position() == (12, 540)
     x, y, w, h = api._panel_rect()
-    assert (x, w, h) == (12, 392, 640) and y + h <= 1080 - 12
+    assert (x, w, h) == (12, 392, 760) and y + h <= 1080 - 12
     framed = CaptureProfile(left=230, top=756, width=1459, height=259, auto=False)
     store.save_setting("capture_profile", framed.model_dump())
     x, y, w, h = api._panel_rect()
-    assert y + h <= 756 - 12 and h == 640  # the game's own subtitle stays readable
+    assert (y, h) == (12, 756 - 12 - 12)  # as tall as the game's own subtitle leaves it
     framed = CaptureProfile(left=100, top=500, width=1000, height=200, auto=False)
     store.save_setting("capture_profile", framed.model_dump())
     assert api._panel_rect()[1:] == (12, 392, 476)  # shorter rather than covering the line
@@ -592,11 +596,18 @@ def test_model_setup_lists_services_and_reports_errors_in_words(tmp_path, offlin
     api, store, _ = make_api(tmp_path)
     monkeypatch.setattr(model_setup, "ollama_models", lambda: None)
     info = api.model_setup()
-    assert [p["id"] for p in info["providers"]] == ["deepseek", "qwen", "ollama", "custom"]
+    assert [p["id"] for p in info["providers"]] == ["deepseek", "zhipu", "qwen", "ollama", "custom"]
+    assert [p["tag"] for p in info["providers"]][:2] == ["推荐", "免费"]
     assert info["current"]["has_key"] is False and info["ollama"] is None
     # Without a key nothing is sent anywhere, and the page gets a sentence, not a traceback.
     assert api.find_models("deepseek", "") == {"ok": False, "error": "先粘贴这个服务的密钥。"}
     assert api.connect_model("deepseek", " ") == {"ok": False, "error": "先粘贴这个服务的密钥。"}
+    # Names this program knows by itself do not mean that the key works.
+    free = list(model_setup.PROVIDERS["zhipu"]["free"])
+    monkeypatch.setattr(model_setup, "find_models", lambda provider, key, base="": (free, free[0]))
+    assert api.find_models("zhipu", "id.secret")["checked"] is False
+    monkeypatch.setattr(model_setup, "find_models", lambda provider, key, base="": ([*free, "glm-5.4"], free[0]))
+    assert api.find_models("zhipu", "id.secret")["checked"] is True
     opened = []
     monkeypatch.setattr("webbrowser.open", opened.append)
     api.open_key_page("deepseek")

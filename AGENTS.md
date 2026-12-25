@@ -60,11 +60,13 @@ src/astral_agents/
 evals/companion_cases.yaml  伴游评测用例
 prompts/character_decision/ 模拟器角色决策提示词（按版本号存文件）
 scenarios/sealed_transport/ 内置原创场景
-tests/unit|integration|ui   pytest；ui 用 streamlit AppTest
+tests/unit|integration|ui   pytest；ui 用 streamlit AppTest，面板和网站用无头浏览器（夹具 `drive` 在 tests/ui/conftest.py）
+site/                       网站（https://jaspinxu.github.io/WhatIfStarRail/），scripts/website.py 把它和面板页拼成一份
 install.ps1, install.cmd    Windows 一键安装 / 更新 / 卸载（见「环境与命令」）
 scripts/avatars.py          从官方角色页接口刷新头像和立绘（新版本加了人物后重跑；原图缓存在 runs/posters）
+scripts/sample.py           示例剧情 → overlay_ui/sample.js（真 StoryStore + OverlayApi + 真模型作答）
 docs/assets/readme/src/     README 配图的生成脚本（hero / paths / overlay / flow，共用 render.py：真实数据 + 无头 Edge）
-.github/workflows/ci.yml    CI：ruff + pytest，Windows/Linux × 3.11/3.15，另加 Windows 3.13 装全部 extras
+.github/workflows/          ci.yml：ruff + pytest，Windows/Linux × 3.11/3.15，另加 Windows 3.13 装全部 extras；pages.yml：部署网站
 docs/                       使用指南、架构、评测、版本记录
 ```
 
@@ -123,6 +125,8 @@ docs/                       使用指南、架构、评测、版本记录
 - **收起时的贴纸**（`overlay_ui/<形态>.webp`、`<形态>-<姿势>.webp`，窗口 `ORB` 80×108）：逐像素透明靠 `_see_through`（DWM blur-behind 空区域 + WebView2 透明底），不要改用 pywebview 的 `transparent=True`（每次导航都 `Activate()`，会抢键盘）；`_shape` 裁圆角让四角点击归游戏，并关掉 Windows 11 的窗口描边。贴纸永远静止，状态由 `.orb-lens`（采集）、`.orb-badge`（回复）和它换的姿势说：`poseOf` 选姿势（等游戏、睡着、写回复、有消息、出错），回复优先于采集，**新台词不换姿势**；画布一律 246×324、脚底对齐。形态有两个（`overlay.FIGURES` 与 app.js 的 `FIGURES`，存 `overlay_figure`，默认 `elio`），右键贴纸、顶栏按钮、引导里都能换；加形态要画齐六个姿势和 `-perch`（测试会查）。艾利欧必须照官方画面画（4.8 剧情里的黑猫）：匀称的黑猫、外眼角上挑的金色杏仁眼和细竖瞳、几乎全黑（口鼻胡须隐在黑里）、毛梢像水墨散开，不穿衣服、不笑、不加白边；换形象时连 `icon.ico`（每个尺寸单独画，托盘用 32 px 那张）和 README 配图一起换；设定库里不要写「黑猫就是艾利欧」。画已有角色前先找官方画面当参考。没有剧情时面板是 `renderStart` 的三步清单（`.is-start` 藏掉名牌和输入框）；`_welcome` 只在第一次启动时自动展开面板，并把键盘还给原来的窗口。
 - **趴在对话线上**（`overlay_perch`：left / right / 空）：星铁对话没有框，只有名字下一条细线；`subtitles.dialogue_rule` 看这条线在不在（不用 OCR），采集线程记成 `status()["dialogue"]`，断 `DIALOGUE_LINGERS` 秒才算结束（镜头切换会断到 2.8 秒）。只趴两头：最长的台词从线头往里 19 px 开始，`PERCH` 里每个形态垂到线下的部分不能越过它；线以下其余的点击归游戏（`_shape` 的 `perch`）。原来的位置另存 `overlay_orb`，面板仍从那边展开。
 - **不抢注意力**：新台词进来时贴纸不做动画、采集灯不呼吸（玩家反馈「没法专注主线」）。面板展开且玩家不在面板上（`snapshot().focused` 为假）、没有请求在跑、输入框为空时，剧情走过 `STEP_ASIDE`（3）句就自动收起；点面板、打字都会重新计数。回复在收起后才写完，贴纸上冒一个粉色气泡。
+- **示例剧情**（`sample.js` 的数据 + `sample_api.js` 的替身接口）：没有自己的剧情时在面板里先玩，网站和 `tests/ui` 用同一份。`window.sampleApi(真程序)` 只换掉和故事有关的方法，其余照样落到真程序；网站上没有程序，用 `window.webApi()`，页面入口是 `index.html?try`。台词是原创的，回答必须是真模型答的原话：不手改，不满意就 `python scripts/sample.py --redo "问题的一部分"` 重问再挑（引文出现在网站上，换了要跟着改并重裁字体）。改了这几个人的设定、头像或 `snapshot` 的字段就重跑一次，`tests/unit/test_sample.py` 会查。示例绝不写进故事库，游戏里的剧情一来就退出。
+- **面板的高度**：字幕上方有多少用多少，默认 `PANEL` 高 760；笔记本 125% / 150% 缩放时只有约 581 / 480。`style.css` 末尾的 `max-height: 699px` 和 `539px` 两档是给它的，改了「此刻」卡、名牌或输入区就跑 `tests/ui/test_panel_page.py`（392×732 / 581 / 480 和 320×420 四种尺寸）。`.thread > * { flex: none }` 不能去掉：没有它，内容一多分支故事就被压扁，后半截滚不到（v0.10.0–v0.14.3 都是这样）。
 - **消息自己决定去向**（`route`）：以「如果 / 假如 / 要是 / 假设 / 倘若 / 万一」开头且引号外没有「你」→ 写分支，写完回到聊天；「大家 / 你们 / 各位」或提到两个以上场景人物且没有「你」→ 群聊；以名字开头是点名（「三月七，你……」）；对当前人物说「你」时提到别人不改对象（「你觉得三月七怎么样」）；只提到一个人 → 和 TA 说；否则不变。单字名（「刃」）只在句首算，名字互相包含时只算长的。只看字面，不调用模型；点名牌和「如果」开关照样能手动选。换了对象先载入和 TA 的旧对话再发（`aim` 等 `loadThread`）。
 - 面板大小：右下角 `.grip` 拖动调用 `resize_start` / `resize_by` / `resize_end`，宽 `MIN_PANEL_WIDTH`–`MAX_PANEL_WIDTH`（改顶栏或输入区后在 320 宽下看一遍，v0.14.2 及更早的版本窄于约 380 时发送和关闭按钮会被切掉），存进 `overlay_panel` 设置；存过高度时不再用字幕区上沿限高（玩家主动选的）。
 - 朗读和分享卡在 v0.8.0 按试玩意见删掉了（系统语音难听、逐人配音工作量太大；分享卡没人用），不要加回来。
@@ -147,6 +151,12 @@ docs/                       使用指南、架构、评测、版本记录
 - 游戏界面的语言：对话是游戏短信（对方白气泡、玩家黄气泡；工作室里玩家的话用 `prose(..., mine=True)` 标记），节点用菱形，头像带白圈。
 - 人物卡每人一个颜色（`tint(name)`，按名字取，不按命途）：有立绘就让立绘从右边出血，没有立绘的 NPC 用自己的颜色底 + 放大的首字，不要留空。
 
+## 网站（`site/`）
+
+- 第一屏是能玩的舞台：iframe 里是程序自己的面板页，外层只演「游戏」那一边（台词、画面、趴着的贴纸），两边用 `postMessage` 说话（外 → 内 `next`；内 → 外 `moment` / `collapse` / `figure` / `install`），都核对来源。面板的 `src` 必须由 `site.js` 在挂好监听之后设：写在 HTML 里，有缓存时面板会先就绪，说了没人听，从此不展开。
+- 版式全站沿用游戏对话的「名字、细金线、台词」，衬线体只给标题和「如果」的故事。引文一律出自 `sample.js`、安装命令和 README 相同、字体裁到用到的字（改了标题、小标题或引文就 `python scripts/website.py <空目录> --font C:/Windows/Fonts/NotoSerifSC-VF.ttf`），都有测试（`tests/unit/test_site.py`、`tests/ui/test_site_page.py`）。
+- 本地看：`python scripts/website.py <空目录>`，再用任意静态服务器打开；直接双击 `site/index.html` 没有面板。推到 `main` 且动了这些文件就自动部署。
+
 ## Streamlit 的坑（UI 改动前先读；声明下限 1.52（下载按钮用到按需生成），本机 1.68）
 
 - 1.68 的 `st.container(border=True)` 没有可用的 testid，要做成白卡就给它 `key="box_<名字>"`，CSS 用 `[class*="st-key-box_"]`（不要用 `card_` 前缀：已有 `card_selection` 等控件 key）。开局卡同理用 `starter_<i>`；卡里按钮的 key 不能也以 `starter_` 开头（会被选择器当成卡片再套一层玻璃），现在是 `begin_<标题>`。`st.tabs` 是 react-aria：选 `[data-testid=stTab][aria-selected=true]`。聊天气泡的内容区自带左右 auto 外边距，要贴边得 `margin:0!important`。
@@ -163,6 +173,7 @@ docs/                       使用指南、架构、评测、版本记录
 - 提交前跑 `python -m pytest -q` 与 `python -m ruff check .`，两者都要干净。
 - CI（`.github/workflows/ci.yml`）在每次推送 `main` 和每个 PR 上跑 ruff 与 pytest：Ubuntu / Windows × Python 3.11 / 3.15，装依赖范围内的**最新版本**；Windows 3.13 那组另装 `capture`、`overlay`，装不上（版本范围没有可用的包）会直接变红；推送后用 `gh run watch` 看结果，红了先修再做别的。
 - CI 故意不设 `PYTHONUTF8`：Windows runner 是 cp1252，能暴露依赖 UTF-8 默认值的读写。读写文本文件一律显式写 `encoding="utf-8"`（ruff `PLW1514` 把关；`import httpx` 由 `TID251` 拦下）。页面里的消息分流 `route` 由 `test_overlay_route.py` 用 Node 跑真实函数测（没有 Node 时跳过，CI 的 runner 自带）。
+- 布局问题只有真浏览器看得见：`tests/ui` 的 `drive(目录, 脚本)` 用无头 Edge / Chrome 打开页面、点一遍、把量到的结果带回来。虚拟时间会瞬间跑完，过渡动画要自己 `finish()`，解码大图这类真要时间的事用 `fetch("moment")` 等。
 - 采集测试用 `wait_until` 等后台线程（默认 30 秒，满足就返回）：GitHub 的 Windows runner 偶尔卡住 6 秒以上，不要再给单个测试设短超时；断言信息带上已存的台词，真漏句时一眼能看出。
 - CLI 入口是 `astral_agents.cli:main`（不是 `app`）：它先把无法编码中文的 stdout/stderr 切到 UTF-8，再交给 Click，否则英文 Windows 上重定向输出或 `--help` 会崩。
 - 页面改动要在浏览器里实际打开看（`whatifstarrail ui`，访问 `http://127.0.0.1:8501/?mode=companion`），不要只信 AppTest。
