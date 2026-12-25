@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import time
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -28,6 +29,7 @@ from astral_agents.lore import GENERIC, HOMONYMS, LORE_DIR, version_key
 
 API = "https://honkai-star-rail.fandom.com/api.php?"
 CACHE = Path(__file__).resolve().parents[1] / "runs" / "mission-scripts.json"
+KEEP = 7 * 86400  # seconds: an old copy lacks the newest missions and would say that all is well
 
 
 def _ask(**query) -> dict:
@@ -49,7 +51,7 @@ def dialogue(raw: str) -> str:
 
 def scripts(refresh=False) -> list[dict]:
     """[{title, version, text}] of the main missions, oldest first."""
-    if refresh or not CACHE.exists():
+    if refresh or not CACHE.exists() or time.time() - CACHE.stat().st_mtime > KEEP:
         titles, found = set(), []
         for category in ("Trailblaze Missions", "Trailblaze Continuances"):
             more = {}
