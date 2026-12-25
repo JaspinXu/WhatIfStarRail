@@ -178,7 +178,7 @@ entities:
   since: '3.0'
   summary: 列车燃料告急，改去「永恒之地」翁法罗斯。开拓者与丹恒乘一节车厢先行，遇袭坠落后结识黄金裔白厄与缇宝，前往末世中的净土奥赫玛，卷入黄金裔夺取火种、推动「再创世」的逐火之旅。
   facts:
-  - text: 列车组在奥赫玛与黄金裔并肩，击败尼卡多利，见证火种归还，白厄踏入火种试炼
+  - text: 开拓者与丹恒随黄金裔守住奥赫玛，又赴悬锋城击败尼卡多利，见证火种归还；白厄踏入火种试炼
     since: '3.0'
   - text: 白厄试炼失败，纷争神权落到万敌身上；众人击退盗火行者，万敌决定独自抗击黑潮
     since: '3.1'
@@ -186,7 +186,9 @@ entities:
     since: '3.2'
   - text: 赛飞儿为守住火种身亡，奥赫玛陷入永夜，黑潮趁机涌入
     since: '3.3'
-  - text: 来古士展示盗火行者卡厄斯兰那在三千万世轮回中夺取火种的经历，真相揭开
+  - text: 盗火行者卡厄斯兰那正是往世轮回里的白厄，他在三千多万次轮回中夺走火种，阻止再创世完成
+    since: '3.4'
+  - text: 来古士揭示翁法罗斯原是一柄权杖里的演算，逐火之旅实则在孕育绝灭大君铁墓
     since: '3.4'
   - text: 来古士自曝是天才俱乐部#1赞达尔的意志，意图借铁墓毁灭博识尊
     since: '3.5'
@@ -213,6 +215,9 @@ entities:
   - https://honkai-star-rail.fandom.com/wiki/Scholar,_Let_Us_Meet_Again_Before_the_Gates_of_Truth
   - https://honkai-star-rail.fandom.com/wiki/Homeward_Journey,_Never_Look_Back_Upon_the_Path_Whence_You_Came
   - https://honkai-star-rail.fandom.com/wiki/Silver_Chariot,_Away_to_that_Blackened_Land
+  - https://honkai-star-rail.fandom.com/wiki/Kremnos,_Cleanse_Thy_Rusted_Blood_(I)
+  - https://honkai-star-rail.fandom.com/wiki/Hero,_Honor_That_Crimson_Call
+  - https://honkai-star-rail.fandom.com/wiki/Hero,_Shatter_That_Woeful_Effigy
 - id: arc-planarcadia
   type: arc
   name: 二相乐园篇
@@ -227,7 +232,7 @@ entities:
     since: '4.0'
   - text: 满愿电视台断章取义的采访引发民愤，列车组与破晓战队交手；游戏奖励升级为永久成神
     since: '4.1'
-  - text: 满愿以谒者面具对抗幻月，被开拓者击败；归寂回归的消息传来
+  - text: 满愿戴上谒者面具，想毁掉幻月游戏，被开拓者击败；归寂回归的消息传来
     since: '4.2'
   - text: 开拓者独自入画警告绘世，与寻找贪饕之口的刃、银狼同行；刃跃入兽口囚住倏忽后生还；归寂现形，扬言毁灭乐园
     since: '4.3'
@@ -254,6 +259,7 @@ entities:
   - https://honkai-star-rail.fandom.com/wiki/Illusion_of_the_End
   - https://honkai-star-rail.fandom.com/wiki/Primeval_and_Other_Times
   - https://honkai-star-rail.fandom.com/wiki/Non-Existent_State
+  - https://honkai-star-rail.fandom.com/wiki/The_Generative_Grammar_of_Liquid_Modernity
 - id: arc-astropolis
   type: arc
   name: 千星城篇

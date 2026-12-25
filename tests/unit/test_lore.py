@@ -69,6 +69,15 @@ def test_dialogue_fragments_do_not_raise_progress():
     assert world_context(cast, lore=lore)["progress"] == "1.2"
 
 
+def test_a_word_that_may_mean_something_else_is_no_proof_of_progress():
+    lore = default_lore()
+    for line in ("这块翡翠成色不错。", "星期日我休息。", "擦出了一点火花。", "黄泉路上走一遭。", "你今天不太一样。",
+                 "他沉迷思考。", "时光逝去。"):
+        assert infer_progress(lore, [line]) == "1.0", line
+    assert infer_progress(lore, [], names=["黄泉"]) == "2.0"  # on the cast list it is her
+    assert [e.id for e in lore.link("黄泉也在场。")] == ["acheron"]  # and a mention is still a mention
+
+
 def test_generated_nodes_do_not_raise_progress(lore):
     shown = {"content": "丹恒：别走太远。", "cast": "丹恒", "kind": "capture"}
     fork = {"content": "如果：昔涟来了\n昔涟笑着说话。", "cast": "丹恒，昔涟", "kind": "fork"}
@@ -195,9 +204,9 @@ def test_world_context_stops_scanning_once_limit_is_reached(lore, monkeypatch):
     calls = []
     real_link = lore.link
 
-    def tracked_link(text):
+    def tracked_link(text, **options):
         calls.append(text)
-        return real_link(text)
+        return real_link(text, **options)
 
     monkeypatch.setattr(lore, "link", tracked_link)
     world = world_context(branch, actor="丹恒", setting="3.7", lore=lore, limit=2)

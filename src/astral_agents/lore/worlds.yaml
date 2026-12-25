@@ -2,11 +2,12 @@ version: 1
 entities:
 - id: herta-space-station
   type: world
-  name: 黑塔空间站
+  name: 空间站「黑塔」
   en: Herta Space Station
   aliases:
   - 空间站
   - 空间站黑塔
+  - 黑塔空间站
   since: '1.0'
   summary: 漂浮在宇宙中的研究站，序章发生在这里。站内分主控、基座、收容、支援等舱段，反物质军团入侵后陷入混乱。
   facts:
@@ -15,6 +16,7 @@ entities:
   sources:
   - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
   - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+  - https://honkai-star-rail.fandom.com/wiki/Herta_Space_Station
 - id: hs-main-control-module
   type: location
   name: 主控舱段
@@ -50,7 +52,7 @@ entities:
   name: 收容舱段
   en: Storage Zone
   since: '1.0'
-  summary: 存放危险物品的区域，与序章的星核事件有关。
+  summary: 存放奇物和各科室藏品的舱段。星核原本就封存在这里的一间藏室中；序章里开拓者也在此苏醒。
   relations:
   - type: located_in
     target: herta-space-station
@@ -58,6 +60,10 @@ entities:
   sources:
   - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
   - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+  - https://honkai-star-rail.fandom.com/wiki/Storage_Zone
+  - https://honkai-star-rail.fandom.com/wiki/Where_It_All_Began
+  - https://honkai-star-rail.fandom.com/wiki/Chaos_In_the_Deep
+  - https://honkai-star-rail.fandom.com/wiki/Eye_of_the_Storm
 - id: hs-support-module
   type: location
   name: 支援舱段
@@ -108,7 +114,7 @@ entities:
   aliases:
   - 白洛伯格
   since: '1.0'
-  summary: 雅利洛-VI 上人类最后的大城，靠永冬环境中的人工保护运转，分为上层区与下层区。
+  summary: 雅利洛-VI 上仅剩的人类城市，靠「存护」的庇护熬过寒潮，取暖依赖下层区开采的地髓，分上层区与下层区。
   relations:
   - type: located_in
     target: jarilo-vi
@@ -116,6 +122,8 @@ entities:
   sources:
   - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
   - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+  - https://honkai-star-rail.fandom.com/wiki/Belobog
+  - https://honkai-star-rail.fandom.com/wiki/Geomarrow
 - id: belobog-administrative-district
   type: location
   name: 行政区
@@ -184,17 +192,21 @@ entities:
   type: location
   name: 历史文化博物馆
   en: History and Culture Museum
-  since: '1.1'
-  summary: 雅利洛-VI 的博物馆场景，随 1.1 版本新增。
+  since: '1.0'
+  summary: 贝洛伯格的一座博物馆，是城里值得一看的去处，进馆参观需要通行证。
+  facts:
+  - text: 馆内场景随 1.1 版本开放
+    since: '1.1'
   relations:
   - type: located_in
     target: jarilo-vi
-    since: '1.1'
+    since: '1.0'
   sources:
   - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
   - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
   - https://hsr.hoyoverse.com/en-us/news/111793
   - https://honkai-star-rail.fandom.com/wiki/History_and_Culture_Museum
+  - https://honkai-star-rail.fandom.com/wiki/Everwinter_Night
 - id: jarilo-creation-pillar
   type: location
   name: 造物之柱
@@ -336,7 +348,7 @@ entities:
 - id: luofu-prison-of-you
   type: location
   name: 幽囚狱
-  en: Prison of Youqiu
+  en: The Shackling Prison
   since: '1.0'
   summary: 仙舟「罗浮」关押重犯的牢狱。
   facts:
@@ -353,10 +365,11 @@ entities:
   - https://honkai-star-rail.fandom.com/wiki/Wood_Sprouts_Anew,_Fate_Tilts_Askew
   - https://honkai-star-rail.fandom.com/wiki/Chaos_In_the_Deep
   - https://honkai-star-rail.fandom.com/wiki/Stars_Spun,_Prescience_Sprung
+  - https://honkai-star-rail.fandom.com/wiki/The_Shackling_Prison
 - id: luofu-suiyuan
   type: location
   name: 绥园
-  en: Suiyuan
+  en: Fyxestroll Garden
   since: '1.5'
   summary: 罗浮的园林场景，随 1.5 版本新增。
   relations:
@@ -366,17 +379,24 @@ entities:
   sources:
   - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
   - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+  - https://honkai-star-rail.fandom.com/wiki/Fyxestroll_Garden
 - id: penacony
   type: world
   name: 匹诺康尼
   en: Penacony
   aliases:
+  - 盛会之星
   - 梦境之星
-  since: '2.0'
-  summary: 建在忆域之上的梦境之星，以谐乐大典闻名。它让人在梦中度假，也隐藏着命案与阴谋。
+  since: '1.0'
+  summary: 星穹列车原定的下一站。列车记录里它曾是公司流放罪犯的监狱星球，如今归属「家族」，正要办一场盛会，并向列车发来了邀请。
+  facts:
+  - text: 盛会之星建在忆域之上，让人在梦中度假；谐乐大典临近时，梦里却出了命案，暗藏阴谋。
+    since: '2.0'
   sources:
   - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
   - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+  - https://honkai-star-rail.fandom.com/wiki/An_Invitation_Without_Proffer
+  - https://honkai-star-rail.fandom.com/wiki/Long_Day%27s_Journey_Into_Night
 - id: penacony-golden-hour
   type: location
   name: 黄金的时刻
@@ -394,6 +414,8 @@ entities:
   type: location
   name: 白日梦酒店
   en: Reverie Hotel
+  aliases:
+  - 「白日梦」酒店
   since: '2.0'
   summary: 匹诺康尼的酒店，分梦境与现实两部分，列车组在此入住。
   relations:
@@ -403,12 +425,13 @@ entities:
   sources:
   - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
   - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+  - https://honkai-star-rail.fandom.com/wiki/The_Reverie_%28Reality%29
 - id: penacony-dream-frontier
   type: location
   name: 筑梦边境
-  en: Dreamjolt Hostelry Frontier
+  en: Dream's Edge
   since: '2.0'
-  summary: 匹诺康尼梦境的边缘区域，随 2.0 版本开放。
+  summary: 匹诺康尼仍在建造中的梦境城区，各地知名建筑师受邀来此担任筑梦师。
   relations:
   - type: located_in
     target: penacony
@@ -416,10 +439,11 @@ entities:
   sources:
   - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
   - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+  - https://honkai-star-rail.fandom.com/wiki/Dream%27s_Edge
 - id: penacony-childs-dream
   type: location
   name: 稚子的梦
-  en: Child's Dream
+  en: A Child's Dream
   since: '2.0'
   summary: 匹诺康尼梦境中的一处梦域，随 2.0 版本开放。
   relations:
@@ -429,10 +453,11 @@ entities:
   sources:
   - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
   - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+  - https://honkai-star-rail.fandom.com/wiki/A_Child%27s_Dream
 - id: penacony-krook-film-park
   type: location
   name: 克劳克影视乐园
-  en: Krook Film Entertainment Park
+  en: Clock Studios Theme Park
   since: '2.1'
   summary: 匹诺康尼的影视主题园区，随 2.1 版本开放。
   relations:
@@ -442,6 +467,7 @@ entities:
   sources:
   - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
   - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+  - https://honkai-star-rail.fandom.com/wiki/Clock_Studios_Theme_Park
 - id: penacony-zhaolu-mansion
   type: location
   name: 朝露公馆
@@ -458,22 +484,24 @@ entities:
 - id: penacony-grand-theatre
   type: location
   name: 匹诺康尼大剧院
-  en: Penacony Grand Theatre
-  since: '2.2'
-  summary: 匹诺康尼的演出场地，随 2.2 版本开放。
+  en: Penacony Grand Theater
+  since: '2.0'
+  summary: 匹诺康尼梦境中宏伟的大剧院，从筑梦边境可以远远望见。
   relations:
   - type: located_in
     target: penacony
-    since: '2.2'
+    since: '2.0'
   sources:
   - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
   - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+  - https://honkai-star-rail.fandom.com/wiki/Penacony_Grand_Theater
+  - https://honkai-star-rail.fandom.com/wiki/Gentleness%2C_the_Name_of_Nocturne
 - id: penacony-liumeng-reef
   type: location
   name: 流梦礁
   en: Dreamflux Reef
   since: '2.2'
-  summary: 匹诺康尼的海礁区域，随 2.2 版本开放。
+  summary: 匹诺康尼梦境深处的隐秘聚落，坐落在最原始的忆域里。家族称之为「噩梦」，实际上收容着在美梦里无处容身的人。
   relations:
   - type: located_in
     target: penacony
@@ -481,6 +509,7 @@ entities:
   sources:
   - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
   - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+  - https://honkai-star-rail.fandom.com/wiki/Dreamflux_Reef
 - id: amphoreus
   type: world
   name: 翁法罗斯
@@ -488,10 +517,12 @@ entities:
   aliases:
   - 翁法罗斯世界
   - 永恒之地
-  since: '3.0'
-  summary: 一个濒临毁灭的文明世界，受黑潮和泰坦问题威胁。当地黄金裔遵神谕夺取火种，以求再创世。
+  since: '2.3'
+  summary: 黑天鹅向列车组提议的下一站：一个隔绝于外界观测、连阿基维利也不曾抵达的世界，受三重命途牵制。
   facts:
-  - text: 翁法罗斯其实是帝王权杖内部的演算世界
+  - text: 一个濒临毁灭的文明世界，受黑潮和泰坦问题威胁。当地黄金裔遵神谕夺取火种，以求再创世。
+    since: '3.0'
+  - text: 翁法罗斯其实是帝皇权杖内部的演算世界
     since: '3.4'
   sources:
   - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
@@ -502,6 +533,7 @@ entities:
   - https://wiki.hoyolab.com/pc/hsr/entry/3954
   - https://honkai-star-rail.fandom.com/zh/wiki/如我所书/δ-me13.exe
   - https://honkai-star-rail.fandom.com/zh/wiki/来古士
+  - https://honkai-star-rail.fandom.com/wiki/Stranger_in_a_Strange_Land
 - id: amphoreus-okhema
   type: location
   name: 奥赫玛
@@ -557,22 +589,23 @@ entities:
 - id: amphoreus-dawn-cliff
   type: location
   name: 黎明云崖
-  en: Cloudcliff of Dawn
+  en: Dawncloud
   since: '3.2'
-  summary: 翁法罗斯的高山区域，随 3.2 版本开放。
+  summary: 圣城奥赫玛的政治与信仰中心，半神议院所在地，元老们在环形议事厅里争辩。
   relations:
   - type: located_in
-    target: amphoreus
+    target: amphoreus-okhema
     since: '3.2'
   sources:
   - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
   - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+  - https://honkai-star-rail.fandom.com/wiki/%22Demigod_Council%22_Dawncloud
 - id: amphoreus-stychophia
   type: location
   name: 斯缇科西亚
-  en: Stychophia
+  en: Styxia
   since: '3.2'
-  summary: 翁法罗斯的沿海区域，随 3.2 版本开放。
+  summary: 翁法罗斯的海滨城邦，如今只剩废墟，亡魂滞留、无法渡往彼岸。
   relations:
   - type: located_in
     target: amphoreus
@@ -580,32 +613,45 @@ entities:
   sources:
   - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
   - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+  - https://honkai-star-rail.fandom.com/wiki/Styxia
 - id: amphoreus-eye-of-twilight
   type: location
   name: 晨昏之眼
   en: Eye of Twilight
-  since: '3.3'
-  summary: 翁法罗斯的关塞与遗堡区域，随 3.3 版本开放。
+  since: '3.0'
+  summary: 翁法罗斯天空泰坦艾格勒的称号；黄金裔认为这位泰坦仍在觊觎人类的土地。
+  facts:
+  - text: 同名的天上城邦是艾格勒昔日的居所，如今可登临其遗堡。
+    since: '3.3'
   relations:
   - type: located_in
     target: amphoreus
-    since: '3.3'
+    since: '3.0'
   sources:
   - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
   - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+  - https://honkai-star-rail.fandom.com/wiki/Aquila
+  - https://honkai-star-rail.fandom.com/wiki/Night_Stars%2C_Accompany_My_Slumber
+  - https://honkai-star-rail.fandom.com/wiki/Eye_of_Twilight
 - id: amphoreus-elegy-pavilion
   type: location
   name: 哀丽秘榭
-  en: Elegy Pavilion
-  since: '3.4'
-  summary: 翁法罗斯的场景，随 3.4 版本开放。
+  en: Aedes Elysiae
+  since: '3.0'
+  summary: 翁法罗斯黄金裔白厄的故乡。
+  facts:
+  - text: 一座偏远的小村庄，多年前毁于战火。
+    since: '3.1'
   relations:
   - type: located_in
     target: amphoreus
-    since: '3.4'
+    since: '3.0'
   sources:
   - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
   - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+  - https://honkai-star-rail.fandom.com/wiki/Aedes_Elysiae
+  - https://honkai-star-rail.fandom.com/wiki/Hero%2C_Bear_Thy_Coreflame
+  - https://honkai-star-rail.fandom.com/wiki/Memories%2C_Veiled_in_Blazing_Mist
 - id: planarcadia
   type: world
   name: 二相乐园
@@ -614,18 +660,26 @@ entities:
   - 乐园
   - 哈托彼亚
   since: '4.0'
-  summary: 星际和平公司辖下的现代都市星球，是欢愉星神阿哈的母星，也是姬子的故乡。街头热闹的外表下藏着幻月游戏与历史秘密。
+  summary: 受欢愉星神阿哈赐福的星球，如今纳入星际和平公司的体系，也是姬子的故乡。热闹的都市生活背后藏着幻月游戏与历史秘密。
   facts:
-  - text: 4.7 的开拓任务里幻月游戏再度重启
+  - text: 传说初代画师绘世施展奇迹，把古国弁才天国整个封进画卷，画中世界由此而来
+    since: '4.0'
+  - text: 历代幻月游戏实际在封印贪饕星神奥博洛斯留在星球里的遗骸，公司图谋的正是它
+    since: '4.2'
+  - text: 重开的幻月游戏迎来决战，贪饕的威胁最终解除，欢愉星神重生
     since: '4.7'
   sources:
   - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
   - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+  - https://honkai-star-rail.fandom.com/wiki/Phantasmoon%2C_the_Merciful_Queen
+  - https://honkai-star-rail.fandom.com/wiki/Artwork_in_the_Age_of_Mechanical_Reproduction
+  - https://honkai-star-rail.fandom.com/wiki/Arcadia_Revisited
+  - https://honkai-star-rail.fandom.com/wiki/Pulcinella%27s_Bizarre_Adventure
 - id: planarcadia-two-dimension-city
   type: location
   name: 二维市
   since: '4.0'
-  summary: 二相乐园的街区，部分风貌类似动漫商业街。
+  summary: 二相乐园最繁华热闹的城市，部分街景类似动漫商业街。
   relations:
   - type: located_in
     target: planarcadia
@@ -633,23 +687,26 @@ entities:
   sources:
   - https://zh.wikipedia.org/zh-cn/二相乐园
   - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+  - https://honkai-star-rail.fandom.com/wiki/Duomension_City
 - id: planarcadia-art-academy
   type: location
   name: 绘世学院
   since: '4.0'
-  summary: 二相乐园的学园风格场景。
+  summary: 绘世家族在二相乐园开办的美术学校，专门栽培绘师。这一家世代传下一张欢愉面具，幻月游戏开幕前，几方都在打它的主意。
   relations:
   - type: located_in
     target: planarcadia
     since: '4.0'
   sources:
+  - https://honkai-star-rail.fandom.com/wiki/Graphia_Academy
+  - https://honkai-star-rail.fandom.com/wiki/Artwork_in_the_Age_of_Mechanical_Reproduction
   - https://zh.wikipedia.org/zh-cn/二相乐园
   - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
 - id: planarcadia-kamogawa
   type: location
   name: 鸽川区
   since: '4.0'
-  summary: 二相乐园的夜生活街区。
+  summary: 二维市的沿河城区，昔日是全城最热闹的地段，如今衰败下来，成了整个二相乐园犯罪最多的地方。
   relations:
   - type: located_in
     target: planarcadia
@@ -657,11 +714,12 @@ entities:
   sources:
   - https://zh.wikipedia.org/zh-cn/二相乐园
   - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+  - https://honkai-star-rail.fandom.com/wiki/Dovebrook_District
 - id: planarcadia-end-of-world-tavern
   type: location
   name: 「世界尽头」酒馆
   since: '4.0'
-  summary: 二相乐园的酒馆，随 4.0 版本开放。
+  summary: 假面愚者的大本营，从鸽川区能寻到入口。对它的叫法不一：有人当它是酒馆，也有人说只是一家不起眼的分店。
   relations:
   - type: located_in
     target: planarcadia
@@ -669,11 +727,13 @@ entities:
   sources:
   - https://zh.wikipedia.org/zh-cn/二相乐园
   - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+  - https://honkai-star-rail.fandom.com/wiki/%22World%27s_End%22_Tavern
+  - https://honkai-star-rail.fandom.com/wiki/Here%27s_Your_Fifteen_Minutes_of_Fame
 - id: planarcadia-pearl-tower
   type: location
   name: 珠星大厦
   since: '4.1'
-  summary: 二相乐园的大楼场景，随 4.1 版本开放。
+  summary: 珠星财团设在二相乐园的总部大楼，数不清的机铠在这里诞生。
   relations:
   - type: located_in
     target: planarcadia
@@ -681,23 +741,30 @@ entities:
   sources:
   - https://zh.wikipedia.org/zh-cn/二相乐园
   - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+  - https://honkai-star-rail.fandom.com/wiki/Pearluxe_Tower
 - id: planarcadia-haiyuan-city
   type: location
   name: 海原市
-  since: '4.2'
-  summary: 满愿传媒的总部所在城市，随 4.2 版本开放。
+  since: '4.1'
+  summary: 二相乐园的一座海滨城市。
+  facts:
+  - text: 满愿电视台就设在本市的海原电视塔
+    since: '4.2'
   relations:
   - type: located_in
     target: planarcadia
-    since: '4.2'
+    since: '4.1'
   sources:
   - https://zh.wikipedia.org/zh-cn/二相乐园
   - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+  - https://honkai-star-rail.fandom.com/wiki/Confessions_of_a_Righteous_Sinner
+  - https://honkai-star-rail.fandom.com/wiki/Seafeld_City
+  - https://honkai-star-rail.fandom.com/wiki/Fulwish_TV
 - id: planarcadia-haiyuan-tv-tower
   type: location
   name: 海原电视塔
   since: '4.2'
-  summary: 海原市的电视塔，随 4.2 版本开放。
+  summary: 海原市的标志性建筑，满愿电视台就设在塔里。
   relations:
   - type: located_in
     target: planarcadia
@@ -705,11 +772,12 @@ entities:
   sources:
   - https://zh.wikipedia.org/zh-cn/二相乐园
   - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+  - https://honkai-star-rail.fandom.com/wiki/Seafeld_TV_Tower
 - id: planarcadia-dotstar-ship
   type: location
   name: 点星船
   since: '4.7'
-  summary: 二相乐园的场景，随 4.7 版本开放。
+  summary: 悲悼伶人的巡演游船，出自阿哈之手，仿佛一座会航行的游乐园；决战时谒者们乘它启程猎捕贪饕。
   relations:
   - type: located_in
     target: planarcadia
@@ -717,6 +785,8 @@ entities:
   sources:
   - https://zh.wikipedia.org/zh-cn/二相乐园
   - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+  - https://honkai-star-rail.fandom.com/wiki/Starfroster
+  - https://honkai-star-rail.fandom.com/wiki/Moon_and_Mage%2C_King_and_Circus
 - id: astropolis
   type: world
   name: 千星城
@@ -724,16 +794,19 @@ entities:
   aliases:
   - 千星之城
   - 阿斯托洛波利斯
-  since: '4.5'
-  summary: 星际和平公司在二相乐园一带的重要据点，是娱乐产业与商业博弈的中心。
+  since: '4.0'
+  summary: 星际和平娱乐的总部所在地，是公司员工眼中的顶级度假胜地；反毁灭同盟的相关表决也要在这里进行。
   sources:
   - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
   - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+  - https://honkai-star-rail.fandom.com/wiki/Astropolis
+  - https://honkai-star-rail.fandom.com/wiki/Phantasmoon%2C_the_Merciful_Queen
+  - https://honkai-star-rail.fandom.com/wiki/Here%27s_Your_Fifteen_Minutes_of_Fame
 - id: astropolis-central-district
   type: location
-  name: 中心城区
+  name: 千星城中心城区
   since: '4.5'
-  summary: 千星城的中心区域，随 4.5 版本开放。
+  summary: 星际和平娱乐总部所在的城区，表面光鲜热闹，暗地里也是公司各派系角力的地方。
   relations:
   - type: located_in
     target: astropolis
@@ -741,11 +814,12 @@ entities:
   sources:
   - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
   - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+  - https://honkai-star-rail.fandom.com/wiki/Astropolis_Central_District
 - id: astropolis-pointer-tower
   type: location
   name: 指针塔
   since: '4.5'
-  summary: 千星城的地标场景，随 4.5 版本开放。
+  summary: 千星城的高塔，塔内是这座城市光鲜背后的幕后区域，塔顶悬着空声院。
   relations:
   - type: located_in
     target: astropolis
@@ -753,11 +827,13 @@ entities:
   sources:
   - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
   - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+  - https://honkai-star-rail.fandom.com/wiki/Lodestar_Tower
+  - https://honkai-star-rail.fandom.com/wiki/Skycall_Aery
 - id: astropolis-voice-institute
   type: location
   name: 空声院
   since: '4.5'
-  summary: 千星城的场景，随 4.5 版本开放。
+  summary: 悬在指针塔顶端、位于千星城正中的建筑，是全城的权力中枢，偶尔还会临时充当整个星际贸易体系的心脏。
   relations:
   - type: located_in
     target: astropolis
@@ -765,28 +841,34 @@ entities:
   sources:
   - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
   - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+  - https://honkai-star-rail.fandom.com/wiki/Skycall_Aery
 - id: astropolis-bio-institute
   type: location
   name: 生研院
-  since: '4.6'
-  summary: 千星城的生命科学研究场所，随 4.6 版本开放。
+  since: '4.5'
+  summary: 公司在千星城最大的研究设施，由技术研发部主管亚婆离一手掌控。
   relations:
   - type: located_in
     target: astropolis
-    since: '4.6'
+    since: '4.5'
   sources:
   - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
   - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+  - https://honkai-star-rail.fandom.com/wiki/Mythological_Philosophy_and_Fair_Game
+  - https://honkai-star-rail.fandom.com/wiki/Regarding_the_Pain_of_Others
+  - https://honkai-star-rail.fandom.com/wiki/Life_Sciences_Institute
 - id: terra-innominata
   type: world
   name: 无名域
   en: Terra Innominata
   aliases: []
   since: '4.8'
-  summary: 位于另一片银河的未知世界，正受终末影响而分崩离析。列车打开了通往那里的门，把它定为下一站。
+  summary: 位于另一片银河的未知世界，正受终末影响而分崩离析。来自那里的米哈伊尔耗尽忆质分身之力打通道路，列车组决定把它定为下一站。
   sources:
   - https://wiki.biligame.com/sr/来自胶卷的旅客
   - https://honkai-star-rail.fandom.com/wiki/Traveler_from_the_Film_Reel
+  - https://honkai-star-rail.fandom.com/wiki/Life_in_24_Frames
+  - https://honkai-star-rail.fandom.com/wiki/Like_Yesterday_Once_More
 - id: asc-center
   type: location
   name: 异容所

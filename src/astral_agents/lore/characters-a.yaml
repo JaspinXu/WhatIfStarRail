@@ -69,6 +69,8 @@ entities:
   facts:
   - text: 在仙舟换上仙舟服饰，向云璃与彦卿学剑，以「三月七·巡猎」形态登场，行于巡猎命途
     since: '2.4'
+  - text: 翁法罗斯现身的「长夜月」与她容貌一样，自称是她的影子，不惜代价守护她
+    since: '3.6'
   relations:
   - type: member_of
     target: astral-express
@@ -90,6 +92,7 @@ entities:
   sources:
   - https://wiki.biligame.com/sr/三月七
   - https://wiki.biligame.com/sr/三月七•巡猎
+  - https://honkai-star-rail.fandom.com/wiki/Night,_Coming_Before_Dawn_Breaks
 - id: dan-heng
   type: character
   name: 丹恒
@@ -141,10 +144,10 @@ entities:
   summary: 丹恒接纳前世饮月君遗存的力量后展露的持明龙尊本相，来自仙舟罗浮。沉着内敛，言语带古意，明白自己要承担前世留下的功过。
   voice: 沉着内敛，话少而古雅，带历经沧桑的疏离
   facts:
-  - text: 丹恒的前世，曾与应星、镜流等同列云上五骁
-    since: '1.3'
   - text: 因饮月之乱被族中长老褪鳞，转世为丹恒
     since: '1.3'
+  - text: 丹恒的前世，曾与应星、镜流等同列云上五骁
+    since: '1.4'
   relations:
   - type: located_in
     target: xianzhou-luofu
@@ -152,14 +155,16 @@ entities:
   - type: follows
     target: path-destruction
     since: '1.3'
-  - type: ally
+  - type: rival
     target: blade
-    since: '1.4'
+    since: '1.2'
   - type: member_of
     target: nameless
     since: '1.3'
   sources:
   - https://wiki.biligame.com/sr/丹恒•饮月
+  - https://honkai-star-rail.fandom.com/wiki/Dragon_Mislay,_Dreams_Astray
+  - https://honkai-star-rail.fandom.com/wiki/Clouds_Leave_No_Trace
 - id: himeko
   type: character
   name: 姬子
@@ -201,6 +206,7 @@ entities:
   - 瓦尔特·杨
   - 杨先生
   - 老杨
+  - 杨叔
   since: '1.0'
   summary: 星穹列车的成员，沉稳博学的中年绅士，会操控重力，戴眼镜，手杖不离身，在列车上常担任引导者与长辈角色。
   voice: 沉稳绅士，语速缓，带教导口吻，偶有自嘲
@@ -216,6 +222,7 @@ entities:
     since: '1.0'
   sources:
   - https://wiki.biligame.com/sr/瓦尔特
+  - https://honkai-star-rail.fandom.com/wiki/Welt/Lore
   facts:
   - text: 他曾是逆熵盟主，继承「世界」之名，圣方丹事件后来到星门另一侧
     since: '1.2'
@@ -323,6 +330,9 @@ entities:
   since: '1.0'
   summary: 贝洛伯格大守护者的女儿与接班人，年轻干练，统领银鬃铁卫，受过严格教育，举止优雅。看到下层区的处境后，她开始怀疑所学是否真能让百姓过上期盼的日子。
   voice: 冷静克制，措辞庄重，偶尔流露倔强
+  facts:
+  - text: 贝洛伯格的危机过后，她继任大守护者，推动上下层区重新连通
+    since: '1.0'
   relations:
   - type: follows
     target: path-harmony
@@ -341,12 +351,12 @@ entities:
     since: '1.0'
   sources:
   - https://wiki.biligame.com/sr/布洛妮娅
+  - https://honkai-star-rail.fandom.com/wiki/No_Time_for_Me,_My_Friend
 - id: seele
   type: character
   name: 希儿
   en: Seele
   aliases:
-  - 希儿·薇勒
   - 贝洛伯格的希儿
   since: '1.0'
   summary: 雅利洛-VI 下层区「地火」的成员，成长于危险混乱的地底，习惯独来独往，飒爽直率、带点孩子气，对战斗充满热情。
@@ -363,6 +373,7 @@ entities:
     since: '1.0'
   sources:
   - https://wiki.biligame.com/sr/希儿
+  - https://honkai-star-rail.fandom.com/wiki/Seele/Lore
 - id: gepard
   type: character
   name: 杰帕德
@@ -404,6 +415,9 @@ entities:
   since: '1.0'
   summary: 贝洛伯格下层区的医生，做事严谨，总带着难以捉摸的微笑；在医疗资源匮乏的地下照料男女老幼，连最调皮的虎克也要乖乖叫她姐姐。
   voice: 温和耐心，医者口吻，苦中作乐
+  facts:
+  - text: 她其实是「地火」真正的首领，此前一直由奥列格出面主事
+    since: '1.0'
   relations:
   - type: follows
     target: path-abundance
@@ -416,6 +430,7 @@ entities:
     since: '1.0'
   sources:
   - https://wiki.biligame.com/sr/娜塔莎
+  - https://honkai-star-rail.fandom.com/wiki/To_Rot_or_to_Burn
 - id: pela
   type: character
   name: 佩拉
@@ -445,6 +460,7 @@ entities:
   name: 桑博
   en: Sampo
   aliases:
+  - 桑博·科斯基
   - 桑博·考斯基
   - 桑博先生
   since: '1.0'
@@ -459,6 +475,7 @@ entities:
     since: '1.0'
   sources:
   - https://wiki.biligame.com/sr/桑博
+  - https://honkai-star-rail.fandom.com/wiki/Sampo
 - id: clara
   type: character
   name: 克拉拉
@@ -510,6 +527,9 @@ entities:
   since: '1.0'
   summary: 贝洛伯格的机械师，朗道家的长女，与可可利亚曾是挚友。性格自由叛逆，开着一家叫「永动」的机械屋，隔三差五关门去办露天摇滚演出。
   voice: 洒脱随性，爱摇滚与吉他，不拘小节
+  facts:
+  - text: 曾在筑城者的技术部门做研究员，后来被可可利亚逐出
+    since: '1.0'
   relations:
   - type: follows
     target: path-erudition
@@ -520,14 +540,15 @@ entities:
   - type: located_in
     target: belobog
     since: '1.0'
-  - type: member_of
-    target: the-architects
-    since: '1.0'
   - type: family
     target: gepard
     since: '1.0'
+  - type: family
+    target: lynx
+    since: '1.3'
   sources:
   - https://wiki.biligame.com/sr/希露瓦
+  - https://honkai-star-rail.fandom.com/wiki/Cleanse_in_the_Darkness_Outside
 - id: lynx
   type: character
   name: 玲可
@@ -545,14 +566,15 @@ entities:
   - type: located_in
     target: jarilo-outskirts-snowfield
     since: '1.3'
-  - type: member_of
-    target: the-architects
-    since: '1.3'
   - type: family
     target: serval
     since: '1.3'
+  - type: family
+    target: gepard
+    since: '1.3'
   sources:
   - https://wiki.biligame.com/sr/玲可
+  - https://honkai-star-rail.fandom.com/wiki/The_Architects
 - id: hook
   type: character
   name: 虎克
@@ -561,7 +583,7 @@ entities:
   - 虎克小姐
   - 漆黑的虎克大人
   since: '1.0'
-  summary: 孩子们组成的「鼹鼠党」首领，对外以「漆黑的虎克大人」自居，讨厌被喊成小家伙，好冒险又爱吹牛，抡着铁锤领着伙伴四处闯荡。
+  summary: 孩子们组成的「鼹鼠党」首领，对外以「漆黑的虎克大人」自居，讨厌被喊成小家伙，好冒险又爱吹牛，带着由退役挖矿机改装的「洞洞机」，领着伙伴四处闯荡。
   voice: 孩子口吻，爱夸口，自封大人物，自信满满
   relations:
   - type: located_in
@@ -575,6 +597,7 @@ entities:
     since: '1.0'
   sources:
   - https://wiki.biligame.com/sr/虎克
+  - https://honkai-star-rail.fandom.com/wiki/Diggertron
 - id: luka
   type: character
   name: 卢卡
@@ -638,7 +661,9 @@ entities:
   facts:
   - text: 她用言灵术设计，让开拓者吸收了星核
     since: '1.0'
-  - text: 罗浮方面向全境通缉她
+  - text: 在星核危机中潜入仙舟「罗浮」，遭追捕后落网受审
+    since: '1.0'
+  - text: 景元放她带刃离开，罗浮撤销了对她的通缉（刃仍在通缉之列）
     since: '1.2'
   - text: 在忆泡电影院现身，揭穿欧泊想探查无名域的企图并将他击退
     since: '4.8'
@@ -664,6 +689,8 @@ entities:
   - https://honkai-star-rail.fandom.com/wiki/Wood_Sprouts_Anew,_Fate_Tilts_Askew
   - https://honkai-star-rail.fandom.com/wiki/Chaos_In_the_Deep
   - https://honkai-star-rail.fandom.com/wiki/Stars_Spun,_Prescience_Sprung
+  - https://honkai-star-rail.fandom.com/wiki/Dragon_Mislay,_Dreams_Astray
+  - https://honkai-star-rail.fandom.com/wiki/Letter_from_a_Strange_Woman
 - id: silver-wolf
   type: character
   name: 银狼
@@ -692,8 +719,9 @@ entities:
   - https://wiki.biligame.com/sr/银狼
   - https://wiki.biligame.com/sr/银狼LV.999
   - https://wiki.biligame.com/sr/星核猎手
+  - https://honkai-star-rail.fandom.com/wiki/Metaphors_We_Live_By
   facts:
-  - text: 「银狼LV.999」是欢愉赛季的回归形态，行于欢愉命途，以无敌玩家自居
+  - text: 借「LV.999」以太卡带的力量化为「银狼LV.999」，行于欢愉命途，自认是无敌的玩家
     since: '4.2'
 - id: blade
   type: character
@@ -705,11 +733,15 @@ entities:
   summary: 星核猎手成员，持剑的男子，来历与本名不明，听命于「命运的奴隶」。
   voice: 阴沉简短，杀意内敛，对世事漠然
   facts:
-  - text: 身为短生种却受赐长生并成为魔阴身，常因此陷入癫狂
+  - text: 深受魔阴身折磨，常因此陷入癫狂
     since: '1.2'
   - text: 能飞快自愈，握着一柄满是裂纹的古剑，被仙舟罗浮通缉
     since: '1.2'
+  - text: 他原本是短生种，因丰饶令使倏忽的血肉落得不死之身
+    since: '1.4'
   - text: 他的本名是应星
+    since: '1.4'
+  - text: 身为匠人应星时，曾与丹枫、景元、镜流、白珩同列「云上五骁」
     since: '1.4'
   - text: 为了断累世宿怨，他重铸己身，以「千冶·刃」之名行于虚无命途
     since: '4.3'
@@ -726,9 +758,12 @@ entities:
   - type: rival
     target: jingliu
     since: '1.4'
-  - type: ally
+  - type: rival
     target: dan-heng-imbibitor-lunae
-    since: '1.4'
+    since: '1.2'
+  - type: rival
+    target: dan-heng
+    since: '1.0'
   forms:
   - id: blade-mortenax
     name: 千冶·刃
@@ -741,6 +776,8 @@ entities:
   - https://honkai-star-rail.fandom.com/wiki/Wood_Sprouts_Anew,_Fate_Tilts_Askew
   - https://honkai-star-rail.fandom.com/wiki/Chaos_In_the_Deep
   - https://honkai-star-rail.fandom.com/wiki/Stars_Spun,_Prescience_Sprung
+  - https://honkai-star-rail.fandom.com/wiki/Dragon_Mislay,_Dreams_Astray
+  - https://honkai-star-rail.fandom.com/wiki/Clouds_Leave_No_Trace
 - id: sam
   type: character
   name: 萨姆
@@ -753,7 +790,7 @@ entities:
   voice: 短促粗粝，机械感，几乎不寒暄
   facts:
   - text: 装甲内的操控者是流萤，二者是同一人的两个面貌
-    since: '2.2'
+    since: '2.1'
   relations:
   - type: member_of
     target: stellaron-hunters
@@ -767,31 +804,42 @@ entities:
   sources:
   - https://wiki.biligame.com/sr/萨姆
   - https://wiki.biligame.com/sr/流萤
+  - https://honkai-star-rail.fandom.com/wiki/A_Walk_Among_the_Tombstones
 - id: firefly
   type: character
   name: 流萤
   en: Firefly
   aliases:
   - 萨姆·流萤
-  since: '2.2'
-  summary: 少女，披着机械装甲「萨姆」作战，属于星核猎手；做事忠于任务，意志坚韧，私下却温柔腼腆。她加入星核猎手，是为了寻找「生」的机会。
+  since: '2.0'
+  summary: 开拓者在匹诺康尼梦境中结识的少女，自称是替家族工作的群众演员，没戏可演时兼做向导，热心带人游览黄金的时刻，似乎有事瞒着。
   voice: 温柔腼腆，真诚，措辞谨慎，常带感激与坚定
   facts:
+  - text: 她坦承自己其实是偷渡客，患有「失熵症」
+    since: '2.0'
+  - text: 她就是星核猎手萨姆，装甲里的人正是她
+    since: '2.1'
   - text: 她作为对抗虫群的兵器而诞生，生长速度异于常人、生命短暂，并面临失熵之苦
+    since: '2.3'
+  - text: 她投身星核猎手，是想为自己争一个活下去的机会
     since: '2.3'
   relations:
   - type: member_of
     target: stellaron-hunters
-    since: '2.2'
+    since: '2.1'
   - type: follows
     target: path-destruction
     since: '2.3'
   - type: located_in
     target: penacony
-    since: '2.2'
+    since: '2.0'
   sources:
   - https://wiki.biligame.com/sr/流萤
   - https://wiki.biligame.com/sr/萨姆
+  - https://honkai-star-rail.fandom.com/wiki/Sleepless_Night
+  - https://honkai-star-rail.fandom.com/wiki/Gentleness,_the_Name_of_Nocturne
+  - https://honkai-star-rail.fandom.com/wiki/A_Walk_Among_the_Tombstones
+  - https://honkai-star-rail.fandom.com/wiki/A_Thousand_Bells_at_Dawn
 - id: elio
   type: character
   name: 艾利欧
@@ -838,6 +886,8 @@ entities:
   facts:
   - text: 师从前代罗浮剑首镜流
     since: '1.4'
+  - text: 昔日「云上五骁」之一，与镜流、丹枫、应星、白珩并肩作战，后来五人离散
+    since: '1.4'
   relations:
   - type: member_of
     target: xianzhou-alliance
@@ -859,6 +909,7 @@ entities:
     since: '1.0'
   sources:
   - https://wiki.biligame.com/sr/景元
+  - https://honkai-star-rail.fandom.com/wiki/Clouds_Leave_No_Trace
 - id: fu-xuan
   type: character
   name: 符玄
@@ -979,6 +1030,8 @@ entities:
   facts:
   - text: 此前出现的「停云」是令使幻胧以她的样貌假扮的
     since: '1.2'
+  - text: 真正的停云并未丧命，她再度现身，道出了自己的名字
+    since: '2.5'
   - text: 真正的停云被夺去样貌与身份，获救后以「忘归人」的身份重新出发
     since: '2.7'
   relations:
@@ -997,12 +1050,12 @@ entities:
   sources:
   - https://wiki.biligame.com/sr/停云
   - https://wiki.biligame.com/sr/忘归人
+  - https://honkai-star-rail.fandom.com/wiki/A_Fugue_From_Beyond
 - id: fugue
   type: character
   name: 忘归人
   en: Fugue
-  aliases:
-  - 狐人少女
+  aliases: []
   since: '2.7'
   summary: 样貌、名字、身份都被夺走的狐人少女，命运留给她一线生机；历经生死重获新生后被称作「忘归人」，仍惦念着返乡。
   voice: 轻快带伤感，爱以「恩公」称呼人，真诚中含几分自嘲
@@ -1013,9 +1066,6 @@ entities:
   - type: member_of
     target: xianzhou-alliance
     since: '2.7'
-  - type: located_in
-    target: xianzhou-luofu
-    since: '2.7'
   - type: ally
     target: trailblazer
     since: '2.7'
@@ -1025,6 +1075,7 @@ entities:
   sources:
   - https://wiki.biligame.com/sr/忘归人
   - https://wiki.biligame.com/sr/停云
+  - https://honkai-star-rail.fandom.com/wiki/Reality_is_But_Dream%27s_Echo
 - id: yukong
   type: character
   name: 驭空
@@ -1032,21 +1083,26 @@ entities:
   aliases:
   - 驭空司舵
   - 驭空大人
-  since: '1.1'
-  summary: 罗浮天舶司的司舵，性格温和，办事老到。早年是身经百战的飞行士，一场惨烈战事之后便不再驾机升空，现在专注处理公务。
+  since: '1.0'
+  summary: 罗浮天舶司的司舵，性格温和，办事老到。早年是云骑军里的王牌飞行士，如今专注处理公务。
   voice: 温和老练，不疾不徐
+  facts:
+  - text: 一场惨烈战事之后，她便不再驾机升空
+    since: '1.1'
   relations:
   - type: member_of
     target: xianzhou-alliance
-    since: '1.1'
+    since: '1.0'
   - type: located_in
     target: xianzhou-luofu
-    since: '1.1'
+    since: '1.0'
   - type: follows
     target: path-harmony
     since: '1.1'
   sources:
   - https://wiki.biligame.com/sr/驭空
+  - https://honkai-star-rail.fandom.com/wiki/Devising_Stratagems
+  - https://honkai-star-rail.fandom.com/wiki/Yukong/Lore
 - id: sushang
   type: character
   name: 素裳
@@ -1077,19 +1133,23 @@ entities:
   en: Luocha
   aliases:
   - 罗刹先生
-  - 药王秘传的医者
-  since: '1.1'
+  since: '1.0'
   summary: 金发俊雅的天外行商，背着一口巨大的棺椁，意外卷进罗浮的星核危机，高明的医术恰好派上用场；他温文有礼，笑容平静，带着几分神秘。
   voice: 温文平静，彬彬有礼，话里留余地，带神秘感
+  facts:
+  - text: 景元以偷运星核上罗浮的罪名拘押了他；他自称与药师为敌，要与同伴一道毁灭丰饶
+    since: '1.3'
   relations:
   - type: located_in
     target: xianzhou-luofu
-    since: '1.1'
+    since: '1.0'
   - type: follows
     target: path-abundance
     since: '1.1'
   sources:
   - https://wiki.biligame.com/sr/罗刹
+  - https://honkai-star-rail.fandom.com/wiki/Scattered_Memories_of_Hooded_Past
+  - https://honkai-star-rail.fandom.com/wiki/Obsequies_Performed,_A_Long_Road_Ahead
 - id: jingliu
   type: character
   name: 镜流
@@ -1098,16 +1158,18 @@ entities:
   - 剑首
   - 罗浮剑首
   - 前代剑首
-  since: '1.4'
-  summary: 曾为罗浮剑首、云上五骁之一，为获得斩神的力量选择了异路，之后名字被从记录中抹去，行事冷冽决绝。
+  since: '1.3'
+  summary: 罗浮灾厄平息后，在幽囚狱里现身的女子，与被拘押的罗刹同路。她叫景元别来挡道，说星神之间的棋局已经开始，扬言要葬送「丰饶」，言语冷冽决绝。
   voice: 冰冷克制，短句，语意决绝，不绕弯
   facts:
-  - text: 她曾是景元的师父
+  - text: 曾为罗浮剑首、云上五骁之一，也是景元的师父
+    since: '1.4'
+  - text: 为获得斩神的力量选择了异路，之后名字被从记录中抹去
     since: '1.4'
   relations:
   - type: located_in
     target: xianzhou-luofu
-    since: '1.4'
+    since: '1.3'
   - type: follows
     target: path-destruction
     since: '1.4'
@@ -1117,15 +1179,19 @@ entities:
   - type: rival
     target: blade
     since: '1.4'
+  - type: ally
+    target: luocha
+    since: '1.3'
   sources:
   - https://wiki.biligame.com/sr/镜流
+  - https://honkai-star-rail.fandom.com/wiki/Obsequies_Performed,_A_Long_Road_Ahead
+  - https://honkai-star-rail.fandom.com/wiki/Clouds_Leave_No_Trace
 - id: huohuo
   type: character
   name: 藿藿
   en: Huohuo
   aliases:
   - 藿藿小姐
-  - 小尾巴
   since: '1.5'
   summary: 罗浮十王司的见习判官，胆小的狐人小姑娘，怕鬼却总被派去捉鬼；岁阳「尾巴」被封在她的尾巴上，使她成了招邪的命格，自认能力不足却不敢辞职。
   voice: 胆小一惊一乍，自言自语，怕鬼却逞强
@@ -1144,6 +1210,7 @@ entities:
     since: '1.5'
   sources:
   - https://wiki.biligame.com/sr/藿藿
+  - https://honkai-star-rail.fandom.com/wiki/Huohuo/Voice-Overs/Chinese
 - id: hanya
   type: character
   name: 寒鸦
@@ -1168,104 +1235,121 @@ entities:
     since: '1.5'
   - type: family
     target: xueyi
-    since: '1.6'
+    since: '1.5'
   sources:
   - https://wiki.biligame.com/sr/寒鸦
   - https://wiki.biligame.com/sr/雪衣
+  - https://honkai-star-rail.fandom.com/wiki/Fyxestroll_Gathering_(I)
+  - https://honkai-star-rail.fandom.com/wiki/Sojourners%27_Ghastly_Reverie
   facts:
-  - text: 雪衣是她的姐姐
-    since: '1.6'
+  - text: 雪衣是她的双胞胎姐姐
+    since: '1.5'
 - id: xueyi
   type: character
   name: 雪衣
   en: Xueyi
   aliases:
   - 雪衣大人
-  since: '1.6'
-  summary: 罗浮十王司的判官，分管「拘、锁、刑、问」中的「拘」，用铁索和破魔锥缉拿重犯。她原来的肉身早已消散，如今借偃偶之躯「还阳」，每缉拿一名凶徒，便能抵去半日。
+  since: '1.0'
+  summary: 罗浮十王司的判官，身躯是一具偃偶，寡言冷静；建木异动时，她正在罗浮追捕一名星核猎手。
   voice: 寡言执着，执法口吻，直奔缉拿
+  facts:
+  - text: 她在判官四职中掌「拘」，以铁索和破魔锥缉捕重犯
+    since: '1.6'
+  - text: 原本的血肉之躯早已不存，靠偃偶重返阳世；每拿下一名凶徒换得半日
+    since: '1.6'
   relations:
   - type: member_of
     target: xianzhou-alliance
-    since: '1.6'
+    since: '1.0'
   - type: located_in
     target: xianzhou-luofu
-    since: '1.6'
+    since: '1.0'
   - type: follows
     target: path-destruction
     since: '1.6'
   - type: member_of
     target: ten-lords-commission
-    since: '1.6'
+    since: '1.0'
   - type: family
     target: hanya
-    since: '1.6'
+    since: '1.5'
   sources:
   - https://wiki.biligame.com/sr/雪衣
   - https://wiki.biligame.com/sr/寒鸦
+  - https://honkai-star-rail.fandom.com/wiki/Tranquil_Amidst_Turmoil
+  - https://honkai-star-rail.fandom.com/wiki/Fyxestroll_Gathering_(I)
+  - https://honkai-star-rail.fandom.com/wiki/Xueyi/Lore
 - id: lingsha
   type: character
   name: 灵砂
   en: Lingsha
   aliases:
   - 灵砂小姐
-  since: '2.5'
+  since: '2.4'
   summary: 持明族医士，新近出任罗浮丹鼎司的司鼎，聪慧伶俐，嗅觉灵敏，以香薰安抚人心，擅长打理复杂的人际关系，心里再着急，表面也不露破绽。
   voice: 圆融得体，温和带笑，爱谈药与香
   relations:
   - type: member_of
     target: xianzhou-alliance
-    since: '2.5'
+    since: '2.4'
   - type: located_in
     target: xianzhou-luofu
-    since: '2.5'
+    since: '2.4'
   - type: follows
     target: path-abundance
     since: '2.5'
   sources:
   - https://wiki.biligame.com/sr/灵砂
+  - https://honkai-star-rail.fandom.com/wiki/From_Growls_to_Grace
 - id: feixiao
   type: character
   name: 飞霄
   en: Feixiao
   aliases:
   - 飞霄将军
-  since: '2.5'
-  summary: 出身仙舟「曜青」，是帝弓七天将中的天击将军，豪爽洒脱，各种武艺样样精通，人称「大捷将军」；因「月狂」缠身，必须在期限内把孽物猎杀殆尽。
+  since: '2.4'
+  summary: 出身仙舟「曜青」，是帝弓七天将中的天击将军，豪爽洒脱，各种武艺样样精通，人称「大捷将军」；身有隐疾，靠随军医士长年调理。
   voice: 豪迈果断，爱用军中口吻，语速快
+  facts:
+  - text: 她的病是狐人血脉里的「月狂」，发作会日益加重
+    since: '2.5'
   relations:
   - type: member_of
     target: xianzhou-alliance
-    since: '2.5'
+    since: '2.4'
   - type: follows
     target: path-the-hunt
     since: '2.5'
   - type: ally
     target: moze
-    since: '2.5'
+    since: '2.4'
   sources:
   - https://wiki.biligame.com/sr/飞霄
+  - https://honkai-star-rail.fandom.com/wiki/By_Words_of_Many
+  - https://honkai-star-rail.fandom.com/wiki/Comrade_in_Arms
 - id: moze
   type: character
   name: 貊泽
   en: Moze
   aliases:
   - 貊泽影卫
-  since: '2.5'
+  since: '2.4'
   summary: 「曜青」仙舟的影卫，话少，习惯独自行动，负责情报和见不得光的差事；暗杀手法多样，对整洁有序近乎偏执。
   voice: 话少克制，口吻冷淡，偏公事公办
   relations:
   - type: member_of
     target: xianzhou-alliance
-    since: '2.5'
+    since: '2.4'
   - type: follows
     target: path-the-hunt
     since: '2.5'
   - type: ally
     target: feixiao
-    since: '2.5'
+    since: '2.4'
   sources:
   - https://wiki.biligame.com/sr/貊泽
+  - https://honkai-star-rail.fandom.com/wiki/Emissary_Mystique
 - id: yunli
   type: character
   name: 云璃
@@ -1293,6 +1377,11 @@ entities:
   since: '2.4'
   summary: 仙舟「曜青」的狐人医士兼策士，出身丹鼎司名家，常以笑脸迎人，实则颇有心计；曾一度心死避世、不再行医，后与「天击将军」飞霄有了交集。
   voice: 笑面温和，心思深，言辞周到
+  facts:
+  - text: 他是飞霄的随军医士兼幕僚，多年来为她调理病情
+    since: '2.4'
+  - text: 为对付呼雷，他暗中服毒，让饮他血的呼雷中毒，自己从此几近失明
+    since: '2.5'
   relations:
   - type: member_of
     target: xianzhou-alliance
@@ -1300,8 +1389,14 @@ entities:
   - type: follows
     target: path-nihility
     since: '2.4'
+  - type: ally
+    target: feixiao
+    since: '2.4'
   sources:
   - https://wiki.biligame.com/sr/椒丘
+  - https://honkai-star-rail.fandom.com/wiki/By_Words_of_Many
+  - https://honkai-star-rail.fandom.com/wiki/Comrade_in_Arms
+  - https://honkai-star-rail.fandom.com/wiki/A_Fugue_From_Beyond
 - id: yaoguang
   type: character
   name: 爻光
@@ -1309,18 +1404,27 @@ entities:
   aliases:
   - 戎韬将军
   - 爻老板
-  since: '4.0'
-  summary: 仙舟「玉阙」的戎韬将军，作风神秘、大胆激进。她借巡猎之「眼」预观吉凶，虽知天意难违，仍愿孤身犯险；自称「爻老板」，喜欢亲历计划之外的惊喜。
+  since: '2.4'
+  summary: 联盟天将之一，人称戎韬将军。飞霄来罗浮问话时提到过她，说要是换她过来，话未必能谈得这样和气。
   voice: 从容戏谑，爱以卜算和牌桌自比，自称本座
+  facts:
+  - text: 她坐镇仙舟「玉阙」，精于推演，曾从那里远程传讯，参与罗浮的军议
+    since: '2.5'
+  - text: 她以巡猎赐下的「眼」预观吉凶，行事大胆，明知天意难违仍肯亲身涉险
+    since: '4.0'
+  - text: 她让人叫自己「爻老板」，喜欢卜算之外的意外惊喜
+    since: '4.0'
   relations:
   - type: member_of
     target: xianzhou-alliance
-    since: '4.0'
+    since: '2.4'
   - type: follows
     target: path-elation
     since: '4.0'
   sources:
   - https://wiki.biligame.com/sr/爻光
+  - https://honkai-star-rail.fandom.com/wiki/Inquisition_to_Rectitude
+  - https://honkai-star-rail.fandom.com/wiki/A_Fugue_From_Beyond
 - id: boothill
   type: character
   name: 波提欧

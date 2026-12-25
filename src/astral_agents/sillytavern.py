@@ -30,12 +30,12 @@ def entity_keys(entity: Entity) -> list[str]:
     Paths need 「命途」; single characters and short ASCII names only trigger as 「名字」,
     never as a bare substring. A generic word does the same as an alias (将军 is someone
     only in context), but an entry named by it is about that very word (星神, 梦境) and
-    should fire whenever the word comes up.
+    should fire whenever the word comes up. Not so with somebody's name: 太一 is in 不太一样.
     """
     keys: list[str] = []
     for raw in entity.names:
         for name in dict.fromkeys((raw, raw.translate(_DOTS))):
-            generic = name in GENERIC and raw != entity.name
+            generic = name in GENERIC and (raw != entity.name or entity.type in ("character", "aeon"))
             if entity.type == "path":
                 keys += [f"{name}命途", f"「{name}」"]
             elif len(name) >= 2 and not generic and not (name.isascii() and len(name) < 4):

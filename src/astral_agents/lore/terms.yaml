@@ -5,14 +5,16 @@ entities:
   name: 星核
   en: Stellaron
   aliases:
+  - 万界之癌
   - 世界之癌
   since: '1.0'
-  summary: 散落于宇宙各处的神秘物体，会引发文明与生态的剧变，被星际和平公司称作「诸世界之癌」，是灾难的种子。星核猎手专门搜寻它。
+  summary: 散落于宇宙各处的神秘物体，会引发文明与生态的剧变，被星际和平公司称作「万界之癌」，是灾难的种子。星核猎手专门搜寻它。
   facts:
   - text: 星核其实是希佩散布的「同谐之癌」，世人多误认为纳努克所为。
     since: '3.8'
   sources:
   - https://honkai-star-rail.fandom.com/wiki/Stellaron
+  - https://honkai-star-rail.fandom.com/wiki/The_Voyage_Continues
 - id: term-fragmentum
   type: term
   name: 裂界
@@ -41,49 +43,55 @@ entities:
   en: Imaginary Tree
   aliases:
   - 存在之树
-  since: '3.0'
+  - 宇宙之树
+  since: '1.0'
   summary: 孕育诸多世界的宇宙结构，由原初混沌中长出的幼芽历经亿万年成长为参天巨树，被视为存在的根本。
   facts:
   - text: 资料称开拓星神阿基维利是在试图越出它的边界时陨落的。
     since: '4.7'
   sources:
   - https://honkai-star-rail.fandom.com/wiki/Imaginary_Tree
+  - https://honkai-star-rail.fandom.com/wiki/The_Voyage_Continues
 - id: term-memory-zone
   type: term
   name: 忆域
   en: Memory Zone
   aliases:
   - 记忆领域
-  since: '1.0'
+  since: '2.0'
   summary: 由记忆构筑的无法直接观测的领域，只有记忆命途行者或擅长非常规手段者能进入边界。
   relations:
   - type: follows
     target: path-remembrance
-    since: '1.0'
+    since: '2.0'
   sources:
   - https://honkai-star-rail.fandom.com/wiki/Memory_Zone
+  - https://honkai-star-rail.fandom.com/wiki/Should_One_Awaken_at_Midnight
 - id: term-memetic-entity
   type: term
   name: 模因
   en: Memetic Entity
   aliases:
   - 模因生命
-  - 忆质
-  since: '1.0'
+  - 迷因
+  - 忆域迷因
+  since: '2.0'
   summary: 由思想、念头和记忆构成、没有实体的存在；有的诞生于忆域，有的是放弃肉身的流光忆庭忆者。
   relations:
   - type: follows
     target: path-remembrance
-    since: '1.0'
+    since: '2.0'
   sources:
   - https://honkai-star-rail.fandom.com/wiki/Memetic_Entity
+  - https://honkai-star-rail.fandom.com/wiki/Should_One_Awaken_at_Midnight
+  - https://honkai-star-rail.fandom.com/wiki/Memoria
 - id: term-memosprite
   type: term
   name: 忆灵
   en: Memosprite
   aliases: []
   since: '3.0'
-  summary: 记忆命途角色（忆者）所召唤的单位，在战斗中与本体各占一个行动位。
+  summary: 记忆命途的战斗者（忆师）召出的伙伴，在战场上是独立于召唤者的单位，通常可以被治疗、增益，也会受到攻击。
   relations:
   - type: follows
     target: path-remembrance
@@ -128,7 +136,7 @@ entities:
   aliases:
   - 仙舟舰
   since: '1.0'
-  summary: 仙舟联盟所驾驭的星槎巨舰，各艘仙舟自成社会，如罗浮、玉阙、方壶，用于追剿丰饶孽物。
+  summary: 仙舟联盟赖以航行星海的巨型舰船，各艘自成社会，如罗浮、玉阙、方壶，长年追剿丰饶孽物。
   relations:
   - type: member_of
     target: xianzhou-alliance
@@ -136,12 +144,12 @@ entities:
   sources:
   - https://honkai-star-rail.fandom.com/wiki/Xianzhou_Alliance
   - https://honkai-star-rail.fandom.com/wiki/Yuque
+  - https://honkai-star-rail.fandom.com/wiki/Starskiff
 - id: term-long-life-species
   type: term
   name: 长生种
   en: Long-Life Species
-  aliases:
-  - 短生种
+  aliases: []
   since: '1.0'
   summary: 仙舟联盟里寿命极长的种族总称（相对的普通人为短生种）。多数长寿来自药师的赐福，持明族则源自龙，通常被视为近乎不死，但有魔阴之患。
   sources:
@@ -188,7 +196,10 @@ entities:
   aliases:
   - 大君
   since: '1.0'
-  summary: 反物质军团中的最高阶首领称号，各为毁灭一方的大君。幻胧是罗浮篇章里的绝灭大君。
+  summary: 反物质军团中的最高阶首领称号，各为毁灭一方的大君。
+  facts:
+  - text: 幻胧是暗中在仙舟罗浮布局的一位绝灭大君。
+    since: '1.2'
   relations:
   - type: member_of
     target: antimatter-legion
@@ -196,6 +207,7 @@ entities:
   sources:
   - https://honkai-star-rail.fandom.com/wiki/Phantylia_the_Undying
   - https://honkai-star-rail.fandom.com/wiki/Antimatter_Legion
+  - https://honkai-star-rail.fandom.com/wiki/A_Dragon_Gallant,_Its_Ocean_Distant
 - id: term-jade-abacus
   type: term
   name: 玉兆
@@ -204,10 +216,6 @@ entities:
   - 玉兆系统
   since: '1.0'
   summary: 仙舟的晶体运算装置，被称作「刻有符号的活玉」，太卜司用它占算未知。玉阙是其产地。
-  relations:
-  - type: member_of
-    target: divination-commission
-    since: '1.0'
   sources:
   - https://honkai-star-rail.fandom.com/wiki/Jade_Abacus
 - id: term-space-anchor
@@ -226,10 +234,11 @@ entities:
   name: 四末说
   en: Theory of Four Apocalypses
   aliases: []
-  since: '3.0'
+  since: '3.6'
   summary: 在厄兆先锋间流传的预言：四条命途将把宇宙推向终末。每当其中一末展开，末王便会降生。
   sources:
   - https://honkai-star-rail.fandom.com/wiki/Theory_of_Four_Apocalypses
+  - https://honkai-star-rail.fandom.com/wiki/Traveler,_Find_Truth_Beyond_the_Illusion
 - id: term-swarm-disaster
   type: term
   name: 寰宇蝗灾
@@ -240,13 +249,14 @@ entities:
   summary: 繁育星神塔伊兹育罗斯的虫群席卷诸世界的灾难，也是模拟宇宙里的一个世界背景。
   facts:
   - text: 这场灾难的终结引出了秩序被同谐吞并等星神层面的变故。
-    since: '3.8'
+    since: '2.2'
   relations:
   - type: follows
-    target: aeon-tayzzyronth
+    target: path-propagation
     since: '1.0'
   sources:
   - https://honkai-star-rail.fandom.com/wiki/Swarm_Disaster
+  - https://honkai-star-rail.fandom.com/wiki/Everything_that_Rises_Must_Converge
 - id: term-pure-children-of-anasrava
   type: term
   name: 无漏净子

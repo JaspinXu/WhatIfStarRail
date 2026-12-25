@@ -71,6 +71,7 @@ def test_generic_single_char_and_path_keys():
         for key in entity_keys(entity):
             bare = key and not key.startswith("「") and not key.endswith("命途")
             assert not bare or (len(key) >= 2 and (key not in GENERIC or key == entity.name))
+    assert entity_keys(default_lore().entities["aeon-ena"])[0] == "「太一」"  # never on 不太一样
 
 
 def test_card_fields_and_text():

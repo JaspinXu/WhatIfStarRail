@@ -33,7 +33,11 @@ _DOTS = str.maketrans({"•": "·", "・": "·", "‧": "·", "∙": "·", "．"
 GENERIC = frozenset({
     "将军", "医生", "站长", "剑首", "太卜", "龙女", "乐园", "梦境", "行者", "神明", "联盟", "军团", "猎手",
     "游侠", "愚者", "三月", "螺丝", "序章", "公司", "家族", "列车", "大君", "龙尊", "饮月", "星神", "命途", "火种",
+    "太一", "迷思", "光逝",  # 不太一样, 沉迷思考, 时光逝去
 })
+# People and beings of later chapters whose names are everyday words as well (jade, Sunday, fireworks, sparks,
+# a month, a giant). In free text they count as a mention, never as proof of how far the player is.
+HOMONYMS = frozenset({"黄泉", "翡翠", "星期日", "花火", "火花", "长夜月", "泰坦"})
 
 
 def version_key(version: str) -> tuple[int, int]:
@@ -177,12 +181,15 @@ class Lore:
         entity, name = self.find(name), name.strip().translate(_DOTS)
         return next((f for f in entity.forms if f.name.translate(_DOTS) == name), None) if entity else None
 
-    def link(self, text: str) -> list[Entity]:
-        """Entities named in ``text``, in order of first mention, each once."""
+    def link(self, text: str, *, certain=False) -> list[Entity]:
+        """Entities named in ``text``, in order of first mention, each once. ``certain`` leaves out
+        those only named by a word that may mean something else."""
         if not text or self._regex is None:
             return []
         found = {}
         for match in self._regex.finditer(text.translate(_DOTS)):
+            if certain and match.group(0) in HOMONYMS:
+                continue
             entity = self._patterns[match.group(0)]
             found.setdefault(entity.id, entity)
         return list(found.values())
@@ -299,7 +306,7 @@ def infer_progress(lore: Lore, texts, setting: str = "", names=()) -> str:
     (cast lists, speaker lines) are matched exactly, single-character names included, so
     they must never be dialogue: a spoken 「秩序」 would otherwise raise the gate.
     """
-    seen = [e.since for text in texts for e in lore.link(text)]
+    seen = [e.since for text in texts for e in lore.link(text, certain=True)]
     for text in names:
         seen += [lore.find(name).since for name in re.split(r"[，,、/：:\s]+", text) if name and lore.find(name)]
     if setting and _VERSION.match(setting):

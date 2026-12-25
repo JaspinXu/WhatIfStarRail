@@ -70,7 +70,7 @@ def test_snapshot_offers_lore_terms_and_the_recap(tmp_path, offline):
     line = capture(store, "姬子\n星核猎手的卡芙卡还在黑塔空间站附近。", 999)
     node = OverlayApi(path).snapshot()["node"]
     assert node["id"] == line and node["recap"] == "列车组在空间站会合。"
-    assert [t["name"] for t in node["terms"]] == ["姬子", "星核猎手", "卡芙卡", "黑塔空间站"]
+    assert [t["name"] for t in node["terms"]] == ["姬子", "星核猎手", "卡芙卡", "空间站「黑塔」"]
     assert all(t["note"] and t["kind"] for t in node["terms"])
 
 
