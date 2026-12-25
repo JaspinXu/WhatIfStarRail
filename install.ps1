@@ -105,7 +105,7 @@ function Stop-Running {
     Say "先关掉正在运行的$Name（故事都已经存好了）。"
     $running | Stop-Process -Force -ErrorAction SilentlyContinue
     foreach ($i in 1..20) { if (-not (Get-Running)) { return }; Start-Sleep -Milliseconds 250 }
-    throw "$Name 没能关掉：在任务栏右下角的图标上右键选「退出」，关掉工作室的浏览器页，再运行一次。"
+    throw "${Name}没能关掉：重启电脑，再运行一次。"
 }
 
 $RunKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
@@ -381,6 +381,6 @@ Say "以后直接开游戏：悬浮助手会自己出现在屏幕左边，找到
 Say "第一次展开面板时选一个模型服务、粘贴密钥（也可以先不接，看看样子）。"
 if (-not $env:WHATIF_NO_LAUNCH) {
     Start-Process -FilePath $Pythonw -ArgumentList $Overlay -WorkingDirectory $App
-    Say "悬浮助手已启动，面板里列好了开始要做的三步。任务栏右下角多了一个$Name的图标：以后游戏一启动，悬浮助手会自己出来。"
+    Say "悬浮助手已启动，第一次用就照面板里的三步做。任务栏右下角有一个${Name}的图标：以后游戏一启动，悬浮助手会自己出来。"
 }
 }

@@ -33,7 +33,7 @@ entities:
   name: 基座舱段
   en: Base Zone
   since: '1.0'
-  summary: 空间站的基础设施舱段，序章中开拓者在此活动。
+  summary: 空间站的核心舱段之一，科员平日多在这里活动，接待中心和医疗舱室也在此。序章开场，卡芙卡与银狼就是从这里潜入的。
   relations:
   - type: located_in
     target: herta-space-station
@@ -41,6 +41,10 @@ entities:
   sources:
   - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
   - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+  - https://honkai-star-rail.fandom.com/wiki/Base_Zone
+  - https://honkai-star-rail.fandom.com/wiki/Chaos_In_the_Deep
+  - https://honkai-star-rail.fandom.com/wiki/Eye_of_the_Storm
+  - https://hsr.hoyoverse.com/zh-cn/world/101839
 - id: hs-containment-module
   type: location
   name: 收容舱段
@@ -70,9 +74,9 @@ entities:
 - id: hs-confinement-module
   type: location
   name: 禁闭舱段
-  en: Confinement Module
+  en: Seclusion Zone
   since: '1.6'
-  summary: 1.6 版本新增的舱段，关押相关人员。
+  summary: 空间站里被封锁、不对外开放的舱段。这里原是做高风险实验的研究设施，阮·梅培育的一部分生命体就养在其中；场景随 1.6 版本开放。
   relations:
   - type: located_in
     target: herta-space-station
@@ -80,6 +84,10 @@ entities:
   sources:
   - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
   - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+  - https://hsr.hoyoverse.com/zh-cn/news/114194
+  - https://honkai-star-rail.fandom.com/wiki/Seclusion_Zone
+  - https://honkai-star-rail.fandom.com/wiki/When_the_Stars_of_Ingenuity_Shine
+  - https://hsr.hoyoverse.com/en-us/news/114194
 - id: jarilo-vi
   type: world
   name: 雅利洛-VI
@@ -112,11 +120,8 @@ entities:
   type: location
   name: 行政区
   en: Administrative District
-  aliases:
-  - 上层区
-  - 贝洛伯格上层区
   since: '1.0'
-  summary: 贝洛伯格的上层区，大守护者的官署与较富裕的居民区所在。
+  summary: 贝洛伯格上层区中央的城区，全城的政治与文化中心，大守护者居住和理政的克里珀堡就在这里。
   relations:
   - type: located_in
     target: jarilo-vi
@@ -124,10 +129,29 @@ entities:
   sources:
   - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
   - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+  - https://hsr.hoyoverse.com/zh-cn/world/101838
+  - https://honkai-star-rail.fandom.com/wiki/Overworld
+  - https://honkai-star-rail.fandom.com/wiki/Administrative_District
+- id: belobog-overworld
+  type: location
+  name: 上层区
+  en: Overworld
+  aliases:
+  - 贝洛伯格上层区
+  since: '1.0'
+  summary: 贝洛伯格在地表的全部城区，与地下的下层区相对；中央是大守护者理政的行政区。
+  relations:
+  - type: located_in
+    target: jarilo-vi
+    since: '1.0'
+  sources:
+  - https://hsr.hoyoverse.com/zh-cn/world/101838
+  - https://honkai-star-rail.fandom.com/wiki/Overworld
+  - https://honkai-star-rail.fandom.com/wiki/Administrative_District
 - id: belobog-underworld
   type: location
   name: 下层区
-  en: Lower Zone
+  en: Underworld
   aliases:
   - 贝洛伯格下层区
   - 底层区
@@ -140,10 +164,12 @@ entities:
   sources:
   - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
   - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+  - https://hsr.hoyoverse.com/en-us/world/101838
+  - https://honkai-star-rail.fandom.com/wiki/Underworld
 - id: jarilo-outskirts-snowfield
   type: location
   name: 城郊雪原
-  en: Outlying Snowfield
+  en: Outlying Snow Plains
   since: '1.0'
   summary: 贝洛伯格城外的冰原，是玩家探索与战斗的主要区域。
   relations:
@@ -153,10 +179,11 @@ entities:
   sources:
   - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
   - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+  - https://honkai-star-rail.fandom.com/wiki/Outlying_Snow_Plains
 - id: jarilo-museum
   type: location
   name: 历史文化博物馆
-  en: Historical and Cultural Museum
+  en: History and Culture Museum
   since: '1.1'
   summary: 雅利洛-VI 的博物馆场景，随 1.1 版本新增。
   relations:
@@ -166,10 +193,12 @@ entities:
   sources:
   - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
   - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+  - https://hsr.hoyoverse.com/en-us/news/111793
+  - https://honkai-star-rail.fandom.com/wiki/History_and_Culture_Museum
 - id: jarilo-creation-pillar
   type: location
   name: 造物之柱
-  en: Pillar of Creation
+  en: Pillars of Creation
   since: '1.4'
   summary: 雅利洛-VI 的场景，随 1.4 版本新增，与旧武器试验场一同开放。
   relations:
@@ -179,87 +208,120 @@ entities:
   sources:
   - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
   - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+  - https://hsr.hoyoverse.com/en-us/news/113276
+  - https://honkai-star-rail.fandom.com/wiki/Pillars_of_Creation
 - id: xianzhou-luofu
   type: world
-  name: 仙舟联盟「罗浮」
+  name: 仙舟「罗浮」
   en: Xianzhou Luofu
   aliases:
   - 罗浮
   - 仙舟罗浮
-  since: '1.1'
+  since: '1.0'
   summary: 仙舟联盟的一艘巡猎之舟，以长生种的社会为主。罗浮受星核影响，列车在此被委托追捕星核猎手。
   sources:
   - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
   - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+  - https://honkai-star-rail.fandom.com/wiki/Version/1.0
+  - https://honkai-star-rail.fandom.com/wiki/Windswept_Wanderlust
+  - https://hsr.hoyoverse.com/zh-cn/news/111793
+  - https://hsr.hoyoverse.com/zh-cn/world/103069
+  - https://honkai-star-rail.fandom.com/wiki/The_Xianzhou_Luofu
 - id: luofu-astral-sea-hub
   type: location
   name: 星槎海中枢
-  en: Astral Sea Hub
-  since: '1.1'
+  en: Central Starskiff Haven
+  since: '1.0'
   summary: 罗浮的交通枢纽，人们乘星槎往来各区。
   relations:
   - type: located_in
     target: xianzhou-luofu
-    since: '1.1'
+    since: '1.0'
   sources:
   - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
   - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+  - https://honkai-star-rail.fandom.com/wiki/Central_Starskiff_Haven
+  - https://honkai-star-rail.fandom.com/wiki/Amidst_the_Mara-Struck
+  - https://honkai-star-rail.fandom.com/wiki/Version/1.0
+  - https://hsr.hoyoverse.com/en-us/news/111793
 - id: luofu-liuyun-ferry
   type: location
   name: 流云渡
   en: Cloudford
-  since: '1.1'
+  since: '1.0'
   summary: 罗浮的渡口区域，列车组初到罗浮时经过。
   relations:
   - type: located_in
     target: xianzhou-luofu
-    since: '1.1'
+    since: '1.0'
   sources:
   - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
   - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+  - https://honkai-star-rail.fandom.com/wiki/Cloudford
+  - https://honkai-star-rail.fandom.com/wiki/Amidst_the_Mara-Struck
+  - https://honkai-star-rail.fandom.com/wiki/Version/1.0
 - id: luofu-changle-sky
   type: location
   name: 长乐天
-  en: Central Sky
-  since: '1.1'
+  en: Exalting Sanctum
+  since: '1.0'
   summary: 罗浮的热闹居住与商业区，是列车组在罗浮的主要活动地。
   relations:
   - type: located_in
     target: xianzhou-luofu
-    since: '1.1'
+    since: '1.0'
   sources:
   - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
   - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+  - https://honkai-star-rail.fandom.com/wiki/Exalting_Sanctum
+  - https://honkai-star-rail.fandom.com/wiki/Stars_Spun,_Prescience_Sprung
+  - https://honkai-star-rail.fandom.com/wiki/Version/1.0
+  - https://hsr.hoyoverse.com/en-us/news/111793
 - id: luofu-danding-division
   type: location
   name: 丹鼎司
   en: Alchemy Commission
-  since: '1.2'
-  summary: 罗浮的医疗与药剂机构，主线中药王秘传相关剧情在此展开。
+  since: '1.0'
+  summary: 仙舟六司之一，罗浮的医药研究与制造都归它管；所在洞天挨着建木的封印，星核之灾后音讯断绝，被怀疑藏有内鬼。
+  facts:
+  - text: 场景开放，列车组在此与药王秘传的魁首交战
+    since: '1.2'
   relations:
   - type: located_in
     target: xianzhou-luofu
-    since: '1.2'
+    since: '1.0'
   sources:
   - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
   - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+  - https://honkai-star-rail.fandom.com/wiki/Wood_Sprouts_Anew,_Fate_Tilts_Askew
+  - https://honkai-star-rail.fandom.com/wiki/Humming_Antlers,_Entwined_Horns
+  - https://honkai-star-rail.fandom.com/wiki/Alchemy_Commission_(Location)
 - id: luofu-scalegrove-realm
   type: location
   name: 鳞渊境
   en: Scalegorge Waterscape
-  since: '1.2'
-  summary: 罗浮上与龙尊相关的水域禁地，随 1.2 版本开放。
+  since: '1.0'
+  summary: 罗浮的一处洞天，紧邻建木的封印；持明族寿数到头时会来这里蜕生。
+  facts:
+  - text: 持明族的圣地，当年的龙尊引古海之水淹没此地，把建木玄根封在其中
+    since: '1.2'
+  - text: 丹恒在此分开古海，列车组与景元迎战幻胧
+    since: '1.2'
   relations:
   - type: located_in
     target: xianzhou-luofu
-    since: '1.2'
+    since: '1.0'
   sources:
   - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
   - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+  - https://honkai-star-rail.fandom.com/wiki/Wood_Sprouts_Anew,_Fate_Tilts_Askew
+  - https://honkai-star-rail.fandom.com/wiki/Venom_Brews,_Immortality_Looms
+  - https://honkai-star-rail.fandom.com/wiki/Scalegorge_Waterscape
+  - https://hsr.hoyoverse.com/zh-cn/news/112340
 - id: luofu-golden-pass-alley
   type: location
   name: 金人巷
-  en: Gold Pass Alley
+  en: Aurum Alley
   since: '1.3'
   summary: 罗浮的街巷场景，随 1.3 版本新增。
   relations:
@@ -269,19 +331,28 @@ entities:
   sources:
   - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
   - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+  - https://hsr.hoyoverse.com/en-us/news/112854
+  - https://honkai-star-rail.fandom.com/wiki/Aurum_Alley
 - id: luofu-prison-of-you
   type: location
   name: 幽囚狱
   en: Prison of Youqiu
-  since: '2.4'
-  summary: 罗浮的监牢场景，随 2.4 版本新增。
+  since: '1.0'
+  summary: 仙舟「罗浮」关押重犯的牢狱。
+  facts:
+  - text: 狱中场景随 2.4 版本开放
+    since: '2.4'
   relations:
   - type: located_in
     target: xianzhou-luofu
-    since: '2.4'
+    since: '1.0'
   sources:
   - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
   - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+  - https://honkai-star-rail.fandom.com/wiki/An_Invitation_Without_Proffer
+  - https://honkai-star-rail.fandom.com/wiki/Wood_Sprouts_Anew,_Fate_Tilts_Askew
+  - https://honkai-star-rail.fandom.com/wiki/Chaos_In_the_Deep
+  - https://honkai-star-rail.fandom.com/wiki/Stars_Spun,_Prescience_Sprung
 - id: luofu-suiyuan
   type: location
   name: 绥园
@@ -421,10 +492,16 @@ entities:
   summary: 一个濒临毁灭的文明世界，受黑潮和泰坦问题威胁。当地黄金裔遵神谕夺取火种，以求再创世。
   facts:
   - text: 翁法罗斯其实是帝王权杖内部的演算世界
-    since: '3.7'
+    since: '3.4'
   sources:
   - https://zh.wikipedia.org/zh-cn/崩坏：星穹铁道
   - https://wiki.biligame.com/sr/%E7%89%88%E6%9C%AC%E6%96%B0%E5%A2%9E%E5%86%85%E5%AE%B9
+  - https://honkai-star-rail.fandom.com/wiki/The_Amphoreus_Experiment
+  - https://honkai-star-rail.fandom.com/wiki/As_I've_Written/δ-me13.exe/3.4
+  - https://honkai-star-rail.fandom.com/wiki/Hero,_Ignite_That_Primal_Sun
+  - https://wiki.hoyolab.com/pc/hsr/entry/3954
+  - https://honkai-star-rail.fandom.com/zh/wiki/如我所书/δ-me13.exe
+  - https://honkai-star-rail.fandom.com/zh/wiki/来古士
 - id: amphoreus-okhema
   type: location
   name: 奥赫玛

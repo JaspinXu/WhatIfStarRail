@@ -24,8 +24,10 @@ entities:
     since: '3.0'
   - text: 翁法罗斯篇在铁墓战后收束，主线告一段落
     since: '3.7'
-  - text: 列车前往二相乐园，主线进入第五幕：欢愉与贪饕
+  - text: 列车前往二相乐园，主线进入第五幕
     since: '4.0'
+  - text: 乐园深处封着贪饕星神的遗骸，幻月游戏正是为镇住它而设
+    since: '4.2'
   - text: 贪饕被镇伏，欢愉星神重生；列车赴千星城出席反毁灭同盟发布会
     since: '4.7'
   - text: 列车组由开拓者拍板下一站，决定驶向另一片银河的无名域
@@ -39,6 +41,9 @@ entities:
   - https://wiki.biligame.com/sr/版本新增内容
   - https://wiki.biligame.com/sr/来自胶卷的旅客
   - https://honkai-star-rail.fandom.com/wiki/Traveler_from_the_Film_Reel
+  - https://honkai-star-rail.fandom.com/wiki/Arcadia_Revisited
+  - https://honkai-star-rail.fandom.com/wiki/Postmodern_Imagenesis
+  - https://honkai-star-rail.fandom.com/wiki/Welcome_to_Arcadia
 - id: arc-herta-station
   type: arc
   name: 黑塔空间站篇（序章）
@@ -70,11 +75,13 @@ entities:
   - 贝洛伯格篇
   - 雅利洛篇
   since: '1.0'
-  summary: 列车降落在被寒潮封锁的星球雅利洛-VI。贝洛伯格城内上层区与下层区长期对立，列车组介入当地的封锁与冲突，并探查星核与寒潮的关系。
+  summary: 星轨被星核阻断，列车停在被寒潮封锁的雅利洛-VI 上空，开拓者随三月七、丹恒降到地表。贝洛伯格上下层区隔绝多年，三人卷入两边的冲突，并追查星核与寒潮的关系。
   facts:
   - text: 开拓者一行会见大守护者后遭背叛，在桑博带领下逃往下层区，结识地火
     since: '1.0'
   - text: 机械聚落的史瓦罗道出真相：守护者刻意向居民隐瞒了星核，列车组决定封印星核
+    since: '1.0'
+  - text: 可可利亚受星核蛊惑，在永冬岭决战中落败身亡；布洛妮娅对外宣称她是为封印星核而牺牲
     since: '1.0'
   - text: 布洛妮娅继任大守护者，上下层区重新融合，列车重新启程
     since: '1.0'
@@ -86,6 +93,10 @@ entities:
   - https://wiki.biligame.com/sr/开拓任务
   - https://wiki.biligame.com/sr/于枯索的冬夜里
   - https://wiki.biligame.com/sr/于曈昽的骄阳下
+  - https://honkai-star-rail.fandom.com/wiki/A_Grand_Cool_Adventure
+  - https://honkai-star-rail.fandom.com/wiki/Drifting_Between_the_Stars
+  - https://honkai-star-rail.fandom.com/wiki/The_Dawn_Here...
+  - https://honkai-star-rail.fandom.com/wiki/The_Return
 - id: arc-xianzhou-luofu
   type: arc
   name: 仙舟「罗浮」篇
@@ -94,7 +105,7 @@ entities:
   - 罗浮篇
   - 仙舟篇
   since: '1.0'
-  summary: 列车抵达仙舟联盟的巡猎之舟「罗浮」，受云骑将军景元邀请，协助处理舟上的星核灾变；星核猎手也已潜入，罗浮深受星核影响。
+  summary: 应星核猎手卡芙卡的请求，列车改道前往仙舟「罗浮」。将军景元婉拒他们插手星核，转而托列车组追捕潜入的卡芙卡；此时罗浮已深受星核之灾侵扰。
   facts:
   - text: 穷观阵推演表明：星核猎手并非罗浮星核灾变的元凶，他们此行是为救仙舟
     since: '1.0'
@@ -113,17 +124,20 @@ entities:
   - https://wiki.biligame.com/sr/乘槎驭风仙窟游
   - https://wiki.biligame.com/sr/云树百丈蔽重楼
   - https://wiki.biligame.com/sr/劫波渡尽战云收
+  - https://honkai-star-rail.fandom.com/wiki/An_Invitation_Without_Proffer
+  - https://honkai-star-rail.fandom.com/wiki/Devising_Stratagems
+  - https://honkai-star-rail.fandom.com/wiki/The_Xianzhou_Luofu
+  - https://honkai-star-rail.fandom.com/wiki/Windswept_Wanderlust
 - id: arc-penacony
   type: arc
   name: 匹诺康尼篇
   en: Penacony
   aliases:
   - 梦境篇
-  - 美梦成真
   since: '2.0'
-  summary: 列车受邀前往筑于忆域之上的「梦境」之星匹诺康尼，参加谐乐大典。在黄金的时刻，开拓者结识流萤，也被卷入家族、公司与愚者的暗流。
+  summary: 列车受邀前往筑于忆域之上的「盛会之星」匹诺康尼，参加谐乐大典。在黄金的时刻，开拓者结识流萤，也被卷入家族、公司与愚者的暗流。
   facts:
-  - text: 开拓者与流萤同游梦境，遭假面愚者算计；知更鸟在众人面前化作泡影
+  - text: 开拓者与流萤同游梦境，遭假面愚者算计；流萤被「死亡」刺穿消散，砂金又带开拓者目睹知更鸟化作泡影
     since: '2.0'
   - text: 砂金邀开拓者合作对付家族；列车组确认家族在隐瞒真相，砂金以自己的死亡推动计划
     since: '2.1'
@@ -147,6 +161,13 @@ entities:
   - https://wiki.biligame.com/sr/再见，匹诺康尼
   - https://wiki.biligame.com/sr/在第八日启程
   - https://wiki.biligame.com/sr/记忆是梦的开场白
+  - https://honkai-star-rail.fandom.com/wiki/Trailblaze_Mission
+  - https://honkai-star-rail.fandom.com/wiki/Version/2.0
+  - https://honkai-star-rail.fandom.com/wiki/Whodunit
+  - https://honkai-star-rail.fandom.com/wiki/Should_One_Awaken_at_Midnight
+  - https://honkai-star-rail.fandom.com/wiki/Lost_Generation
+  - https://honkai-star-rail.fandom.com/wiki/Penacony
+  - https://honkai-star-rail.fandom.com/wiki/The_Planet_of_Festivities
 - id: arc-amphoreus
   type: arc
   name: 翁法罗斯篇
@@ -155,13 +176,13 @@ entities:
   - 再创世篇
   - 奥赫玛篇
   since: '3.0'
-  summary: 列车因能源告急来到「永恒之地」翁法罗斯，迫降后结识黄金裔白厄与缇宝，前往末世中的净土奥赫玛，卷入黄金裔争夺火种、推动「再创世」的逐火之旅。
+  summary: 列车燃料告急，改去「永恒之地」翁法罗斯。开拓者与丹恒乘一节车厢先行，遇袭坠落后结识黄金裔白厄与缇宝，前往末世中的净土奥赫玛，卷入黄金裔夺取火种、推动「再创世」的逐火之旅。
   facts:
   - text: 列车组在奥赫玛与黄金裔并肩，击败尼卡多利，见证火种归还，白厄踏入火种试炼
     since: '3.0'
   - text: 白厄试炼失败，纷争神权落到万敌身上；众人击退盗火行者，万敌决定独自抗击黑潮
     since: '3.1'
-  - text: 开拓者接受「岁月」试炼，得知自己只是一簇行走的记忆；遐蝶归还死亡火种
+  - text: 开拓者接受「岁月」试炼，得知自己只是一簇行走的记忆；遐蝶成为死亡的半神、留在冥界，火种由开拓者带回归还
     since: '3.2'
   - text: 赛飞儿为守住火种身亡，奥赫玛陷入永夜，黑潮趁机涌入
     since: '3.3'
@@ -169,7 +190,7 @@ entities:
     since: '3.4'
   - text: 来古士自曝是天才俱乐部#1赞达尔的意志，意图借铁墓毁灭博识尊
     since: '3.5'
-  - text: 三月七早已把自己交给长夜月；列车组归还火种，完成再创世仪式
+  - text: 三月七曾把自己交给长夜月，随后苏醒归队；列车组归还火种，完成再创世仪式
     since: '3.6'
   - text: 列车组与铁墓决战获胜，昔涟走向过去让故事回环，翁法罗斯篇收束
     since: '3.7'
@@ -187,6 +208,11 @@ entities:
   - https://wiki.biligame.com/sr/英雄未死之前
   - https://wiki.biligame.com/sr/于长夜重返大地
   - https://wiki.biligame.com/sr/成为昨日的明天
+  - https://honkai-star-rail.fandom.com/wiki/Night,_Coming_Before_Dawn_Breaks
+  - https://honkai-star-rail.fandom.com/wiki/Reunion,_Promise_of_Tears_and_Smiles
+  - https://honkai-star-rail.fandom.com/wiki/Scholar,_Let_Us_Meet_Again_Before_the_Gates_of_Truth
+  - https://honkai-star-rail.fandom.com/wiki/Homeward_Journey,_Never_Look_Back_Upon_the_Path_Whence_You_Came
+  - https://honkai-star-rail.fandom.com/wiki/Silver_Chariot,_Away_to_that_Blackened_Land
 - id: arc-planarcadia
   type: arc
   name: 二相乐园篇
@@ -197,13 +223,13 @@ entities:
   since: '4.0'
   summary: 列车来到星际和平公司辖下的二相乐园，它也是姬子的故乡。欢愉星神缺位，乐园自动重启「幻月游戏」，参赛者争夺谒见欢愉星神并分享其权柄的资格，列车组被卷入。
   facts:
-  - text: 花火是第一阶段的主要对手；八张面具在幻月秘庭聚齐，幻月游戏开幕
+  - text: 火花是第一阶段的主要对手；八张面具在幻月秘庭聚齐，幻月游戏开幕
     since: '4.0'
   - text: 满愿电视台断章取义的采访引发民愤，列车组与破晓战队交手；游戏奖励升级为永久成神
     since: '4.1'
   - text: 满愿以谒者面具对抗幻月，被开拓者击败；归寂回归的消息传来
     since: '4.2'
-  - text: 列车组入画寻找贪饕之口，刃吞下倏忽；归寂现形，宣布要给乐园带来毁灭
+  - text: 开拓者独自入画警告绘世，与寻找贪饕之口的刃、银狼同行；刃跃入兽口囚住倏忽后生还；归寂现形，扬言毁灭乐园
     since: '4.3'
   - text: 归寂把乐园变成末日废墟，姬子被带入画中；开拓者借星核回溯，扭转战局
     since: '4.4'
@@ -223,19 +249,24 @@ entities:
   - https://wiki.biligame.com/sr/沉于生者的忘川
   - https://wiki.biligame.com/sr/鸣笛于归寂之时
   - https://wiki.biligame.com/sr/此刻，将群星付之一笑
+  - https://honkai-star-rail.fandom.com/wiki/Sparxie
+  - https://honkai-star-rail.fandom.com/wiki/The_Discreet_Charm_of_a_Streamer_Girl
+  - https://honkai-star-rail.fandom.com/wiki/Illusion_of_the_End
+  - https://honkai-star-rail.fandom.com/wiki/Primeval_and_Other_Times
+  - https://honkai-star-rail.fandom.com/wiki/Non-Existent_State
 - id: arc-astropolis
   type: arc
   name: 千星城篇
   en: Astropolis
   aliases:
   - 挥掷千星的筹码
-  - 月升之前与兽共舞
+  - 月升之前，与兽共舞
   since: '4.5'
   summary: 归寂以身饲兽，贪饕兽蜕苏醒，二相乐园岌岌可危。列车载着避难民众前往星际和平公司的据点千星城，寻求存护的庇佑。
   facts:
   - text: 公司部长们平票，乐园存亡系于在田一票；开拓者提议重启幻月游戏，获准后虚照自称阿哈
     since: '4.5'
-  - text: 虚照布置钓猎贪饕的计划；生研院亚婆离失控被击败，灯塔献出愿力
+  - text: 虚照布置钓猎贪饕的计划；生研院亚婆离失控后被吞噬而死，灯塔献出愿力
     since: '4.6'
   - text: 列车赴千星城出席反毁灭同盟发布会，传来绝灭大君光逝死于开拓者之手的消息
     since: '4.7'
@@ -252,3 +283,5 @@ entities:
   - https://wiki.biligame.com/sr/此刻，将群星付之一笑
   - https://wiki.biligame.com/sr/来自胶卷的旅客
   - https://honkai-star-rail.fandom.com/wiki/Traveler_from_the_Film_Reel
+  - https://honkai-star-rail.fandom.com/wiki/Dance_With_the_Beast_Before_Moonrise
+  - https://honkai-star-rail.fandom.com/wiki/Version/4.6

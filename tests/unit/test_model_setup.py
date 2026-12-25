@@ -197,3 +197,24 @@ def test_a_saved_key_is_only_ever_sent_to_the_service_it_belongs_to(tmp_path, mo
     monkeypatch.setenv("OPENAI_BASE_URL", "https://api.deepseek.com")
     model_setup.connect(store, "deepseek", "", "m", env_path=env)
     assert sent == ["sk-of-a", "sk-of-a"]
+
+
+def test_another_service_needs_its_address_before_anything_is_sent(tmp_path, monkeypatch):
+    monkeypatch.setattr(model_setup, "_client", lambda *a, **k: pytest.fail("a key was about to leave without an address"))
+    with pytest.raises(ValueError, match="先填接口地址"):
+        model_setup.connect(None, "custom", "sk-new", "some-model", "", tmp_path / ".env")
+
+
+def test_a_service_that_wants_no_key_counts_as_connected(tmp_path, monkeypatch):
+    for name in ("OPENAI_API_KEY", "OPENAI_BASE_URL", "ASTRAL_OPENAI_MODEL"):
+        monkeypatch.setenv(name, "x")
+        monkeypatch.delenv(name)
+    monkeypatch.setattr(model_setup, "try_model", lambda *a, **k: ("连接成功", 5))
+    store = type("Store", (), {"save_setting": lambda *a: None})()
+    model_setup.connect(store, "custom", "", "qwen3", "http://127.0.0.1:1234/v1", tmp_path / ".env")
+    assert os.environ["OPENAI_API_KEY"] == model_setup.LOCAL_KEY
+
+
+def test_pictures_and_embeddings_are_not_offered_for_conversation():
+    listed = ["BAAI/bge-m3", "black-forest-labs/FLUX.1", "Kwai-Kolors/Kolors", "deepseek-ai/DeepSeek-V4", "dall-e-3"]
+    assert model_setup.chat_models(listed) == ["deepseek-ai/DeepSeek-V4"]

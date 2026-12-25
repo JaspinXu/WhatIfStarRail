@@ -608,8 +608,8 @@ _MODES = {
 _MAX_TOKENS = {"chat": 1500, "group": 1500, "continue": 4000, "whatif": 4000, "recap": 2500}
 _OPENAI_ERRORS = {
     "AuthenticationError": "密钥无效或已过期（401）：确认密钥属于所选的模型服务。",
-    "PermissionDeniedError": "这个密钥用不了当前的模型（403）：重新接一次模型，会换成它能用的。",
-    "NotFoundError": "找不到这个模型（404）：模型可能已经下线，重新接一次模型会自动挑一个能用的。",
+    "PermissionDeniedError": "密钥用不了这个模型（403）：重新接一次模型，把模型名称清空，会换成能用的。",
+    "NotFoundError": "找不到这个模型（404）：重新接一次模型，把模型名称清空，会自动挑一个能用的。",
     "RateLimitError": "这个模型现在用的人太多，或者请求太频繁（429）：过一会儿再试；一直这样，就换一个模型。",
     "APITimeoutError": "模型响应超时，可稍后重试或换一个更快的模型。",
     "APIConnectionError": "连不上模型服务：检查网络，以及接口地址是否正确。",
@@ -846,7 +846,7 @@ def _client():
     try:
         import openai
     except ImportError as exc:
-        raise ValueError('未安装模型 SDK，请运行 pip install -e ".[llm]"。') from exc
+        raise ValueError("缺少连接模型的组件：重新运行一次安装命令就能补上，故事不会丢。") from exc
     timeout_cls = getattr(openai, "Timeout", None)
     timeout = timeout_cls(60.0, connect=10.0) if timeout_cls else 60
     return openai.OpenAI(timeout=timeout, max_retries=1)
@@ -930,7 +930,7 @@ def stream_generate(store, node_id, instruction, *, actor=None, live=False, mode
         return
     model = configured_model(store)
     if not model_ready(store):
-        raise ValueError("请先配置 OPENAI_API_KEY 和模型名称（见「连接与设置」）。")
+        raise ValueError("还没接上 AI 模型：到「连接与设置」里选一家服务、粘贴密钥。")
     mode, system, data = build_request(store, node_id, instruction, actor=actor, mode=mode, group=group)
     think_key = f"reasoning_in_answer:{model}"  # remembered once the model shows an orphan </think>
     # Reasoning models sometimes stop after thinking with an empty answer (finish_reason "stop",
@@ -952,6 +952,7 @@ def stream_generate(store, node_id, instruction, *, actor=None, live=False, mode
 
 BUSY_WAITS = (3.0, 8.0)  # seconds: a free model is often full for a moment, and an error costs the player more
 _CUT_SHORT = {"content_filter", "sensitive"}  # finish reasons of an answer the service's review stopped halfway
+_BROKEN_OFF = {"insufficient_system_resource", "network_error"}  # ... and that the service itself did not finish
 
 
 def _when_free(create, **request):
@@ -991,6 +992,8 @@ def _raw_stream(client, store, model, mode, system, data):
                 yield choice.delta.content
             if choice and getattr(choice, "finish_reason", None) in _CUT_SHORT:
                 raise ValueError(_BLOCKED)
+            if choice and getattr(choice, "finish_reason", None) in _BROKEN_OFF:
+                raise ValueError("模型说到一半断了（服务那边太忙），再试一次。")
 
 
 def generate(store, node_id, instruction, *, actor=None, live=False, mode=None, group=None):
@@ -1015,7 +1018,7 @@ def answer_text(response):
 def check_connection(store):
     """One tiny round trip so Settings can show a real verdict instead of 'configured'."""
     if not model_ready(store):
-        raise ValueError("请先配置 OPENAI_API_KEY 和模型名称。")
+        raise ValueError("还没接上 AI 模型：到「连接与设置」里选一家服务、粘贴密钥。")
     started = time.perf_counter()
     model = configured_model(store)
     with _client() as client:

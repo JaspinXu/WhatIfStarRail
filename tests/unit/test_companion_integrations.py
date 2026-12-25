@@ -587,7 +587,7 @@ def test_worker_errors_are_observable(tmp_path):
     service.start(fast_profile())
     assert wait_until(lambda: service.status()["state"] == "error")
     error = service.status()["error"]
-    assert "RuntimeError" not in error and "重试" in error  # a next step for the player; the class goes to the log
+    assert "RuntimeError" not in error and "重新开始" in error  # a next step for the player; the class goes to the log
     assert service.store.nodes() == []
 
 

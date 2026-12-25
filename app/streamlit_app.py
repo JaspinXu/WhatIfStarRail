@@ -16,7 +16,7 @@ if str(ROOT / "app") not in sys.path:
 
 from astral_agents.config import load_scenario  # noqa: E402
 from astral_agents.domain.models import RunConfig, RunStatus  # noqa: E402
-from astral_agents.env import companion_database, load_local_env, simulation_database  # noqa: E402
+from astral_agents.env import companion_database, follow_local_env, simulation_database  # noqa: E402
 from astral_agents.evaluation.metrics import evaluate_run  # noqa: E402
 from astral_agents.exporter import DISCLAIMER, build_demo_archive  # noqa: E402
 from astral_agents.simulation.engine import SimulationEngine  # noqa: E402
@@ -29,7 +29,7 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded",
 )
-load_local_env()
+follow_local_env()  # on every run: the panel may have connected another service
 
 # The simulation's own pieces, over the studio's stylesheet (app/companion.css), which both
 # pages load: the same paper, type, buttons and sidebar.
@@ -437,7 +437,7 @@ with st.sidebar:
             key="memory_strategy",
         )
         st.caption(f"数据库 · {DB_PATH.name}")
-    with st.expander("故事工作室", expanded=False):
+    with st.expander("故事背景", expanded=False):
         st.text_area(
             "本次故事背景",
             value=bundle.scenario.premise,
@@ -445,11 +445,11 @@ with st.sidebar:
             max_chars=8000,
             key="story_background",
             help=(
-                "新建运行时会固化到该档案，并作为所有角色共同知道的背景；"
+                "新建档案时写进去，之后不再变，所有角色都知道；"
                 "角色仍只能依据各自观察、记忆和已共享线索行动。"
             ),
         )
-        st.caption("修改后请新建运行；已有档案会保留创建时的背景。")
+        st.caption("改完点「快速演示」或「逐轮新建」才会用上；已有的档案不变。")
     quick_col, blank_col = st.columns(2)
     with quick_col:
         if st.button("快速演示", type="primary", width="stretch"):
@@ -615,7 +615,7 @@ with tabs[0]:
     metric_data = [
         ("阶段", state.phase, "状态机当前阶段"),
         ("证据完整度", f"{state.resources['evidence']:g}/10", "已确认且可追溯"),
-        ("开放悬念", str(len(state.open_threads)), " / ".join(state.open_threads) or "全部关闭"),
+        ("未解悬念", str(len(state.open_threads)), " / ".join(state.open_threads) or "都已解开"),
         ("已确认事件", str(metrics["events"]), f"{metrics['actions']} 个行动"),
         ("状态摘要", state.state_digest()[:8], "确定性快照"),
     ]
@@ -724,7 +724,7 @@ with tabs[0]:
             else:
                 st.caption("本轮没有世界状态变化。")
         else:
-            st.caption("推进后将在这里显示 before / after。")
+            st.caption("推进一轮后，这里会显示变化前后的数值。")
 
     st.write("")
     st.subheader("已确认事件时间线")
@@ -736,7 +736,7 @@ with tabs[0]:
             f"""
             <div class="timeline-item">
               <div class="timeline-id">{html.escape(event.id)} · {html.escape(visibility)}</div>
-              <div class="timeline-copy">{html.escape(event.public_summary or '仅包含定向私密载荷')}</div>
+              <div class="timeline-copy">{html.escape(event.public_summary or '只有个别角色知道的事')}</div>
             </div>
             """,
             unsafe_allow_html=True,
@@ -783,7 +783,7 @@ with tabs[1]:
     perspective_label = (
         f"第 {state.round_no} 轮行动前"
         if current_record
-        else "轮 0 初始简报后"
+        else "第 0 轮初始简报后"
     )
 
     role_left, role_right = st.columns([1.15, 1.35])
@@ -942,7 +942,7 @@ with tabs[2]:
             st.subheader("这一轮确认了什么")
             for event in replay_record.events:
                 st.markdown(
-                    f"**`{event.id}`**  \n{event.public_summary or '定向私密事件'}"
+                    f"**`{event.id}`**  \n{event.public_summary or '只有个别角色知道的事'}"
                 )
         with diff_col:
             st.subheader("与上一轮的差异")
@@ -962,7 +962,7 @@ with tabs[2]:
                 f"timeline_hash={replay_state.timeline_hash}"
             )
     else:
-        st.info("轮 0 包含登舰简报和四条定向私密简报，尚未产生角色行动。")
+        st.info("第 0 轮只有登舰简报和四条只发给本人的简报，还没有角色行动。")
     if not compatible:
         st.info("该档案建于另一版场景配置，跳过全量重放校验。")
     else:
@@ -1095,7 +1095,7 @@ with tabs[4]:
                 unsafe_allow_html=True,
             )
     st.write("")
-    st.subheader("一次轮次如何被提交")
+    st.subheader("一轮是怎么提交的")
     flow_cols = st.columns(6)
     stages = [
         ("01", "隔离观察"),

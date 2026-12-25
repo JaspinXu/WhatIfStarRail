@@ -252,14 +252,25 @@ entities:
   name: 无漏净子
   en: Pure Children of Anāsrava
   aliases: []
-  since: '3.0'
-  summary: 有望成为记忆星神的候选者，被视为记忆命途的特殊令使。据说浮黎将诞生于宇宙因果的尽头。
+  since: '3.6'
+  summary: 散见于各种旧记载的神秘称呼，指一些素不相识、却都走在记忆命途上的女子。传闻是她们之中的人创立了流光忆庭，来历至今众说纷纭。
+  facts:
+  - text: 浮黎其实还没有诞生，要等到时间的尽头，才会由其中一位净子成为祂。
+    since: '3.7'
+  - text: 昔涟就是无漏净子之一，她留在过去，为翁法罗斯合上了因果。
+    since: '3.7'
   relations:
   - type: follows
-    target: aeon-fuli
-    since: '3.0'
+    target: path-remembrance
+    since: '3.6'
   sources:
   - https://honkai-star-rail.fandom.com/wiki/Pure_Children_of_Anāsrava
+  - https://honkai-star-rail.fandom.com/wiki/Memokeeper,_Backtrack_the_Destiny's_Current
+  - https://honkai-star-rail.fandom.com/wiki/Data_Bank/Change_History
+  - https://honkai-star-rail.fandom.com/wiki/Mother,_Parted_by_the_Turning_of_Seasons
+  - https://wiki.hoyolab.com/pc/hsr/entry/4056
+  - https://honkai-star-rail.fandom.com/wiki/Silver_Chariot,_Part_With_That_Humanity's_Epic
+  - https://honkai-star-rail.fandom.com/wiki/Loading_Screen/Change_History
 - id: term-dreamscape
   type: term
   name: 梦境
@@ -304,35 +315,47 @@ entities:
   - https://honkai-star-rail.fandom.com/wiki/Coreflame
 - id: term-destruction-equation
   type: term
-  name: 「毁灭」的方程式
-  en: Destruction Equation
+  name: 黑潮
+  en: Black Tide
   aliases:
-  - 黑潮
   - Black Tide
   since: '3.0'
-  summary: 翁法罗斯的灾厄现象，能感染有机生命并打乱其规则。其本质为实验的产物，意图证明毁灭是生命的第一推动。
+  summary: 席卷翁法罗斯的灾厄，没有形体，来历无人说得清。它一步步吞没城邦与大地，连泰坦也会被它侵蚀得发狂；黄金裔盼着靠再创世终结它。
   facts:
-  - text: 它是实验「翁法罗斯」第二阶段的产物，由其监督者所主持。
-    since: '3.8'
+  - text: 活着的东西被它吞没后，会变成失去灵魂的怪物。
+    since: '3.1'
+  - text: 真相是「毁灭」的方程式在模拟世界里扩散，黑潮只是这种感染显现出的样子，出现于实验的第二阶段。
+    since: '3.4'
   relations:
   - type: located_in
     target: amphoreus
     since: '3.0'
   sources:
   - https://honkai-star-rail.fandom.com/wiki/Destruction_Equation
+  - https://honkai-star-rail.fandom.com/wiki/Hero,_Ignite_That_Primal_Sun
+  - https://honkai-star-rail.fandom.com/wiki/Strife,_Dispel_the_Accompanying_Fears
+  - https://honkai-star-rail.fandom.com/wiki/As_I've_Written/δ-me13.exe/3.4
+  - https://honkai-star-rail.fandom.com/zh/wiki/如我所书/δ-me13.exe
+  - https://honkai-star-rail.fandom.com/zh/wiki/英雄啊，点燃那最初的骄阳
+  - https://honkai-star-rail.fandom.com/wiki/As_I've_Written/δ-me13.exe/Change_History
 - id: term-amphoreus-experiment
   type: term
   name: 实验「翁法罗斯」
   en: The Amphoreus Experiment
   aliases: []
-  since: '3.8'
-  summary: 以权杖模拟翁法罗斯世界、意在完成某位绝灭大君进化的实验，由自称「观察者」的人主持。
+  since: '3.4'
+  summary: 在一柄权杖里反复推演翁法罗斯、好让某位绝灭大君完成进化的实验，主持者是自居「神礼观众」的来古士。
   relations:
   - type: located_in
     target: amphoreus
-    since: '3.8'
+    since: '3.4'
   sources:
   - https://honkai-star-rail.fandom.com/wiki/The_Amphoreus_Experiment
+  - https://honkai-star-rail.fandom.com/wiki/As_I've_Written/δ-me13.exe/3.4
+  - https://honkai-star-rail.fandom.com/wiki/Hero,_Ignite_That_Primal_Sun
+  - https://wiki.hoyolab.com/pc/hsr/entry/3954
+  - https://honkai-star-rail.fandom.com/zh/wiki/如我所书/δ-me13.exe
+  - https://honkai-star-rail.fandom.com/zh/wiki/来古士
 - id: term-phantasmoon
   type: term
   name: 幻月
@@ -340,7 +363,7 @@ entities:
   aliases:
   - 欢愉之月
   since: '4.0'
-  summary: 悬于二相乐园天空的「欢愉之月」，全岛的愿力汇聚于此；它的笑与哭暗示世界安然或濒危。
+  summary: 二相乐园天上的「欢愉之月」，整颗星球的愿力都往它那里汇聚；它若在笑，说明世界平安，若面露悲色，则是大难将至。
   relations:
   - type: located_in
     target: planarcadia
@@ -350,3 +373,5 @@ entities:
     since: '4.0'
   sources:
   - https://honkai-star-rail.fandom.com/wiki/Phantasmoon
+  - https://wiki.hoyolab.com/pc/hsr/entry/4844
+  - https://honkai-star-rail.fandom.com/wiki/Fundamentals_of_Imagenesis

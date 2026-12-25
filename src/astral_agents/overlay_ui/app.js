@@ -3,10 +3,10 @@
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
-  const QUICK = ["你在想什么？", "怎么看刚才的事？", "我站你这边呢？"];
+  const QUICK = ["你在想什么？", "怎么看刚才的事？", "我站在你这边。"];
   const WHATIF_QUICK = ["如果我当场拦住了TA", "如果这句话没说出口", "如果我们晚到一步"];
   const GROUP = "大家";  // the cast chip that talks to everyone in the scene at once
-  const GROUP_QUICK = ["你们怎么看刚才的事？", "接下来该怎么办？", "你们谁同意我？"];
+  const GROUP_QUICK = ["你们怎么看刚才的事？", "接下来该怎么办？", "谁站我这边？"];
   const SCREEN = "画面文字";  // overlay.py names screen reads this way
   const state = {
     snap: null, follow: true, nodeId: null, actor: null, whatif: false,
@@ -244,7 +244,7 @@
     if (state.expanded) {
       if (taken.length && !state.hotkeysToasted) {
         state.hotkeysToasted = true;
-        toast(`快捷键 ${taken.join("、")} 被别的程序占用了（可能是另一份星铁如果说开着），先用鼠标点屏幕边上的${figureName()}。`);
+        toast(`快捷键 ${taken.join("、")} 被别的程序占用了：收起后点${figureName()}展开，读画面点右上角的取景框。`);
       }
       renderPanel(snap);
       stepAside(snap);
@@ -357,13 +357,13 @@
     $("key-page").textContent = p.local ? "还没装 Ollama？去下载" : `还没有密钥？去 ${p.name} 申请`;
     const saved = setup.info.current;
     $("api-key").placeholder = saved.has_key && saved.provider === p.id ? "已保存，留空就用原来的" : "粘贴这家服务给你的密钥";
-    if (!keepModel) $("model-name").value = "";
+    if (!keepModel) $("model-name").value = $("api-key").value = "";  // a key belongs to the service it was pasted for
     $("model-list").replaceChildren();
     setupStatus("");
     if (p.local) {
       const local = setup.info.ollama;
       if (local === null) setupStatus("没有检测到 Ollama：先安装并打开它，再点「连接」。", "error");
-      else if (!local.length) setupStatus("Ollama 里还没有模型：打开 Ollama 的窗口，选一个模型（比如 qwen3）发一句话，它就会下载。", "error");
+      else if (!local.length) setupStatus("Ollama 里还没有模型：在它的窗口里选一个（比如 qwen3）发句话就会下载，下完再点「连接」。", "error");
       else lookForModels();
     }
   }
@@ -389,13 +389,13 @@
     const provider = setup.provider, key = $("api-key").value.trim(), base = $("base-url").value.trim();
     const p = setup.info.providers.find((x) => x.id === provider);
     if (!p.local && !key) return;
-    setupStatus("正在用这个密钥查能用的模型…");
+    setupStatus("正在查能用的模型…");
     const r = await api.find_models(provider, key, base);
     if (state.setup !== setup || setup.provider !== provider) return;  // closed or switched meanwhile
     if (!r.ok) { setupStatus(r.error, "error"); return; }
     $("model-list").replaceChildren(...r.models.map((m) => { const o = el("option"); o.value = m; return o; }));
     if (!r.models.includes($("model-name").value)) $("model-name").value = r.pick;
-    if (r.checked) setupStatus(`密钥可用，找到 ${r.models.length} 个对话模型，已选 ${$("model-name").value}。`, "ok");
+    if (r.checked) setupStatus(`${p.local ? "" : "密钥可用，"}找到 ${r.models.length} 个对话模型，已选 ${$("model-name").value}。`, "ok");
     else setupStatus(`已选 ${$("model-name").value}，点「连接」试试这个密钥。`);
   }
 
@@ -514,7 +514,7 @@
     if (offers !== state.offersKey) { state.offersKey = offers; syncComposer(); }
     const key = `${node.id}|${state.actor}|${state.whatif}`;
     if (key !== state.threadKey && !state.request) { state.threadKey = key; loadThread(); }
-    $("input").placeholder = sample ? (offers ? "这是示例，先点上面的一句试试" : "这里的话说完了，换个人或推进剧情") : state.whatif ? "如果……写下这一刻不一样的地方" :
+    $("input").placeholder = sample ? (offers ? "这是示例，先点上面的一句试试" : "没有备好的话了，换个人或推进剧情") : state.whatif ? "如果……写下这一刻不一样的地方" :
       (state.actor === GROUP ? "想对大家说什么？在场的人会轮流回应" :
         (state.actor ? `想对${state.actor}说什么？` : "这一刻还没有可以对话的人物"));
   }
@@ -595,7 +595,7 @@
     if (names.length > 1) {
       const all = el("button", "who is-group");
       all.type = "button";
-      all.title = `对在场的人一起说，最多 3 人轮流回应：${names.slice(0, 3).join("、")}`;
+      all.title = `对在场的所有人说，最多 3 人轮流回应：${names.slice(0, 3).join("、")}`;
       all.setAttribute("aria-pressed", String(state.actor === GROUP));
       all.append(el("b", "face", "众"), el("span", "", GROUP));
       all.addEventListener("click", () => { state.actor = GROUP; state.whatif = false; syncComposer(); refresh(); });
@@ -714,7 +714,7 @@
     const items = [...leadItems(!rounds.length), ...inOrder(rounds, (r) =>
       [bubble("me", r.q, !r.here), ...r.replies.map((reply) => bubble("them", reply.a, !r.here, reply.who))])];
     if (!rounds.length) {
-      items.push(el("p", "hint", "对在场的人一起说一句：最多三个人轮流回应，后说的人会接前面的话。点名谁，谁就先开口。"));
+      items.push(el("p", "hint", "对在场的所有人说一句：最多三个人轮流回应，后说的人会接前面的话。点名谁，谁就先开口。"));
     }
     fill(items, rounds.length);
   }

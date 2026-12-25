@@ -48,6 +48,7 @@ from astral_agents.companion import (
     tidy,
 )
 from astral_agents.companion_models import CaptureProfile, IngestEvent
+from astral_agents.env import child_env, follow_local_env
 from astral_agents.lore import branch_progress, default_lore, glossary, path_of
 from astral_agents.screen_owner import (
     _per_monitor_dpi,
@@ -185,6 +186,7 @@ class OverlayApi:
         ``brief`` (the orb is collapsed) skips the scene: the orb only shows capture state.
         """
         self._note_foreground()
+        follow_local_env()  # the studio may have connected another service
         settings, latest, node, next_id, options = self._snapshot_bundle(node_id, include_node_extras=not brief)
         perch_saved = settings.get("overlay_perch", "")
         perch = perch_saved if perch_saved in ("left", "right") else ""
@@ -535,7 +537,7 @@ class OverlayApi:
         try:
             self._store.delete_leaf(node_id)
         except (ValueError, KeyError):
-            return {"ok": False, "error": "后面已经有新的剧情，不能撤销了，可以在工作室里删除"}
+            return {"ok": False, "error": "后面已经有新的剧情，不能撤销了"}
         self._read_nodes.discard(node_id)
         return {"ok": True}
 
@@ -1181,7 +1183,7 @@ def start_studio(database, port=STUDIO_PORT):
     """Start the studio without a console window (or reuse a running one) and open it."""
     if not _studio_up(port):
         flags = 0x08000000 if sys.platform == "win32" else 0  # CREATE_NO_WINDOW
-        env = os.environ | {"ASTRAL_COMPANION_DATABASE": str(Path(database).resolve())}
+        env = child_env() | {"ASTRAL_COMPANION_DATABASE": str(Path(database).resolve())}
         subprocess.Popen([_console_python(), "-m", "astral_agents.cli", "ui", "--port", str(port)],
                          env=env, creationflags=flags, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         deadline = time.monotonic() + 30

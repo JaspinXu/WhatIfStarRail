@@ -136,10 +136,10 @@ def capture_error(exc) -> str:
         return "缺少识别组件：重新运行一次安装命令就能补上，故事不会丢。"
     text = f"{type(exc).__name__} {exc}".casefold()
     if any(word in text for word in ("download", "urlopen", "connection", "timed out", "timeout", "http")):
-        return "文字识别模型还没下载下来：联网后点这里重试。"
+        return "文字识别模型还没下载下来：联网后重新开始记录。"
     if any(word in text for word in ("screenshot", "bitblt", "getdibits", "gdi")):
-        return "一直截不到游戏画面：切回游戏后点这里重试。"
-    return "采集意外停止了：点这里重试，一直不行就关掉悬浮助手再打开。"
+        return "一直截不到游戏画面：切回游戏后重新开始记录。"
+    return "记录意外停了：重新开始试试，一直不行就关掉悬浮助手再打开。"
 
 
 class CaptureService:

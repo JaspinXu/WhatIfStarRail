@@ -24,7 +24,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from astral_agents import __version__
-from astral_agents.env import PROJECT_ROOT, companion_database
+from astral_agents.env import PROJECT_ROOT, child_env, companion_database
 from astral_agents.screen_owner import DEFAULT_GAME_PROCESS, running
 
 POLL = 2.0
@@ -254,7 +254,7 @@ class Tray:
         if self.overlay_up():
             return
         args = ["overlay", "--with-game"] if with_game else ["overlay"]
-        self.child = subprocess.Popen(command(*args), cwd=str(PROJECT_ROOT))
+        self.child = subprocess.Popen(command(*args), cwd=str(PROJECT_ROOT), env=child_env())
 
     @property
     def update(self) -> str:
@@ -323,7 +323,7 @@ class Tray:
             self.settings["welcomed"] = True
             save_settings(self.settings, self.settings_path)
             with contextlib.suppress(Exception):  # a notification is a nicety
-                icon.notify("游戏一启动，悬浮助手就会出现在屏幕左边。右键这里可以打开工作室、关掉自动弹出。", "星铁如果说在这里待命")
+                icon.notify("游戏一启动，悬浮助手就会出现在屏幕左边。右键托盘图标可以打开工作室、关掉自动出现。", "星铁如果说在这里待命")
         while not self.stop.is_set():
             self.tick()
             self._check_update_async()
@@ -341,7 +341,7 @@ class Tray:
                 print(f"toggle_autostart failed: {type(exc).__name__}: {exc}", file=sys.stderr)
 
     def open_studio(self, *_):
-        subprocess.Popen(command("ui", "--background"), cwd=str(PROJECT_ROOT))
+        subprocess.Popen(command("ui", "--background"), cwd=str(PROJECT_ROOT), env=child_env())
 
     def quit(self, icon, *_):
         self.stop.set()
@@ -358,7 +358,7 @@ class Tray:
             item("游戏启动时自动出现", self.toggle_popup, checked=lambda _: self.popup),
             item("开机后在后台待命", self.toggle_autostart, checked=lambda _: autostart_enabled()),
             pystray.Menu.SEPARATOR,
-            item("退出（不再自动弹出）", self.quit),
+            item("退出（暂时不再弹出）", self.quit),
         )
 
     def run(self, open_now=False):
@@ -387,7 +387,7 @@ def main(open_now=False):
     holder = _first_instance()
     if holder is None:
         if open_now and not overlay_open():
-            subprocess.Popen(command("overlay"), cwd=str(PROJECT_ROOT))
+            subprocess.Popen(command("overlay"), cwd=str(PROJECT_ROOT), env=child_env())
         return
     try:
         Tray().run(open_now=open_now)

@@ -10,6 +10,7 @@ import json
 import os
 import sys
 import time
+from datetime import datetime
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -47,7 +48,7 @@ KIND_ICONS = {"manual": "✦", "capture": "◉", "fork": "⑂", "continuation": 
 KIND_COLORS = {"manual": "#ffad14", "capture": "#00b4ef", "fork": "#ff3d8b", "continuation": "#7b5cff"}
 # A colour of their own for each person's card (by name, not by Path: Paths are shown only by glyph).
 TINTS = ("#ffad14", "#ff3d8b", "#7b5cff", "#00b4ef", "#5cc72c", "#ff7a3d")
-STATES = {"stopped": "未运行", "starting": "初始化中", "running": "正在捕捉", "waiting": "等待游戏窗口",
+STATES = {"stopped": "未运行", "starting": "初始化中", "running": "正在采集", "waiting": "等待游戏窗口",
           "paused": "等待游戏画面", "stopping": "正在收尾", "error": "需要处理"}
 STATE_TONES = {"stopped": "idle", "starting": "busy", "running": "live", "waiting": "busy", "paused": "busy",
                "stopping": "busy", "error": "error"}
@@ -55,8 +56,8 @@ PREVIEW_WAIT = 5
 PORTRAITS = {"三月七": "march-7th", "丹恒": "dan-heng", "姬子": "himeko", "瓦尔特": "welt"}
 STARTERS = [
     ("列车启程前", "三月七，丹恒", "【原创开局】星穹列车即将启程。三月七想留下核实一条求助消息，丹恒提醒大家时间有限。玩家站在车门前，还没有作出选择。"),
-    ("一封没有寄出的信", "姬子，瓦尔特", "【原创开局】观景车厢里出现了一封没有署名的信。姬子认为应该寻找写信的人，瓦尔特担心冒然调查会伤害对方。信的内容尚未公开。"),
-    ("信号另一端的你", "三月七", "【原创开局】三月七的相机突然收到一段来自屏幕外的文字。她发现玩家能听见她，但不知道玩家是谁，也不知道这条联系会持续多久。"),
+    ("一封没有寄出的信", "姬子，瓦尔特", "【原创开局】观景车厢里出现了一封没有署名的信。姬子认为应该寻找写信的人，瓦尔特担心贸然调查会伤害对方。信的内容尚未公开。"),
+    ("信号另一端的你", "三月七", "【原创开局】三月七的相机突然收到一段来自屏幕外的文字。她发现玩家能听见她，但不知道玩家是谁，也不知道这份联系会持续多久。"),
 ]
 PROMPTS = [("此刻的担忧", "你现在最担心什么？"),
            ("如果我请你留下", "如果我请求你留下，你会怎么选择？"),
@@ -208,9 +209,14 @@ def tags(*items):
     return "".join(f'<span class="tag">{esc(i)}</span>' for i in items if i)
 
 
+def local_time(value, fmt="%Y-%m-%d %H:%M"):
+    """Times are stored in UTC; players read their own clock."""
+    return datetime.fromisoformat(value).astimezone().strftime(fmt) if value else ""
+
+
 def scene(node, *, depth=None):
     meta = tags(KINDS[node["kind"]], "在场 · " + node["cast"],
-                f"第 {depth} 幕" if depth else "", node["created"][:16].replace("T", " "))
+                f"第 {depth} 幕" if depth else "", local_time(node["created"]))
     st.markdown(f'<div class="scene-paper kind-{node["kind"]}"><div class="scene-title">{esc(node["title"])}</div>'
                 f'<div class="prose">{paragraphs(node["content"])}</div><div class="tags">{meta}</div></div>',
                 unsafe_allow_html=True)
@@ -323,7 +329,7 @@ def sidebar(store, nodes, by_id):
         live = st.toggle("用 AI 模型生成", value=ready, key="use_live",
                          help="开启后把当前分支文本发送给已配置的模型；API 密钥只从本地环境或 .env 读取。")
         if live and not ready:
-            st.warning("尚未配置模型，生成会失败。请在「连接与设置」中查看。", icon="⚠️")
+            st.warning("还没接上 AI 模型，先到「连接与设置」里接一个。", icon="⚠️")
         st.markdown('<div class="side-label">当前故事</div>', unsafe_allow_html=True)
         node = None
         if nodes:
@@ -366,9 +372,10 @@ def workbench_metrics(store, service, live, ready):
     stats = store.stats()
     status = service.status()
     engine = "live" if live and ready else ("error" if live else "idle")
+    elsewhere = "" if service.running else service.remote_owner()
     metrics = [  # label, value, hint, state, glyph, colour
-        ("采集连接", STATES[status["state"]], f"已保存 {status['saved']} 条 · 后台运行",
-         STATE_TONES[status["state"]], "◉", "var(--wf-cyan)"),
+        ("字幕采集", f"{elsewhere}正在记录" if elsewhere else STATES[status["state"]], f"已保存 {status['saved']} 条",
+         "live" if elsewhere else STATE_TONES[status["state"]], "◉", "var(--wf-cyan)"),
         ("故事档案", str(stats["nodes"]), f"{stats['forks']} 条改写分支 · {stats['chats']} 轮对话", "idle", "⑂",
          "var(--wf-gold)"),
         ("角色档案", str(stats["cards"]), "身份、语气与知识边界", "idle", "◇", "var(--wf-pink)"),
@@ -437,7 +444,7 @@ def starters(store):
 
 
 def create_node(store):
-    with st.expander("✎ 从零创建 / 手动补录"), st.form("new_node"):
+    with st.expander("✎ 从零创建"), st.form("new_node"):
         title = st.text_input("节点标题", placeholder="给这个瞬间取个名字", key="new_title")
         cast = st.text_input("在场人物（用逗号分隔）", value="三月七，丹恒", key="new_cast")
         content = st.text_area("当前剧情 / 自定义开局", height=150, key="new_content",
@@ -454,9 +461,8 @@ def create_node(store):
 def capture_settings(store, service):
     with st.expander("⚙ 字幕区域与后台采集", expanded=False):
         saved = CaptureProfile.model_validate(store.setting("capture_profile", {}))
-        st.caption("后台采集持续到手动停止或服务退出；关闭网页不会停止采集。"
-                   "字幕区域被浏览器等其他窗口挡住时自动暂停，切回游戏继续，单屏也能边玩边切。"
-                   "字幕换了才识别；说话人按版面识别（名字在上、台词在下），会自动加入在场人物，菜单、任务栏和选项不会存成台词。")
+        st.caption("开始后一直采集，关掉网页也不停，直到你点停止。字幕被别的窗口挡住时自动暂停，切回游戏就继续。"
+                   "说话的人会自动加入在场人物。")
         auto = st.toggle("自动找到游戏里的字幕（推荐）", value=saved.auto, key="capture_auto",
                          help="按游戏窗口的位置和大小算出对话字幕在哪，全屏、无边框、窗口化都可以；"
                               "窗口移动或改分辨率时自动跟上。关掉后可以选预设或填屏幕坐标。")
@@ -506,15 +512,13 @@ def capture_settings(store, service):
                           for col, (key, value), label in zip(cols, region.items(), ["左 X", "上 Y", "宽", "高"],
                                                               strict=True)}
             a, b = st.columns([3, 2])
-            cast = a.text_input("捕捉场景人物", value=saved.cast)
+            cast = a.text_input("默认在场人物", value=saved.cast)
             game = b.text_input("游戏进程", value=saved.game_process,
                                 help="只在字幕区域显示的是这个程序时识别；切到浏览器等其他窗口会自动暂停，"
                                      "不会把网页文字当成台词。多个用逗号分隔，留空则不检查（云游戏、模拟器等）。")
             a, b = st.columns(2)
             interval = a.slider("画面检测间隔（秒）", .25, 2.0, float(min(max(saved.interval, .25), 2.0)), .25,
-                                help="每隔这么久比对一次字幕区域的像素（几毫秒）；只有字幕换了才跑 OCR，"
-                                     "OCR 在另一个线程排队，不耽误下一次检测。0.25 秒连快速点击也跟得上，"
-                                     "调大会漏掉一闪而过的短句。")
+                                help="隔多久看一次字幕。0.25 秒连快速点击也跟得上，调大会漏掉一闪而过的短句。")
             confidence = b.slider("最低识别置信度", .1, 1.0, saved.confidence, .05)
             choices = st.checkbox("采集对话选项", value=saved.choices,
                                   help="对话里出现选项时，记下你选的那一句（开拓者说的话），没选的留作「如果」的提示。"
@@ -533,10 +537,10 @@ def capture_settings(store, service):
         if elsewhere:
             st.info(f"「{elsewhere}」正在记录这个故事库，新台词会自动出现在故事档案里。"
                     "同一时间只能有一个采集器，要在这里采集请先在那边停止。")
-        new_timeline = st.checkbox("本次开始新的捕捉时间线", disabled=running or bool(elsewhere),
+        new_timeline = st.checkbox("另起一段剧情", disabled=running or bool(elsewhere),
                                    help="切换任务或章节时勾选，新的字幕不会接在旧剧情后面。")
         a, b, c = st.columns(3)
-        if a.button("▶ 启动捕捉", type="primary", width="stretch", disabled=running or bool(elsewhere)):
+        if a.button("▶ 开始采集", type="primary", width="stretch", disabled=running or bool(elsewhere)):
             try:
                 service.start(CaptureProfile.model_validate(store.setting("capture_profile", {})),
                               new_timeline=new_timeline)
@@ -544,7 +548,7 @@ def capture_settings(store, service):
                 st.error(describe_error(exc))
             else:
                 st.rerun()
-        if b.button("■ 停止捕捉", width="stretch", disabled=not running):
+        if b.button("■ 停止采集", width="stretch", disabled=not running):
             service.stop()
             st.rerun()
         if c.button("◎ 预览区域", width="stretch"):
@@ -564,7 +568,7 @@ def capture_settings(store, service):
                     st.image(Image.frombytes("RGB", shot.size, shot.rgb),
                              caption="自动找到的字幕区域" if profile.auto else "已保存的字幕区域")
             except Exception:
-                st.error('无法截取区域，请安装 pip install -e ".[capture]" 并检查屏幕坐标。')
+                st.error("截不到这块区域：检查屏幕坐标；缺少组件的话，重新运行一次安装命令就能补上。")
 
 
 def wait_for_game(profile, region, seconds=PREVIEW_WAIT):
@@ -596,10 +600,10 @@ def capture_status(service, store):
         st.info("采集已开启，正在等游戏窗口：打开《崩坏：星穹铁道》后自动找到字幕开始记录。")
     if not status["error"] and status["last_text"]:
         st.markdown('<div class="timeline-item"><div class="time">最近识别 · ' +
-                    esc((status["last_seen"] or "")[:19].replace("T", " ")) + ' UTC</div><div class="line">' +
+                    esc(local_time(status["last_seen"], "%Y-%m-%d %H:%M:%S")) + '</div><div class="line">' +
                     esc(status["last_text"][:700]) + '</div></div>', unsafe_allow_html=True)
     last = status["last_node"]
-    if last and last != st.session_state.get("story_selected") and st.button("打开最新捕捉剧情 →"):
+    if last and last != st.session_state.get("story_selected") and st.button("打开最新的一句 →"):
         try:
             store.node(last)
         except KeyError:
@@ -625,7 +629,7 @@ def story_library(store, nodes, by_id, node, live):
     needle = query.strip().casefold()
     found = [n for n in reversed(nodes) if needle in (n["title"] + n["content"] + n["cast"]).casefold()
              and (kind == "全部" or KINDS[n["kind"]] == kind)]
-    st.caption(f"找到 {len(found)} 个节点 · 选择节点可查看祖先、比较改写或继续故事")
+    st.caption(f"找到 {len(found)} 个节点 · 打开一个节点，可以看前情、比较改写或继续故事")
     with st.expander("检索结果", expanded=bool(needle) or kind != "全部"):
         if not found:
             st.caption("没有匹配的节点。")
@@ -652,7 +656,7 @@ def story_library(store, nodes, by_id, node, live):
         with st.expander(f"这条故事线的时间轴（{len(branch)} 幕）"):
             for index, ancestor in enumerate(branch, 1):
                 st.markdown('<div class="timeline-item"><div class="time">' +
-                            esc(f"第 {index} 幕 · {KINDS[ancestor['kind']]} · {ancestor['created'][:16].replace('T', ' ')}") +
+                            esc(f"第 {index} 幕 · {KINDS[ancestor['kind']]} · {local_time(ancestor['created'])}") +
                             '</div><div class="line">' + esc(ancestor["title"]) + '</div></div>', unsafe_allow_html=True)
         if node["parent"]:
             with st.expander("与上一幕比较改写"):
@@ -721,7 +725,7 @@ def continue_panel(store, node, branch, live):
                     unsafe_allow_html=True)
         direction = st.text_input("续演方向（可选）", placeholder="例如：让丹恒先妥协，但提出一个条件",
                                   key="direction")
-        if st.button("自然演进一轮", type="primary", width="stretch"):
+        if st.button("续写下一幕", type="primary", width="stretch"):
             try:
                 text = write_stream(stream_generate(store, node["id"], direction.strip() or "自然演进下一轮。",
                                                     live=live), "人物正在作出选择…")
@@ -829,7 +833,7 @@ def archive_problem(exc):
 
 def import_panel(store):
     with st.expander("导入故事归档"):
-        st.caption("支持本项目导出的 v1 JSON；校验通过后以全新节点 ID 导入，不覆盖已有故事。上限 8 MB。")
+        st.caption("选一个从这里导出的 JSON 文件，最大 8 MB。导入后是新的一份，不会覆盖已有的故事。")
         uploaded = st.file_uploader("选择故事 JSON", type=["json"])
         if not uploaded:
             return
@@ -871,7 +875,7 @@ def character_chat(store, node, live):
         history = store.branch_history(branch_ids, actor, limit=30)
         empty = st.empty()
         if not history:
-            empty.markdown('<div class="empty-panel slim">还没有对话。说出那个原本无法告诉 TA 的想法，'
+            empty.markdown('<div class="empty-panel slim">还没有对话。想说什么直接写，'
                            '或者从下面的问题开始。</div>', unsafe_allow_html=True)
         had_earlier = False
         divider_shown = False
@@ -894,7 +898,7 @@ def character_chat(store, node, live):
         for col, (label, prompt) in zip(cols, PROMPTS, strict=True):
             if col.button("✧ " + label, key=f"prompt_{prompt}", help=prompt, width="stretch"):
                 suggestion = prompt
-        question = st.chat_input("说出那个原本无法告诉 TA 的想法…") or suggestion
+        question = st.chat_input("想对 TA 说什么？") or suggestion
         if question:
             question = question[:4000]
             empty.empty()
@@ -916,7 +920,7 @@ def character_chat(store, node, live):
                     f'<div class="line">{paragraphs(node["content"][:500])}</div></div>', unsafe_allow_html=True)
         if st.button("⑂ 如果这一刻不一样…", width="stretch", key="chat_to_fork"):
             jump(node["id"], STORY)
-        st.caption("只使用当前分支前文；对话按节点与人物隔离。角色心境为同人推演。")
+        st.caption("TA 只知道这条分支里已经发生的事。回答是同人推演。")
 
 
 def persona_card(store, actor, card, live):
@@ -934,7 +938,7 @@ def persona_card(store, actor, card, live):
 
 def character_editor(store):
     section("PERSONAS / 角色档案", "让每个人，有自己的声音",
-            "角色卡决定生成时的身份、表达习惯和知识边界。内置卡只使用公开概述，不加载模拟场景的私密线索。")
+            "角色卡决定人物的身份、说话方式，还有知道什么、不知道什么。")
     cards = store.cards()
     cols = st.columns(4 if len(cards) >= 4 else max(len(cards), 1))
     for index, card in enumerate(cards):
@@ -1094,7 +1098,7 @@ def library_card(store):
 
 
 def connections(store, ready):
-    section("SETTINGS / 连接与设置", "让工作区可以长期使用", "采集、故事数据和模型连接分开管理。")
+    section("SETTINGS / 连接与设置", "接上模型，选好进度", "")
     a, b = st.columns(2, gap="large")
     with a, st.container(border=True, key="box_model"):
         st.markdown("**AI 模型** " + ('<span class="pill ok">已配置</span>' if ready
@@ -1128,7 +1132,7 @@ def connections(store, ready):
             base = st.text_input("接口地址", value=base_url if provider == "custom" else "",
                                  placeholder="https://…/v1") if provider == "custom" else ""
             model = st.text_input("模型名称", value=configured_model(store) if same else "",
-                                  placeholder="留空：用这个密钥能用的模型里自动选一个")
+                                  placeholder="留空：从这个密钥能用的模型里自动选一个")
             if st.form_submit_button("连接并保存", type="primary"):
                 try:
                     with st.spinner("正在查可用模型，并请模型说一句话…"):
@@ -1175,7 +1179,7 @@ def connections(store, ready):
                 store.save_setting("lore_chapter", choice)
                 store.save_setting("lore_progress", picked.since if picked else "")
                 st.toast("已保存剧情进度")
-            st.caption("人物只知道你已经玩到的设定，不会替你剧透。同一个版本的几章一起解锁；"
+            st.caption("人物只知道你已经玩到的设定，不会剧透。同一个版本的几章一起解锁；"
                        "字幕里已经出现过的人物和事，不会被当成剧透藏起来。")
         library_card(store)
         with st.container(border=True, key="box_data"):

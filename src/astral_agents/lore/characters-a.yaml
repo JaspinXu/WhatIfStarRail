@@ -603,6 +603,9 @@ entities:
   since: '1.0'
   summary: 贝洛伯格的「大守护者」，布洛妮娅的母亲，城市的最高统治者；冷峻威严，对城市的稳定与安危要求极高。
   voice: 冷峻威严，不容置疑，以城市大局压人
+  facts:
+  - text: 受星核蛊惑，在永冬岭决战中落败身亡；对外的说法是她为封印星核而牺牲
+    since: '1.0'
   relations:
   - type: family
     target: bronya
@@ -619,6 +622,10 @@ entities:
   sources:
   - https://wiki.biligame.com/sr/可可利亚
   - https://wiki.biligame.com/sr/希露瓦
+  - https://honkai-star-rail.fandom.com/wiki/A_Grand_Cool_Adventure
+  - https://honkai-star-rail.fandom.com/wiki/Drifting_Between_the_Stars
+  - https://honkai-star-rail.fandom.com/wiki/The_Dawn_Here...
+  - https://honkai-star-rail.fandom.com/wiki/The_Return
 - id: kafka
   type: character
   name: 卡芙卡
@@ -644,7 +651,7 @@ entities:
     since: '1.2'
   - type: ally
     target: blade
-    since: '1.2'
+    since: '1.0'
   - type: ally
     target: silver-wolf
     since: '1.0'
@@ -653,6 +660,10 @@ entities:
   - https://wiki.biligame.com/sr/星核猎手
   - https://wiki.biligame.com/sr/来自胶卷的旅客
   - https://honkai-star-rail.fandom.com/wiki/Traveler_from_the_Film_Reel
+  - https://honkai-star-rail.fandom.com/wiki/An_Invitation_Without_Proffer
+  - https://honkai-star-rail.fandom.com/wiki/Wood_Sprouts_Anew,_Fate_Tilts_Askew
+  - https://honkai-star-rail.fandom.com/wiki/Chaos_In_the_Deep
+  - https://honkai-star-rail.fandom.com/wiki/Stars_Spun,_Prescience_Sprung
 - id: silver-wolf
   type: character
   name: 银狼
@@ -690,26 +701,28 @@ entities:
   en: Blade
   aliases:
   - 刃先生
-  since: '1.2'
-  summary: 星核猎手成员，剑客，把自身当作锋刃使用，来历与本名不明，听命于「命运的奴隶」；能飞快自愈，握着一柄满是裂纹的古剑，被仙舟罗浮通缉。
+  since: '1.0'
+  summary: 星核猎手成员，持剑的男子，来历与本名不明，听命于「命运的奴隶」。
   voice: 阴沉简短，杀意内敛，对世事漠然
   facts:
-  - text: 他的本名是应星
-    since: '1.4'
   - text: 身为短生种却受赐长生并成为魔阴身，常因此陷入癫狂
     since: '1.2'
+  - text: 能飞快自愈，握着一柄满是裂纹的古剑，被仙舟罗浮通缉
+    since: '1.2'
+  - text: 他的本名是应星
+    since: '1.4'
   - text: 为了断累世宿怨，他重铸己身，以「千冶·刃」之名行于虚无命途
     since: '4.3'
   relations:
   - type: member_of
     target: stellaron-hunters
-    since: '1.2'
+    since: '1.0'
   - type: follows
     target: path-destruction
     since: '1.2'
   - type: ally
     target: kafka
-    since: '1.2'
+    since: '1.0'
   - type: rival
     target: jingliu
     since: '1.4'
@@ -724,6 +737,10 @@ entities:
   sources:
   - https://wiki.biligame.com/sr/刃
   - https://wiki.biligame.com/sr/千冶•刃
+  - https://honkai-star-rail.fandom.com/wiki/An_Invitation_Without_Proffer
+  - https://honkai-star-rail.fandom.com/wiki/Wood_Sprouts_Anew,_Fate_Tilts_Askew
+  - https://honkai-star-rail.fandom.com/wiki/Chaos_In_the_Deep
+  - https://honkai-star-rail.fandom.com/wiki/Stars_Spun,_Prescience_Sprung
 - id: sam
   type: character
   name: 萨姆
@@ -782,7 +799,7 @@ entities:
   aliases:
   - 命运的奴隶
   - 艾利欧先生
-  since: '1.2'
+  since: '1.0'
   summary: 被称为「命运的奴隶」的星核猎手核心人物，据说能预见未来，卡芙卡等人为抵达他预见的未来而行动。
   voice: 笃定神秘，谈未来时像在宣读结局
   facts:
@@ -791,17 +808,21 @@ entities:
   relations:
   - type: member_of
     target: stellaron-hunters
-    since: '1.2'
+    since: '1.0'
   - type: leads
     target: stellaron-hunters
-    since: '1.2'
+    since: '1.0'
   - type: ally
     target: kafka
-    since: '1.2'
+    since: '1.0'
   sources:
   - https://wiki.biligame.com/sr/星核猎手
   - https://wiki.biligame.com/sr/卡芙卡
   - https://honkai-star-rail.fandom.com/wiki/That_Which_Shall_Be
+  - https://honkai-star-rail.fandom.com/wiki/An_Invitation_Without_Proffer
+  - https://honkai-star-rail.fandom.com/wiki/Wood_Sprouts_Anew,_Fate_Tilts_Askew
+  - https://honkai-star-rail.fandom.com/wiki/Chaos_In_the_Deep
+  - https://honkai-star-rail.fandom.com/wiki/Stars_Spun,_Prescience_Sprung
 - id: jing-yuan
   type: character
   name: 景元
@@ -846,27 +867,31 @@ entities:
   - 符玄大人
   - 太卜
   - 太卜大人
-  since: '1.3'
+  since: '1.0'
   summary: 仙舟罗浮太卜司之首，来自仙舟「玉阙」，凭第三眼与穷观阵占算航路，自信耿直，坚信自己的决断便是「最优解」。
   voice: 自信直率，带评判与点拨，语气略显高傲
   relations:
   - type: member_of
     target: xianzhou-alliance
-    since: '1.3'
+    since: '1.0'
   - type: located_in
     target: xianzhou-luofu
-    since: '1.3'
+    since: '1.0'
   - type: follows
     target: path-preservation
     since: '1.3'
   - type: ally
     target: jing-yuan
-    since: '1.3'
+    since: '1.0'
   - type: member_of
     target: divination-commission
-    since: '1.3'
+    since: '1.0'
   sources:
   - https://wiki.biligame.com/sr/符玄
+  - https://honkai-star-rail.fandom.com/wiki/An_Invitation_Without_Proffer
+  - https://honkai-star-rail.fandom.com/wiki/Wood_Sprouts_Anew,_Fate_Tilts_Askew
+  - https://honkai-star-rail.fandom.com/wiki/Chaos_In_the_Deep
+  - https://honkai-star-rail.fandom.com/wiki/Stars_Spun,_Prescience_Sprung
 - id: yanqing
   type: character
   name: 彦卿

@@ -305,7 +305,7 @@ entities:
   summary: 记忆命途的星神，被视为记载一切遗忘之物、为宇宙重生做准备的存在，常以结晶化的人形出现。
   facts:
   - text: 资料称浮黎尚未真正飞升，祂存在于时间的尽头，由无漏净子等候选者承接。
-    since: '3.0'
+    since: '3.7'
   relations:
   - type: aeon_of
     target: path-remembrance
@@ -313,6 +313,12 @@ entities:
   sources:
   - https://honkai-star-rail.fandom.com/wiki/Fuli
   - https://honkai-star-rail.fandom.com/wiki/Pure_Children_of_Anāsrava
+  - https://honkai-star-rail.fandom.com/wiki/Memokeeper,_Backtrack_the_Destiny's_Current
+  - https://honkai-star-rail.fandom.com/wiki/Data_Bank/Change_History
+  - https://honkai-star-rail.fandom.com/wiki/Mother,_Parted_by_the_Turning_of_Seasons
+  - https://wiki.hoyolab.com/pc/hsr/entry/4056
+  - https://honkai-star-rail.fandom.com/wiki/Silver_Chariot,_Part_With_That_Humanity's_Epic
+  - https://honkai-star-rail.fandom.com/wiki/Loading_Screen/Change_History
 - id: path-elation
   type: path
   name: 欢愉

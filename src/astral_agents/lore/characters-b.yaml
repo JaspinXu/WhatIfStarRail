@@ -10,7 +10,9 @@ entities:
   voice: 措辞优雅温和，礼貌体贴，常用歌者式的鼓励口吻。
   summary: 出生于匹诺康尼的天环族歌者，闻名银河，举止从容优雅。受家族之邀回乡，在「谐乐大典」上献唱， 以歌声传递「共鸣」。
   facts:
-  - text: 她与星期日是兄妹，幼时遭遇灾难后被匹诺康尼家族成员歌斐木收养。
+  - text: 她是星期日的妹妹。
+    since: '2.0'
+  - text: 兄妹幼时因星核之灾成为孤儿，被家族的歌斐木收养。
     since: '2.2'
   - text: 她曾师从匹诺康尼的旧日明星卡什女士学习歌唱。
     since: '2.2'
@@ -28,7 +30,7 @@ entities:
     since: '2.2'
   - type: family
     target: sunday
-    since: '2.2'
+    since: '2.0'
   forms:
   - id: robin-summeretto
     name: 知更鸟·晴歌
@@ -38,6 +40,9 @@ entities:
   - https://hsr.hoyoverse.com/zh-cn/character
   - https://wiki.biligame.com/sr/知更鸟
   - https://wiki.biligame.com/sr/知更鸟/资料
+  - https://honkai-star-rail.fandom.com/wiki/The_Youths_Who_Chase_Dreams
+  - https://honkai-star-rail.fandom.com/wiki/Whodunit
+  - https://honkai-star-rail.fandom.com/wiki/Beauty_and_Destruction
 - id: sunday
   type: character
   name: 星期日
@@ -46,19 +51,23 @@ entities:
   - 星期日先生
   since: '2.0'
   voice: 沉稳克制，语气庄重带说教意味，信念感强，不轻易动摇。
-  summary: 匹诺康尼「家族」的核心人物，信奉「秩序」的理想，为这座梦境之城的运转奔走， 是知更鸟的兄长。举止端正，言语审慎。
+  summary: 匹诺康尼「家族」的核心人物，主持谐乐大典的筹办，为这座梦境之城的运转奔走，是知更鸟的兄长。举止端正，言语审慎。
   facts:
   - text: 他是知更鸟的兄长，兄妹幼时同被歌斐木收养。
     since: '2.2'
-  - text: 「秩序」的美梦破碎之后，他的命途为同谐，并与星穹列车同行。
+  - text: 他真正信奉的是已陨落的「秩序」，想借谐乐大典让众人永远沉入美梦，被列车组击败，事后被家族定为敌人。
+    since: '2.2'
+  - text: 他以临时乘客的身份登上星穹列车，继续寻找心中的乐园，命途为同谐。
     since: '2.7'
+  - text: 二相乐园危急之际，姬子以领航员的身份正式邀请他成为列车的无名客。
+    since: '4.5'
   relations:
   - type: member_of
     target: the-family
     since: '2.0'
   - type: member_of
     target: astral-express
-    since: '2.7'
+    since: '4.5'
   - type: located_in
     target: penacony
     since: '2.0'
@@ -67,51 +76,64 @@ entities:
     since: '2.7'
   - type: family
     target: robin
-    since: '2.2'
+    since: '2.0'
   sources:
   - https://wiki.biligame.com/sr/星期日
   - https://wiki.biligame.com/sr/知更鸟/资料
+  - https://honkai-star-rail.fandom.com/wiki/Seabiscuit
+  - https://honkai-star-rail.fandom.com/wiki/Beauty_and_Destruction
+  - https://honkai-star-rail.fandom.com/wiki/The_Sun_Also_Rises
+  - https://honkai-star-rail.fandom.com/wiki/A_New_Venture_on_the_Eighth_Dawn_(Trailblaze_Mission)
+  - https://honkai-star-rail.fandom.com/wiki/Why_Hasn%27t_Everything_Already_Disappeared%3F
+  - https://honkai-star-rail.fandom.com/wiki/Sunday
 - id: acheron
   type: character
   name: 黄泉
   en: Acheron
   aliases:
-  - 忘川守
+  - 雷电忘川守芽衣
   since: '2.0'
   voice: 寡言冷淡，句子很短，偶尔带一点哀伤的诗意。
   summary: 独自漂泊银河的旅人，自称「巡海游侠」，真名不明，腰悬一柄长刀。话极少，来历神秘，她出现的地方往往牵动某些宿命。
   facts:
-  - text: 资料页登记其全名/本名含「雷电芽衣」，另有「忘川守」称号。
-    since: '2.3'
-  - text: 她属于自灭者一类的存在，命途为虚无。
-    since: '2.3'
+  - text: 她的真实身份是「虚无」的令使，也是一名自灭者。
+    since: '2.1'
+  - text: 她的本名是雷电忘川守芽衣。
+    since: '2.2'
+  - text: 她并非巡海游侠，借用这个名号是为引出真正的游侠，归还故人铁尔南的遗物。
+    since: '2.2'
   relations:
-  - type: member_of
-    target: galaxy-rangers
-    since: '2.0'
   - type: follows
     target: path-nihility
     since: '2.1'
   sources:
   - https://wiki.biligame.com/sr/黄泉
+  - https://honkai-star-rail.fandom.com/wiki/Bullet_%26_Brain
+  - https://honkai-star-rail.fandom.com/wiki/Acheron
+  - https://honkai-star-rail.fandom.com/wiki/Galaxy_Rangers
+  - https://honkai-star-rail.fandom.com/wiki/And_on_the_Eighth_Day
+  - https://honkai-star-rail.fandom.com/wiki/Acheron/Story
+  - https://honkai-star-rail.fandom.com/wiki/A_Walk_Among_the_Tombstones
 - id: aventurine
   type: character
   name: 砂金
   en: Aventurine
   aliases:
   - 砂金先生
-  since: '2.0'
+  since: '1.4'
   voice: 轻佻戏谑，赌徒口吻，爱用赌局与筹码打比方，笑里藏真心。
   summary: 星际和平公司的高层，隶属「战略投资部」，是「石心十人」之一，嗜好冒险下注。总是笑脸迎人，心思却让人摸不透。
   facts:
-  - text: 在「石心十人」里，他对应的基石是砂金石。
+  - text: 在「石心十人」里，他对应的基石是「诡弈砂金」。
+    since: '2.1'
+  - text: 本名卡卡瓦夏，茨冈尼亚的埃维金人，族人遭屠杀后只剩他一人；曾沦为奴隶，靠赌命换来进公司的机会。
     since: '2.1'
   - text: 升到 P46 后去千星城休假，暗中仍带着任务；「砂金·戏浪」是他这时的形态，行于欢愉命途。
     since: '4.5'
   relations:
   - type: member_of
     target: interastral-peace-corporation
-    since: '2.0'
+    since: '1.4'
   - type: follows
     target: path-preservation
     since: '2.1'
@@ -126,6 +148,11 @@ entities:
   sources:
   - https://hsr.hoyoverse.com/zh-cn/character
   - https://wiki.biligame.com/sr/砂金
+  - https://honkai-star-rail.fandom.com/wiki/Double_Indemnity
+  - https://honkai-star-rail.fandom.com/wiki/All_the_Sad_Tales
+  - https://honkai-star-rail.fandom.com/wiki/Heaven_is_a_Place_on_Earth
+  - https://honkai-star-rail.fandom.com/wiki/Aventurine
+  - https://honkai-star-rail.fandom.com/wiki/Future_Market_(II)
 - id: gallagher
   type: character
   name: 加拉赫
@@ -134,6 +161,11 @@ entities:
   since: '2.0'
   voice: 礼貌克制，爱自嘲打趣，聊起往事就岔开话题。
   summary: 匹诺康尼猎犬家系出身的治安官，招待来客礼数周到，心里却留着一分提防。他背后似有不少过往，但从不自己开口。
+  facts:
+  - text: 星期日查出，他的样貌与身份是用五十二名家族成员的特征拼成的，还和忆域迷因「死亡」有牵连。
+    since: '2.1'
+  - text: 他其实是信奉「神秘」的虚构史学家，替已故的钟表匠对抗家族；使命完成后便悄然消失。
+    since: '2.2'
   relations:
   - type: member_of
     target: the-family
@@ -146,6 +178,9 @@ entities:
     since: '2.1'
   sources:
   - https://wiki.biligame.com/sr/加拉赫
+  - https://honkai-star-rail.fandom.com/wiki/A_Walk_Among_the_Tombstones
+  - https://honkai-star-rail.fandom.com/wiki/The_Public_Enemy
+  - https://honkai-star-rail.fandom.com/wiki/Gallagher/Story
 - id: misha
   type: character
   name: 米沙
@@ -156,7 +191,7 @@ entities:
   summary: 在匹诺康尼酒店当侍应门童的小男孩，乖巧懂事，十分向往无名客，盼着哪天自己也能出发旅行。
   facts:
   - text: 米沙是「钟表匠」米哈伊尔在梦中的迷因形象。
-    since: '2.3'
+    since: '2.2'
   relations:
   - type: located_in
     target: penacony
@@ -167,22 +202,24 @@ entities:
   sources:
   - https://wiki.biligame.com/sr/米沙
   - https://wiki.biligame.com/sr/米哈伊尔
+  - https://honkai-star-rail.fandom.com/wiki/Then_Wake_to_Weep
+  - https://honkai-star-rail.fandom.com/wiki/Misha
 - id: mikhail
   type: character
   name: 米哈伊尔
   en: Mikhail
   aliases:
-  - 「钟表匠」
-  - 钟表匠
   - 拉格沃克•夏尔•米哈伊尔
-  since: '2.1'
+  since: '2.0'
   voice: 平和朴实，像寡言的老匠人，话不多但踏实。
-  summary: 常驻匹诺康尼流梦礁的「钟表匠」，被人们视为梦境的修理匠， 在这座梦境之城里默默守着自己的位置。
+  summary: 在匹诺康尼的梦境里被反复呼唤的名字，来历不明。
   facts:
-  - text: 资料登记他是前星穹列车的机修工，所属派系为开拓。
-    since: '2.3'
+  - text: 他就是「钟表匠」，曾与家族合力把边陲监狱建成梦境之星，后来反目，被家族视为叛徒。
+    since: '2.1'
+  - text: 他是无名客，当过星穹列车的机修工，后来留在匹诺康尼；早已离世，长眠于流梦礁。
+    since: '2.2'
   - text: 米沙是他在梦中的迷因形象。
-    since: '2.3'
+    since: '2.2'
   - text: 另一片银河的米哈伊尔以忆质分身向开拓者求援，是与匹诺康尼的他不同的来客
     since: '4.8'
   relations:
@@ -193,6 +230,37 @@ entities:
   - https://wiki.biligame.com/sr/米哈伊尔
   - https://wiki.biligame.com/sr/来自胶卷的旅客
   - https://honkai-star-rail.fandom.com/wiki/Traveler_from_the_Film_Reel
+  - https://honkai-star-rail.fandom.com/wiki/The_Youths_Who_Chase_Dreams
+  - https://honkai-star-rail.fandom.com/wiki/Through_a_Glass_Darkly
+  - https://honkai-star-rail.fandom.com/wiki/Why_Do_the_Heathen_Rage%3F
+  - https://honkai-star-rail.fandom.com/wiki/The_Public_Enemy
+  - https://honkai-star-rail.fandom.com/wiki/Then_Wake_to_Weep
+  - https://honkai-star-rail.fandom.com/wiki/The_Watchmaker
+  - https://honkai-star-rail.fandom.com/wiki/Small_Town_Grotesque
+- id: the-watchmaker
+  type: character
+  name: 钟表匠
+  en: The Watchmaker
+  aliases: []
+  since: '2.0'
+  summary: 匹诺康尼家喻户晓的传奇，被称作匹诺康尼之父。各方收到的邀请函都让人去找他的遗产，可他是谁、是否真有其人，众说纷纭。
+  facts:
+  - text: 他的真名是米哈伊尔
+    since: '2.1'
+  - text: 他早已离世，长眠于流梦礁
+    since: '2.2'
+  relations:
+  - type: located_in
+    target: penacony
+    since: '2.0'
+  sources:
+  - https://honkai-star-rail.fandom.com/wiki/The_Youths_Who_Chase_Dreams
+  - https://honkai-star-rail.fandom.com/wiki/Through_a_Glass_Darkly
+  - https://honkai-star-rail.fandom.com/wiki/Why_Do_the_Heathen_Rage%3F
+  - https://honkai-star-rail.fandom.com/wiki/The_Public_Enemy
+  - https://honkai-star-rail.fandom.com/wiki/Then_Wake_to_Weep
+  - https://honkai-star-rail.fandom.com/wiki/The_Watchmaker
+  - https://honkai-star-rail.fandom.com/wiki/Small_Town_Grotesque
 - id: black-swan
   type: character
   name: 黑天鹅
@@ -247,7 +315,7 @@ entities:
 - id: umbrella
   type: character
   name: 暗布雷拉
-  en: Umbrella
+  en: Umbralle
   aliases: []
   since: '4.0'
   voice: 油嘴滑舌的律师腔，爱拿自己没有头自嘲。
@@ -258,6 +326,7 @@ entities:
     since: '4.0'
   sources:
   - https://wiki.biligame.com/sr/暗布雷拉
+  - https://honkai-star-rail.fandom.com/wiki/Umbralle
 - id: topaz
   type: character
   name: 托帕
@@ -281,18 +350,20 @@ entities:
   name: 翡翠
   en: Jade
   aliases: []
-  since: '2.3'
+  since: '2.1'
   voice: 优雅从容，语气温柔却冷静，字里行间带着盘算。
   summary: 供职星际和平公司战略投资部，位列高级干部与「石心十人」，对应基石「典贷翡翠」。她是气质冷艳的放贷人，擅长看透人心，爱好是「慈玉典押」。
   relations:
   - type: member_of
     target: interastral-peace-corporation
-    since: '2.3'
+    since: '2.1'
   - type: follows
     target: path-erudition
-    since: '2.3'
+    since: '2.1'
   sources:
   - https://wiki.biligame.com/sr/翡翠
+  - https://honkai-star-rail.fandom.com/wiki/All_the_Sad_Tales
+  - https://honkai-star-rail.fandom.com/wiki/A_Walk_Among_the_Tombstones
 - id: pearl
   type: character
   name: 真珠
@@ -823,25 +894,47 @@ entities:
 - id: yapoli
   type: character
   name: 亚婆离
+  en: Yabuli
   aliases: []
-  since: '4.6'
-  summary: 星际和平公司技术研发部的主管，暗地里操控着博识学会。舍弃了人类身躯，把意识装进巨大的树状脑，执意要窥破古兽的秘密。
+  since: '1.0'
+  summary: 星际和平公司技术研发部的主管，懂科研也会做生意，和博识学会的庸众院来往密切，外界对此猜测不断。
   facts:
-  - text: 追求超越人类的力量反招其祸，被贪饕同化，蜕变成怪物后被击败
+  - text: 实际掌控着博识学会；与奥斯瓦尔多一起力主把贪饕兽蜕改造成对付毁灭的武器
+    since: '4.5'
+  - text: 早已舍弃肉身，意识装在巨大的树状脑里，整座生研院都是她的身体，一心窥探古兽的秘密
+    since: '4.6'
+  - text: 脑中被灌入过量古兽源质，遭贪饕同化后失控成怪物，最后被朽叶吞噬而死
     since: '4.6'
   relations:
   - type: member_of
     target: interastral-peace-corporation
-    since: '4.6'
+    since: '1.0'
   sources:
   - https://wiki.biligame.com/sr/亚婆离
+  - https://honkai-star-rail.fandom.com/wiki/Mundane_Troubles
+  - https://honkai-star-rail.fandom.com/zh/wiki/星际和平公司
+  - https://honkai-star-rail.fandom.com/wiki/Data_Bank/Factions
+  - https://honkai-star-rail.fandom.com/wiki/Seat_of_Divine_Foresight
+  - https://honkai-star-rail.fandom.com/wiki/Regarding_the_Pain_of_Others
+  - https://honkai-star-rail.fandom.com/wiki/Blood_of_the_Fallen_God:_Yabuli
+  - https://honkai-star-rail.fandom.com/wiki/Brain_in_a_Vat
+  - https://honkai-star-rail.fandom.com/wiki/Artificial_Paradise_%26_Fabricated_Hell
+  - https://honkai-star-rail.fandom.com/wiki/Yabuli
+  - https://honkai-star-rail.fandom.com/wiki/Parlor_Car
 - id: saber
   type: character
   name: Saber
   en: Saber
-  aliases: []
+  aliases:
+  - 阿尔托莉雅·潘德拉贡
+  - 阿尔托莉雅
   since: '3.4'
-  summary: 联动角色，来自《Fate》系列。少女模样的骑士之王，被一场特别的「圣杯战争」召唤而来，奉持剑守护御主为己任，心里还压着未了的愿望。
+  summary: 联动角色，来自《Fate》系列。少女模样的骑士之王，被一场特别的「圣杯战争」召唤而来，以持剑守护御主为己任，心里还压着未了的愿望。
+  facts:
+  - text: 在匹诺康尼的圣杯战争里是开拓者的从者，称开拓者为御主；自报真名阿尔托莉雅·潘德拉贡，曾是卡美洛的骑士王
+    since: '3.4'
+  - text: 在二相乐园再次应召，这回的御主是白厄，后来与开拓者并肩对抗伊什塔尔
+    since: '4.4'
   relations:
   - type: follows
     target: path-destruction
@@ -849,8 +942,15 @@ entities:
   - type: rival
     target: gilgamesh
     since: '4.4'
+  - type: ally
+    target: trailblazer
+    since: '3.4'
   sources:
   - https://hsr.hoyoverse.com/zh-cn/character
+  - https://honkai-star-rail.fandom.com/wiki/Fate/Night_in_Dreamland
+  - https://honkai-star-rail.fandom.com/wiki/Long,_Fated_Night
+  - https://honkai-star-rail.fandom.com/wiki/After_Daybreak
+  - https://honkai-star-rail.fandom.com/wiki/Saber/Voice-Overs/Chinese
 - id: archer
   type: character
   name: Archer
@@ -876,13 +976,24 @@ entities:
   - 凛
   since: '4.4'
   summary: 联动角色，来自《Fate》系列。出身冬木市魔术世家的当家，年纪轻轻就在「时钟塔」求学，为了交实习课题在各个世界之间跑，擅用宝石魔术。
+  facts:
+  - text: 困在二相乐园时拿走开拓者的圣杯，用愿力把开拓者召唤成自己的从者，联手击败伊什塔尔
+    since: '4.4'
+  - text: 带着这场圣杯战争的报告回到时钟塔，实习课题通过
+    since: '4.4'
   relations:
   - type: follows
     target: path-erudition
     since: '4.4'
+  - type: ally
+    target: trailblazer
+    since: '4.4'
   sources:
   - https://hsr.hoyoverse.com/zh-cn/character
   - https://wiki.biligame.com/sr/远坂凛
+  - https://honkai-star-rail.fandom.com/wiki/The_Opening_Battle
+  - https://honkai-star-rail.fandom.com/wiki/Rin_Tohsaka/Story
+  - https://honkai-star-rail.fandom.com/wiki/Rin_Tohsaka/Voice-Overs/Chinese
 - id: gilgamesh
   type: character
   name: 吉尔伽美什

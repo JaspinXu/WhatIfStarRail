@@ -37,7 +37,7 @@ def test_companion_create_whatif_continue_chat(tmp_path, monkeypatch):
     assert fork["parent"] == root and fork["content"].startswith("如果：列车提前十分钟关门")
     assert fork["title"].startswith("如果")  # offline sketch still carries a title line
     assert app.selectbox(key="story_selected").value == fork["id"]
-    next(b for b in app.button if b.label == "自然演进一轮").click().run()
+    next(b for b in app.button if b.label == "续写下一幕").click().run()
     assert not app.exception
     assert len(app.selectbox(key="story_selected").options) == 3
     view(app, "✧ 跨屏对话")

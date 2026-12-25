@@ -14,8 +14,8 @@ import time
 import urllib.request
 from pathlib import Path
 
-from astral_agents.companion import answer_text, clean_reply, request_extras
-from astral_agents.env import PROJECT_ROOT
+from astral_agents.companion import _when_free, answer_text, clean_reply, request_extras
+from astral_agents.env import PROJECT_ROOT, remember
 
 # Services a player in China can sign up for and reach directly, plus a free local one.
 # Model names change with every release, so the list comes from the service and ``prefer``
@@ -42,7 +42,8 @@ PROVIDERS = {
 }
 # Not for conversation: embeddings, speech, pictures and the like.
 _NOT_CHAT = ("embed", "rerank", "tts", "asr", "whisper", "speech", "audio", "realtime", "image", "wanx",
-             "ocr", "-vl", "omni", "moderation", "transcri", "paraformer", "cosyvoice", "sambert")
+             "ocr", "-vl", "omni", "moderation", "transcri", "paraformer", "cosyvoice", "sambert",
+             "bge", "flux", "kolors", "dall-e", "stable-diffusion", "wan2", "sora", "veo")
 LOCAL_KEY = "ollama"  # Ollama ignores the key, the SDK still wants one
 
 
@@ -90,7 +91,7 @@ def _client(base_url: str, key: str, timeout: float = 20.0, connect: float = 10.
     try:
         import openai
     except ImportError as exc:
-        raise ValueError('未安装模型 SDK，请运行 pip install -e ".[llm]"。') from exc
+        raise ValueError("缺少连接模型的组件：重新运行一次安装命令就能补上，故事不会丢。") from exc
     timeout_cls = getattr(openai, "Timeout", None)
     bound = timeout_cls(timeout, connect=min(connect, timeout)) if timeout_cls is not None else timeout
     return openai.OpenAI(api_key=key or LOCAL_KEY, base_url=base_url or None, timeout=bound, max_retries=0)
@@ -129,8 +130,8 @@ def try_model(provider: str, key: str, model: str, base_url: str = "") -> tuple[
         if not base and hasattr(client, "responses"):  # api.openai.com speaks the Responses API
             raw = client.responses.create(model=model, input="只回复：连接成功", max_output_tokens=400).output_text
         else:
-            response = client.chat.completions.create(
-                model=model, max_tokens=400,
+            response = _when_free(
+                client.chat.completions.create, model=model, max_tokens=400,
                 messages=[{"role": "user", "content": "只回复：连接成功"}], **request_extras(base, model))
             raw = answer_text(response)
     return clean_reply(raw or "")[:40], round((time.perf_counter() - started) * 1000)
@@ -146,6 +147,8 @@ def connect(store, provider: str, key: str, model: str = "", base_url: str = "",
     """Check the key, pick a model if none is given, get one reply, then save. Returns
     (model, reply, milliseconds). Nothing is saved unless the model answered."""
     preset = PROVIDERS.get(provider, PROVIDERS["custom"])
+    if not endpoint(provider, base_url):  # the SDK would send the key to the service in use now
+        raise ValueError("先填接口地址，例如 https://api.example.com/v1。")
     key = LOCAL_KEY if preset.get("local") else key.strip()
     if not key and provider != "custom" and not saved_key(provider, base_url):
         raise ValueError("先粘贴这个服务的密钥。")
@@ -155,6 +158,7 @@ def connect(store, provider: str, key: str, model: str = "", base_url: str = "",
             raise ValueError("接口地址换了，请粘贴这个服务自己的密钥（不用密钥的服务随便填一个）。")
     model = model.strip() or find_models(provider, key, base_url)[1]
     reply, latency = try_model(provider, key, model, base_url)
+    key = key or LOCAL_KEY  # it answered without one: with no key at all the panel counts as not connected
     save_env({"OPENAI_API_KEY": key, "OPENAI_BASE_URL": endpoint(provider, base_url), "ASTRAL_OPENAI_MODEL": model},
              env_path)
     store.save_setting("model", model)
@@ -196,9 +200,5 @@ def save_env(values: dict[str, str], path: Path | None = None) -> Path:
         if temp_path is not None:
             temp_path.unlink(missing_ok=True)
         raise
-    for name, value in values.items():
-        if value:
-            os.environ[name] = value
-        else:
-            os.environ.pop(name, None)
+    remember(values)
     return path
