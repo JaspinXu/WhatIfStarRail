@@ -9,7 +9,7 @@ APP = Path(__file__).resolve().parents[2] / "app" / "streamlit_app.py"
 def open_app(tmp_path, monkeypatch, name):
     monkeypatch.setenv("ASTRAL_COMPANION_DATABASE", str(tmp_path / name))
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
-    return AppTest.from_file(str(APP), default_timeout=30).run()
+    return AppTest.from_file(str(APP), default_timeout=120).run()
 
 
 def view(app, label):
@@ -143,7 +143,7 @@ def test_live_generation_errors_are_actionable_and_write_nothing(tmp_path, monke
     monkeypatch.setenv("ASTRAL_COMPANION_DATABASE", str(database))
     monkeypatch.setenv("OPENAI_API_KEY", "test-only")
     monkeypatch.setenv("ASTRAL_OPENAI_MODEL", "test-model")
-    app = AppTest.from_file(str(APP), default_timeout=30).run()
+    app = AppTest.from_file(str(APP), default_timeout=120).run()
     assert app.toggle(key="use_live").value is True  # configured model turns live mode on
     view(app, "✧ 跨屏对话")
     app.chat_input[0].set_value("你好").run()

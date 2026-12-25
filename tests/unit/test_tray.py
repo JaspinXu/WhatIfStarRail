@@ -1,5 +1,7 @@
 import ctypes
+import os
 import sys
+import time
 
 import pytest
 
@@ -130,6 +132,8 @@ def test_tray_reads_configured_game_processes_and_handles_autostart_oserror(tmp_
         assert helper._game_processes() == ["StarRail.exe", "云·星穹铁道.exe"]
     assert not opened
     StoryStore(db).save_setting("capture_profile", CaptureProfile(game_process="Other.exe").model_dump())
+    later = time.time() + 1  # both writes can fall into one tick of Windows' file times (some 15 ms)
+    os.utime(db, (later, later))
     assert helper._game_processes() == ["Other.exe"] and len(opened) == 1
 
     monkeypatch.setattr(tray, "autostart_enabled", lambda: False)
