@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<!-- The website: https://jaspinxu.github.io/WhatIfStarRail/ . scripts/website.py puts the panel's own page into panel/. -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>星铁如果说：边玩星穹铁道，边和这一幕里的人说话</title>
+<meta name="description" content="《崩坏：星穹铁道》的同人伴游，免费、开源。剧情放到哪一句，就能和这一幕里的人物聊到哪一句；写一句「如果」，故事就多一条路。先在网页上试玩，再装到 Windows 电脑上。">
+<link rel="canonical" href="https://jaspinxu.github.io/WhatIfStarRail/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="星铁如果说">
+<meta property="og:description" content="边玩《崩坏：星穹铁道》，边和这一幕里的人物说话；或者写一句「如果」，看看故事会拐去哪里。网页上就能试玩。">
+<meta property="og:url" content="https://jaspinxu.github.io/WhatIfStarRail/">
+<meta property="og:image" content="https://jaspinxu.github.io/WhatIfStarRail/img/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#150c26">
+<link rel="icon" href="img/icon.ico" sizes="any">
+<link rel="stylesheet" href="site.css">
+<script src="panel/sample.js" defer></script>
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#real">跳过试玩</a>
+<main>
+
+<!-- The scene plays the game's part: its line is the panel's current line, and a click on it plays on. -->
+<section id="stage" class="stage" aria-label="可以玩的示例剧情：一封没有署名的信">
+  <div id="scenes" class="scenes" aria-hidden="true">
+    <img class="on" src="img/scene-1.webp" srcset="img/scene-1-s.webp 1280w, img/scene-1.webp 2560w" sizes="(max-width: 899px) 200vw, 100vw" alt="" fetchpriority="high">
+  </div>
+  <div class="side">
+    <header>
+      <h1><img src="img/logo.webp" alt="星铁如果说" width="1000" height="333"></h1>
+      <p class="ask">如果你能在那一刻开口，故事会不会不一样？</p>
+      <p>边玩《崩坏：星穹铁道》，边和这一幕里的人物说话；或者写一句「如果」，看看故事会拐去哪里。</p>
+      <p class="wide">左边就是它的面板，点里面的一句试试。</p>
+      <p class="go"><a class="main" href="#install">装到电脑上</a> <a href="https://github.com/JaspinXu/WhatIfStarRail">在 GitHub 上看代码</a></p>
+    </header>
+    <div class="talk">
+      <button id="sticker" class="sticker" type="button" aria-label="展开面板" disabled><img data-pose="-perch" src="panel/elio-perch.webp" alt="" width="246" height="324"></button>
+      <button id="line" class="line" type="button" aria-describedby="how">
+        <span id="who" class="who">三月七</span>
+        <span class="rule"></span>
+        <span id="said" class="said" aria-live="polite">咦？我的座位上怎么多了一封信……封得好好的，可是没写是谁寄的。</span>
+      </button>
+      <p id="how" class="how">点画面，剧情往下走</p>
+    </div>
+  </div>
+  <iframe id="panel" class="panel" title="悬浮助手的面板，可以直接试用"></iframe>
+</section>
+
+<section id="real" class="part">
+  <h2>在游戏里，它趴在名字下面那条线上</h2>
+  <p>剧情放到哪一句，面板上就是哪一句。点谁，就和谁说；往前玩几句，它自己收起来。</p>
+  <figure class="real">
+    <img src="img/overlay.webp" width="1600" height="900" loading="lazy" alt="真实的游戏画面，两帧：列车上三月七正在说话，黑猫艾利欧趴在她名字下面那条细线的左端；点一下之后，左侧浮出深色的面板，顶部是三月七的立绘和同一句台词，下面问她「她住得远的话，你敢去敲门吗？」，她回答「敢啊，这有什么不敢的！」">
+    <figcaption>真实的游戏画面。点一下艾利欧，面板从左边展开。</figcaption>
+  </figure>
+</section>
+
+<section id="whatif" class="part">
+  <h2>写一句「如果」，故事就多一条路</h2>
+  <p>原来的剧情一个字也不会变。每一句「如果」都存成一条新的分支，读完还能和分支里的人接着聊。</p>
+  <!-- Every quote here is taken from the example (panel/sample.js), word for word: tests/unit/test_site.py. -->
+  <div class="fork">
+    <div class="before" data-from="s4">
+      <p><b>三月七</b>信封背面有字！「请在列车到站之前读完」——离到站只剩十分钟了！</p>
+    </div>
+    <!-- The track of the title's lettering: each is drawn as its rails, the ground between them, and the ties. -->
+    <svg class="rails" viewBox="0 0 100 300" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="branch" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="100" y2="0"><stop offset=".12" stop-color="#c99a3e"/><stop offset=".45" stop-color="#ff3d8b"/><stop offset="1" stop-color="#7b5cff"/></linearGradient>
+        <path id="track-3" fill="none" vector-effect="non-scaling-stroke" d="M0 50C62 50 38 250 100 250"/>
+        <path id="track-2" fill="none" vector-effect="non-scaling-stroke" d="M0 50C58 50 42 150 100 150"/>
+        <path id="track-1" fill="none" vector-effect="non-scaling-stroke" d="M0 50H100"/>
+      </defs>
+      <g class="branch"><use href="#track-3"/><use href="#track-3"/><use href="#track-3"/></g>
+      <g class="branch"><use href="#track-2"/><use href="#track-2"/><use href="#track-2"/></g>
+      <g><use href="#track-1"/><use href="#track-1"/><use href="#track-1"/></g>
+    </svg>
+    <ol class="ways">
+      <li class="played" data-from="s6">
+        <h3>你说：「先拆开看看。」</h3>
+        <p><b>三月七</b>里面只有一张白纸，还有一张车票……终点站的名字被划掉了。</p>
+      </li>
+      <li data-from="s5-1">
+        <h3>如果交给瓦尔特检查</h3>
+        <p>“表面没有异常反应，但算不上确认。它的火漆比普通的更凉，温度不随车厢变化。可能是材质，也可能是别的。”他顿了顿，“我不能保证拆开后它只是一封信。”</p>
+      </li>
+      <li data-from="s5-2">
+        <h3>如果放回原处，等主人来取</h3>
+        <p>车厢连接处传来一阵很轻的脚步声，随后停住，没有再靠近，也没有离开。三月七抬起下巴朝那个方向示意，压低声音：“那边有人。要过去看看，还是继续坐着等？”</p>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<section id="quiet" class="part">
+  <h2><img data-pose="-perch" src="panel/elio-perch.webp" alt="" width="246" height="324" loading="lazy">你玩你的，它在边上待着</h2>
+  <p>面板开着，键盘和声音也归游戏；只有点进输入框打字的那一会儿归它，发出去就还回去。人物只知道你看过的剧情，不会剧透。</p>
+  <div class="poses">
+    <p>看它的样子，就知道现在怎么样：</p>
+    <ul id="poses">
+      <li><img data-pose="" src="panel/elio.webp" alt="" width="246" height="324" loading="lazy">正在记录</li>
+      <li><img data-pose="-waiting" src="panel/elio-waiting.webp" alt="" width="246" height="324" loading="lazy">在等游戏</li>
+      <li><img data-pose="-asleep" src="panel/elio-asleep.webp" alt="" width="246" height="324" loading="lazy">暂停了</li>
+      <li><img data-pose="-writing" src="panel/elio-writing.webp" alt="" width="246" height="324" loading="lazy">在写回复</li>
+      <li><img data-pose="-ready" src="panel/elio-ready.webp" alt="" width="246" height="324" loading="lazy">有新消息</li>
+      <li><img data-pose="-error" src="panel/elio-error.webp" alt="" width="246" height="324" loading="lazy">出错了</li>
+    </ul>
+    <button id="swap" class="quiet-button" type="button">换成三月七</button>
+  </div>
+</section>
+
+<section id="ask" class="part">
+  <h2>装之前，你可能想问</h2>
+  <div class="answers">
+    <details open>
+      <summary>会不会被封号？</summary>
+      <p>它只看屏幕上已经显示的画面，认出字幕；不碰游戏的文件和内存，也不替你按任何键。不过它是玩家做的工具，没有得到官方认可，用不用由你判断。</p>
+    </details>
+    <details>
+      <summary>要花钱吗？</summary>
+      <p>程序免费，代码公开。人物的回答由 AI 模型来写，费用直接付给你选的那家服务：DeepSeek 聊一句不到一分钱，智谱有免费的模型，本机的 Ollama 不花钱。</p>
+    </details>
+    <details>
+      <summary>我的剧情会传到哪里？</summary>
+      <p>截图只在你电脑的内存里认字，不保存，也不上传。和人物说话时，这段剧情的文字会发给你选的 AI 服务；故事本身存在你自己的电脑上。</p>
+    </details>
+    <details>
+      <summary>现在没在玩游戏，能用吗？</summary>
+      <p>能。它带着一个工作室，里面有几张原创的开局卡，选一张就能往下写，也可以自己建一个。</p>
+    </details>
+    <details>
+      <summary>手机和 Mac 能装吗？</summary>
+      <p>装不了，目前只有 Windows 版（64 位的 Windows 10 或 11）。</p>
+    </details>
+  </div>
+</section>
+
+<!-- The train of the example has arrived: the same scene, a stop later. -->
+<section id="install" class="install">
+  <img class="arrived" src="img/scene-3.webp" srcset="img/scene-3-s.webp 1280w, img/scene-3.webp 2560w" sizes="(max-width: 899px) 200vw, 100vw" alt="" loading="lazy">
+  <div class="steps">
+    <h2>三步上车</h2>
+    <p class="phone">用手机看到这里？<button id="send" class="quiet-button" type="button">把这一页发到电脑上</button></p>
+    <ol>
+      <li>
+        <h3>打开 PowerShell，粘贴这一行，回车</h3>
+        <div class="command">
+          <code id="command">irm https://raw.githubusercontent.com/<wbr>JaspinXu/<wbr>WhatIfStarRail/<wbr>main/<wbr>install.ps1 | iex</code>
+          <button class="copy main" type="button" commandfor="command" command="--copy">复制</button>
+        </div>
+        <p>按 <kbd>Win</kbd> 键，输入 powershell，回车，就打开了。不需要管理员权限，也不用先装 Python；装好约占 700 MB。</p>
+        <details>
+          <summary>打不开 GitHub？换这一行</summary>
+          <div class="command">
+            <code id="command-cn">iex ([Text.Encoding]::UTF8.GetString((iwr https://cdn.jsdelivr.net/gh/JaspinXu/WhatIfStarRail@main/install.ps1 -UseBasicParsing).RawContentStream.ToArray()))</code>
+            <button class="copy quiet-button" type="button" commandfor="command-cn" command="--copy">复制</button>
+          </div>
+        </details>
+      </li>
+      <li>
+        <h3>接上 AI 模型</h3>
+        <p>装完面板会自己打开。选一家服务，贴上密钥；还没有密钥，面板里有申请的入口。</p>
+      </li>
+      <li>
+        <h3>打开《崩坏：星穹铁道》</h3>
+        <p>艾利欧会自己出现，找到字幕，开始记录。以后直接开游戏就行，它跟着游戏来，也跟着游戏走。</p>
+      </li>
+    </ol>
+    <p>不想要了：开始菜单里有「卸载星铁如果说」，故事会移到回收站。</p>
+    <p id="status" role="status"></p>
+  </div>
+</section>
+</main>
+
+<footer>
+  <p>非官方、非商业的同人项目，与 HoYoverse 没有隶属或背书关系。《崩坏：星穹铁道》及其人物、世界观归相应权利人所有。这一页的示例剧情是为本项目写的，人物的回答由 AI 模型生成，都不是官方剧情。</p>
+  <p>人物头像和立绘来自官方角色页的公开资源，那张游戏画面是作者自己玩的时候录的，仅作非商业展示；列车上的插画为本项目绘制。</p>
+  <p class="links"><a href="https://github.com/JaspinXu/WhatIfStarRail">GitHub</a> <a href="https://github.com/JaspinXu/WhatIfStarRail/blob/main/docs/companion.zh-CN.md">使用指南</a> <a href="https://github.com/JaspinXu/WhatIfStarRail/blob/main/docs/changelog.zh-CN.md">版本记录</a> <a href="https://github.com/JaspinXu/WhatIfStarRail/blob/main/app/assets/README.md">素材来源</a> <a href="https://github.com/JaspinXu/WhatIfStarRail/issues">反馈问题</a></p>
+</footer>
+</body>
+</html>

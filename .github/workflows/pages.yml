@@ -1,0 +1,44 @@
+name: Site
+
+# The product page on GitHub Pages: https://jaspinxu.github.io/WhatIfStarRail/
+# scripts/website.py puts it together from site/ and the overlay's own page, so a change to the panel is a new site too.
+on:
+  push:
+    branches: [main]
+    paths: ['site/**', 'src/astral_agents/overlay_ui/**', 'docs/assets/readme/overlay.webp', 'app/assets/ui/icon.ico', 'scripts/website.py', '.github/workflows/pages.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: python scripts/website.py _site
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+  # Its own job: straight after the upload, GitHub may not list the artifact yet.
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
