@@ -38,7 +38,6 @@
 </button>
 
 <main id="panel" class="panel" aria-label="悬浮助手">
-  <div id="art" class="panel-art" aria-hidden="true"></div>
   <header class="bar pywebview-drag-region">
     <button id="capture" class="capture" type="button" data-state="stopped">
       <i aria-hidden="true"></i><span id="capture-text">没在记录</span>
@@ -117,7 +116,10 @@
     </div>
     <p class="note">非官方同人推演，只用这条分支里已经发生的剧情</p>
   </form>
-  <div id="grip" class="grip" title="拖动调整大小" aria-hidden="true"></div>
+  <!-- The window has no frame of its own: its right edge, its lower edge and the corner between them size it. -->
+  <i class="edge" data-edge="x" aria-hidden="true"></i>
+  <i class="edge" data-edge="y" aria-hidden="true"></i>
+  <i id="grip" class="edge" data-edge="xy" title="拖动调整大小" aria-hidden="true"></i>
 </main>
 <script src="app.js"></script>
 </body>

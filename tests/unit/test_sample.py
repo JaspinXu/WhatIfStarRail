@@ -41,7 +41,7 @@ def test_everyone_asked_is_there_and_has_a_face():
     data = shipped()
     assert data["order"] == [f"s{n}" for n in range(1, 9)]
     for key, node in data["nodes"].items():
-        for picture in (p for face in node["faces"].values() for p in (face["avatar"], face.get("art")) if p):
+        for picture in (face["avatar"] for face in node["faces"].values() if face["avatar"]):
             assert (UI_DIR / picture).is_file(), picture
         for who, items in data["asks"][key].items():
             assert who == "大家" or who in node["cast"], f"{who} is not in the scene at {key}"

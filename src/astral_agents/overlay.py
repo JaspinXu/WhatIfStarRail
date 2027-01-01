@@ -88,7 +88,7 @@ SCREEN_LIMIT = 2000
 STUDIO_PORT = 8501
 UI_DIR = Path(__file__).with_name("overlay_ui")
 AVATARS = UI_DIR / "avatars"
-ART = UI_DIR / "art"  # <lore id>.webp, refreshed by scripts/avatars.py
+ART = UI_DIR / "art"  # <lore id>.webp, the studio's portraits; refreshed by scripts/avatars.py
 STREAM_FLUSH = 0.05  # seconds; batch tokens so the page is not flooded with tiny updates
 REMOTE_OWNER_TTL = 3.0  # seconds between remote capture lock probes when idle
 _SNAPSHOT_SETTINGS = (
@@ -840,11 +840,10 @@ def _shipped(folder):
 
 
 def face(lore, name, progress):
-    """How the page pictures a person: the official avatar (name chips), splash art (the moment
-    card) when there is one, and the person's path once the story has revealed it."""
+    """How the page pictures a person: the official avatar, and the person's path once the story
+    has revealed it."""
     entity_id, path = path_of(lore, name, progress)
-    return {"avatar": f"avatars/{entity_id}.webp" if entity_id in _shipped(AVATARS) else "",
-            "art": f"art/{entity_id}.webp" if entity_id in _shipped(ART) else "", "path": path}
+    return {"avatar": f"avatars/{entity_id}.webp" if entity_id in _shipped(AVATARS) else "", "path": path}
 
 
 _as_premise = format_premise

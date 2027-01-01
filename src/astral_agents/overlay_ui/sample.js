@@ -26,17 +26,14 @@ window.SAMPLE = {
    "faces": {
     "三月七": {
      "avatar": "avatars/march-7th.webp",
-     "art": "art/march-7th.webp",
      "path": "preservation"
     },
     "姬子": {
      "avatar": "avatars/himeko.webp",
-     "art": "art/himeko.webp",
      "path": "erudition"
     },
     "瓦尔特": {
      "avatar": "avatars/welt.webp",
-     "art": "art/welt.webp",
      "path": "nihility"
     }
    },
@@ -63,17 +60,14 @@ window.SAMPLE = {
    "faces": {
     "姬子": {
      "avatar": "avatars/himeko.webp",
-     "art": "art/himeko.webp",
      "path": "erudition"
     },
     "三月七": {
      "avatar": "avatars/march-7th.webp",
-     "art": "art/march-7th.webp",
      "path": "preservation"
     },
     "瓦尔特": {
      "avatar": "avatars/welt.webp",
-     "art": "art/welt.webp",
      "path": "nihility"
     }
    },
@@ -100,17 +94,14 @@ window.SAMPLE = {
    "faces": {
     "瓦尔特": {
      "avatar": "avatars/welt.webp",
-     "art": "art/welt.webp",
      "path": "nihility"
     },
     "姬子": {
      "avatar": "avatars/himeko.webp",
-     "art": "art/himeko.webp",
      "path": "erudition"
     },
     "三月七": {
      "avatar": "avatars/march-7th.webp",
-     "art": "art/march-7th.webp",
      "path": "preservation"
     }
    },
@@ -137,17 +128,14 @@ window.SAMPLE = {
    "faces": {
     "三月七": {
      "avatar": "avatars/march-7th.webp",
-     "art": "art/march-7th.webp",
      "path": "preservation"
     },
     "瓦尔特": {
      "avatar": "avatars/welt.webp",
-     "art": "art/welt.webp",
      "path": "nihility"
     },
     "姬子": {
      "avatar": "avatars/himeko.webp",
-     "art": "art/himeko.webp",
      "path": "erudition"
     }
    },
@@ -174,22 +162,18 @@ window.SAMPLE = {
    "faces": {
     "开拓者": {
      "avatar": "",
-     "art": "",
      "path": "preservation"
     },
     "三月七": {
      "avatar": "avatars/march-7th.webp",
-     "art": "art/march-7th.webp",
      "path": "preservation"
     },
     "瓦尔特": {
      "avatar": "avatars/welt.webp",
-     "art": "art/welt.webp",
      "path": "nihility"
     },
     "姬子": {
      "avatar": "avatars/himeko.webp",
-     "art": "art/himeko.webp",
      "path": "erudition"
     }
    },
@@ -219,17 +203,14 @@ window.SAMPLE = {
    "faces": {
     "三月七": {
      "avatar": "avatars/march-7th.webp",
-     "art": "art/march-7th.webp",
      "path": "preservation"
     },
     "瓦尔特": {
      "avatar": "avatars/welt.webp",
-     "art": "art/welt.webp",
      "path": "nihility"
     },
     "姬子": {
      "avatar": "avatars/himeko.webp",
-     "art": "art/himeko.webp",
      "path": "erudition"
     }
    },
@@ -272,17 +253,14 @@ window.SAMPLE = {
    "faces": {
     "三月七": {
      "avatar": "avatars/march-7th.webp",
-     "art": "art/march-7th.webp",
      "path": "preservation"
     },
     "瓦尔特": {
      "avatar": "avatars/welt.webp",
-     "art": "art/welt.webp",
      "path": "nihility"
     },
     "姬子": {
      "avatar": "avatars/himeko.webp",
-     "art": "art/himeko.webp",
      "path": "erudition"
     }
    },
@@ -325,17 +303,14 @@ window.SAMPLE = {
    "faces": {
     "三月七": {
      "avatar": "avatars/march-7th.webp",
-     "art": "art/march-7th.webp",
      "path": "preservation"
     },
     "瓦尔特": {
      "avatar": "avatars/welt.webp",
-     "art": "art/welt.webp",
      "path": "nihility"
     },
     "姬子": {
      "avatar": "avatars/himeko.webp",
-     "art": "art/himeko.webp",
      "path": "erudition"
     }
    },
@@ -362,17 +337,14 @@ window.SAMPLE = {
    "faces": {
     "姬子": {
      "avatar": "avatars/himeko.webp",
-     "art": "art/himeko.webp",
      "path": "erudition"
     },
     "三月七": {
      "avatar": "avatars/march-7th.webp",
-     "art": "art/march-7th.webp",
      "path": "preservation"
     },
     "瓦尔特": {
      "avatar": "avatars/welt.webp",
-     "art": "art/welt.webp",
      "path": "nihility"
     }
    },
@@ -399,17 +371,14 @@ window.SAMPLE = {
    "faces": {
     "瓦尔特": {
      "avatar": "avatars/welt.webp",
-     "art": "art/welt.webp",
      "path": "nihility"
     },
     "姬子": {
      "avatar": "avatars/himeko.webp",
-     "art": "art/himeko.webp",
      "path": "erudition"
     },
     "三月七": {
      "avatar": "avatars/march-7th.webp",
-     "art": "art/march-7th.webp",
      "path": "preservation"
     }
    },
@@ -436,17 +405,14 @@ window.SAMPLE = {
    "faces": {
     "瓦尔特": {
      "avatar": "avatars/welt.webp",
-     "art": "art/welt.webp",
      "path": "nihility"
     },
     "姬子": {
      "avatar": "avatars/himeko.webp",
-     "art": "art/himeko.webp",
      "path": "erudition"
     },
     "三月七": {
      "avatar": "avatars/march-7th.webp",
-     "art": "art/march-7th.webp",
      "path": "preservation"
     }
    },
@@ -484,17 +450,14 @@ window.SAMPLE = {
    "faces": {
     "瓦尔特": {
      "avatar": "avatars/welt.webp",
-     "art": "art/welt.webp",
      "path": "nihility"
     },
     "姬子": {
      "avatar": "avatars/himeko.webp",
-     "art": "art/himeko.webp",
      "path": "erudition"
     },
     "三月七": {
      "avatar": "avatars/march-7th.webp",
-     "art": "art/march-7th.webp",
      "path": "preservation"
     }
    },

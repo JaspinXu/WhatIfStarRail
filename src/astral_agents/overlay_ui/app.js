@@ -172,31 +172,34 @@
     }
   }
 
-  // Drag the corner to resize the panel; the size is kept for next time.
-  function setupGrip() {
-    const grip = $("grip");
-    let start = null, frame = 0, last = null;
-    grip.addEventListener("pointerdown", (e) => {
-      e.preventDefault();
-      start = { x: e.screenX, y: e.screenY };
-      grip.setPointerCapture(e.pointerId);
-      api.resize_start();
-    });
-    grip.addEventListener("pointermove", (e) => {
-      if (!start) return;
-      last = [e.screenX - start.x, e.screenY - start.y];
-      if (!frame) frame = requestAnimationFrame(() => { frame = 0; api.resize_by(...last); });
-    });
-    const end = () => {
-      if (!start) return;
-      start = null;
-      cancelAnimationFrame(frame); frame = 0;
-      if (last) api.resize_by(...last);
-      last = null;
-      api.resize_end();
-    };
-    grip.addEventListener("pointerup", end);
-    grip.addEventListener("pointercancel", end);
+  // Drag an edge or the corner to resize the panel; the size is kept for next time.
+  function setupEdges() {
+    for (const edge of document.querySelectorAll(".edge")) {
+      const wide = edge.dataset.edge.includes("x"), tall = edge.dataset.edge.includes("y");
+      let start = null, frame = 0, last = null;
+      edge.addEventListener("pointerdown", (e) => {
+        if (e.button) return;
+        e.preventDefault();
+        start = { x: e.screenX, y: e.screenY };
+        edge.setPointerCapture(e.pointerId);
+        api.resize_start();
+      });
+      edge.addEventListener("pointermove", (e) => {
+        if (!start) return;
+        last = [wide ? e.screenX - start.x : 0, tall ? e.screenY - start.y : 0];
+        if (!frame) frame = requestAnimationFrame(() => { frame = 0; api.resize_by(...last); });
+      });
+      const end = () => {
+        if (!start) return;
+        start = null;
+        cancelAnimationFrame(frame); frame = 0;
+        if (last) api.resize_by(...last);
+        last = null;
+        api.resize_end();
+      };
+      edge.addEventListener("pointerup", end);
+      edge.addEventListener("pointercancel", end);
+    }
   }
 
   // ------------------------------------------------------------ routing
@@ -476,14 +479,6 @@
         : (c.running ? "点击停止记录" : "点击开始记录游戏字幕"));
   }
 
-  // The speaker's splash art behind the moment card; no fade, so a new line moves nothing.
-  function showArt(art) {
-    if (art === state.art) return;
-    state.art = art;
-    $("art").style.backgroundImage = art ? `url("${art}")` : "";
-    $("panel").classList.toggle("has-art", !!art);
-  }
-
   function renderPanel(snap) {
     const node = snap.node;
     const moment = $("moment");
@@ -502,7 +497,6 @@
       : !state.follow ? "回到最新一句" : sample.last() ? "从头再看" : "推进剧情";
     if (!node) {
       $("speaker").textContent = "";
-      showArt("");
       $("line").textContent = "";
       renderCast([]);
       renderTerms([]);
@@ -514,7 +508,6 @@
     state.nodeId = node.id;
     if (node.kind === "capture") nameTag($("speaker"), node.speaker);
     else $("speaker").textContent = node.title;
-    showArt(node.kind === "capture" ? faceOf(node.speaker).art : "");
     $("line").textContent = node.line;
     const keep = state.actor === GROUP ? node.cast.length > 1 : node.cast.includes(state.actor);
     if (!keep) state.actor = node.cast[0] || null;
@@ -1139,12 +1132,12 @@
     $("menu").addEventListener("click", (e) => { if (!e.target.closest("#quit")) openMenu(false); });  // closing the assistant asks once more, in place
     document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#menu, #more")) openMenu(false); });
     $("read").addEventListener("click", readScreen);
-    setupGrip();
+    setupEdges();
     // Touching the panel means the player is here: it stays open. Letting go anywhere but
     // the text box (or a button that fills it) hands the keyboard straight back to the game.
     document.addEventListener("pointerdown", () => { state.moved = 0; }, true);
     document.addEventListener("pointerup", (e) => {
-      if (!e.target.closest("textarea, input, .grip, .whatif-toggle, .untaken button")) api.release_focus();
+      if (!e.target.closest("textarea, input, .edge, .whatif-toggle, .untaken button")) api.release_focus();
     });
     $("input").addEventListener("input", () => { state.moved = 0; });
     $("toast-undo").addEventListener("click", undoRead);

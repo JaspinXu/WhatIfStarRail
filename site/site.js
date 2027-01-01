@@ -1,6 +1,6 @@
 // The page around the panel. On the first screen it plays the game's part: it says the line the panel is at
 // (panel/sample.js, the same file the panel reads), and a click on the picture plays on. The panel tells it
-// what the program would have done with its window: collapse, change the sticker (webApi in sample_api.js).
+// what the program would have done with its window: collapse, change its size or the sticker (webApi in sample_api.js).
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
@@ -72,7 +72,7 @@
   }
   addEventListener("message", (e) => {
     if (e.source !== panel.contentWindow || e.origin !== location.origin) return;
-    const { moment, collapse, figure, theme, install } = e.data;
+    const { moment, collapse, figure: picked, theme, resize, install } = e.data;
     if (theme) panel.style.colorScheme = theme;  // an iframe is see-through only in its page's own scheme
     // A "what if" changes nothing here: in the game, too, the story stays what it was.
     if (moment && order.includes(moment) && (moment !== at || !heard)) {
@@ -83,7 +83,8 @@
       else if (!typing) said();
     }
     if (collapse) { open(false); sticker.focus({ preventScroll: !stacked.matches }); }  // above the panel on a phone: go to it
-    if (figure) dress(figure);
+    if (picked) dress(picked);
+    if (resize) size(resize);
     if (install) $("install").scrollIntoView();
   });
   stage.addEventListener("click", (e) => {
@@ -91,14 +92,87 @@
     if (on && on !== $("line")) return;
     play();
   });
-  sticker.addEventListener("click", () => { open(true); panel.focus(); });
+
+  // Its size, in the limits of overlay.py. The frame stands for the program's window: what grows is its right and
+  // lower side, so the top stays, or the corner would run away from the pointer.
+  let was = null;
+  function size(by) {
+    if (stacked.matches) return;
+    if (by === "start") { was = { w: panel.offsetWidth, h: panel.offsetHeight, top: panel.offsetTop }; return; }
+    if (!was) return;
+    const fit = (n, least, most) => `${Math.max(least, Math.min(n, Math.max(least, most)))}px`;
+    stage.style.setProperty("--panel-w", fit(was.w + by[0], 320, Math.min(760, stage.clientWidth - 460)));
+    panel.style.setProperty("--panel-h", fit(was.h + by[1], 420, stage.clientHeight - was.top - 20));
+    panel.style.setProperty("--panel-top", `${was.top}px`);
+    panel.classList.add("sized");
+  }
+
+  // ------------------------------------------------------------ the sticker
+  // As in the game: it goes where it is put, and let go by the line it lies down at the nearer end of it.
+  const SNAP = 60, talk = sticker.parentElement;
+  let figure = "elio", put = null;  // where it was put: its corner on the stage; null on the line
+  let hold = null, dragged = false;
+  const home = () => {  // its corner at the line's left end, and how far the right end is
+    const at = talk.getBoundingClientRect(), on = stage.getBoundingClientRect();
+    return { x: at.left - on.left, y: at.top - on.top + 41 - 84, far: at.width - sticker.offsetWidth };
+  };
+  function place() {
+    const { x, y } = home();
+    if (put) {
+      put = { x: Math.max(0, Math.min(put.x, stage.clientWidth - sticker.offsetWidth)), y: Math.max(0, Math.min(put.y, stage.clientHeight - sticker.offsetHeight)) };
+      sticker.style.translate = `${put.x - x}px ${put.y - y}px`;
+    } else sticker.style.translate = "";
+  }
+  sticker.addEventListener("pointerdown", (e) => {
+    dragged = false;
+    if (e.button) return;
+    const { x, y, far } = home();
+    hold = { from: put || { x: x + (sticker.dataset.at === "right" ? far : 0), y }, x: e.clientX, y: e.clientY };
+    sticker.setPointerCapture(e.pointerId);
+  });
+  sticker.addEventListener("pointermove", (e) => {
+    if (!hold) return;
+    const dx = e.clientX - hold.x, dy = e.clientY - hold.y;
+    if (!dragged && Math.hypot(dx, dy) < 4) return;
+    dragged = true;
+    sticker.classList.add("moving");
+    put = { x: hold.from.x + dx, y: hold.from.y + dy };
+    place();
+  });
+  const drop = () => {
+    if (!hold) return;
+    hold = null;
+    sticker.classList.remove("moving");
+    if (!dragged) return;
+    const { x, y, far } = home(), along = put.x - x;
+    const near = Math.abs(put.y - y) <= SNAP && along >= -SNAP && along <= far + SNAP;
+    sticker.dataset.at = near ? (along < far - along ? "left" : "right") : "";
+    if (near) put = null;
+    sticker.firstElementChild.dataset.pose = near ? "-perch" : "";  // it lies on the line, and stands anywhere else
+    dress(figure);
+    place();
+  };
+  sticker.addEventListener("pointerup", drop);
+  sticker.addEventListener("pointercancel", drop);
+  sticker.addEventListener("click", () => {
+    if (dragged) { dragged = false; return; }  // it was put somewhere, not pressed
+    open(true);
+    panel.focus();
+  });
+  new ResizeObserver(() => { if (put && !hold) place(); }).observe(talk);
   sticker.disabled = false;
   say(order[0]);
+  // Collapsing gives the sticker the focus; the ring that shows it is for the keyboard, in either document.
+  const keys = (on) => () => stage.classList.toggle("by-keys", on);
+  const listen = (page) => { page.addEventListener("keydown", keys(true), true); page.addEventListener("pointerdown", keys(false), true); };
+  listen(window);
+  panel.addEventListener("load", () => listen(panel.contentWindow));
   panel.src = "panel/index.html?try";  // from here: named in the page it could be ready, and say so, before anyone listens
 
   // ------------------------------------------------------------ the two stickers
   const NAMES = { elio: "艾利欧", march: "三月七" };
-  function dress(figure) {
+  function dress(name) {
+    figure = name;
     for (const img of document.querySelectorAll("[data-pose]")) img.src = `panel/${figure}${img.dataset.pose}.webp`;
     $("swap").textContent = `换成${figure === "elio" ? NAMES.march : NAMES.elio}`;
     $("swap").dataset.next = figure === "elio" ? "march" : "elio";

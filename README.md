@@ -30,7 +30,7 @@
 > [!NOTE]
 > 非官方同人项目，在你自己的电脑上运行。它只读屏幕上已经显示的文字，不修改游戏、客户端或存档；人物的回答和改写的剧情都是同人推演，不是官方剧情。
 
-<img src="docs/assets/readme/overlay.webp" alt="真实的游戏画面，两帧：列车上三月七正在说话，黑猫艾利欧趴在她名字下面那条细线的左端；点一下之后，左侧浮出浅色磨砂玻璃的悬浮助手面板，顶部是三月七的立绘和刚识别到的同一句台词，下面问她「她住得远的话，你敢去敲门吗？」，她回答「敢啊，这有什么不敢的！」" width="100%">
+<img src="docs/assets/readme/overlay.webp" alt="真实的游戏画面，两帧：列车上三月七正在说话，黑猫艾利欧趴在她名字下面那条细线的左端；点一下之后，左侧浮出浅色磨砂玻璃的悬浮助手面板，顶部是三月七的名字和刚识别到的同一句台词，下面问她「她住得远的话，你敢去敲门吗？」，她回答「敢啊，这有什么不敢的！」" width="100%">
 
 ## 快速开始
 
@@ -86,7 +86,7 @@ iex ([Text.Encoding]::UTF8.GetString((iwr https://cdn.jsdelivr.net/gh/JaspinXu/W
 | <img src="src/astral_agents/overlay_ui/march.webp" alt="三月七举着相机挥手" width="110"> | <img src="src/astral_agents/overlay_ui/march-waiting.webp" alt="三月七手搭凉棚张望" width="110"> | <img src="src/astral_agents/overlay_ui/march-asleep.webp" alt="三月七抱着相机坐着睡着，鼻尖冒泡" width="110"> | <img src="src/astral_agents/overlay_ui/march-writing.webp" alt="三月七吐着舌头在本子上写字" width="110"> | <img src="src/astral_agents/overlay_ui/march-ready.webp" alt="三月七举着亮起消息的手机跳起来" width="110"> | <img src="src/astral_agents/overlay_ui/march-error.webp" alt="三月七眼睛转圈、冒着汗，相机冒烟" width="110"> |
 | 正在记录 | 在等游戏 | 暂停，睡着了 | 在写回复 | 有新消息 | 出错了 |
 
-点一下展开面板。剧情放到哪一句，面板顶部就是哪一句，说话的人的立绘也一起换上。
+点一下展开面板。剧情放到哪一句，面板顶部就是哪一句。面板的右边、下边和右下角都能拉着调大小。
 
 - **点谁，就和谁说**：这一幕开过口的人在输入框上面排成一排头像，选中的那个带着名字和 TA 走的命途徽记（剧情揭示之前不显示）。TA 只知道这条分支里已经发生的事，记得自己说过的话。
 - **写一句「如果」**：「如果我当时没有上车」，模型把它当作已经发生的事写出后果，存成一条新的分支；原来的剧情不变。停在一次选择上时，你没选的回答会列出来，点一下就是「如果我当时这样说」。
@@ -230,7 +230,7 @@ whatifstarrail eval-companion -m 生成模型 --judge 评审模型   # 需要模
 ```text
 app/                        工作室（Streamlit）与素材
 src/astral_agents/
-  overlay.py, overlay_ui/   悬浮助手：窗口、热键、页面、头像与立绘
+  overlay.py, overlay_ui/   悬浮助手：窗口、热键、页面、头像（立绘给工作室用）
   capture_service.py        后台采集：截图、变化门控、OCR 线程
   subtitles.py, choices.py  字幕版面、说话人、对话选项
   companion.py              故事图、提示词与流式生成

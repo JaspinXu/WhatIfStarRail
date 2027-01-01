@@ -36,7 +36,7 @@ a { color: inherit; text-underline-offset: .28em; text-decoration-thickness: 1px
 .quiet-button:hover { background: rgba(123, 92, 255, .12); }
 
 /* ------------------------------------------------------------------ the stage */
-.stage { position: relative; isolation: isolate; height: 100svh; min-height: 600px; max-height: 1100px; overflow: hidden;
+.stage { --panel-w: 372px; position: relative; isolation: isolate; height: 100svh; min-height: 600px; max-height: 1100px; overflow: hidden;
          background: var(--dusk); color: #fff; cursor: pointer; }
 /* The picture ends a little above the bottom, so that the letter lies above the line being said. */
 .scenes { position: absolute; z-index: -1; inset: 0 0 13%; }
@@ -46,7 +46,7 @@ a { color: inherit; text-underline-offset: .28em; text-decoration-thickness: 1px
                  background: linear-gradient(to top, var(--dusk), rgba(21, 12, 38, .78) 11%, transparent 34%),
                              radial-gradient(54% 60% at 64% 20%, rgba(12, 8, 34, .8), rgba(12, 8, 34, .5) 55%, transparent); }
 .side { display: flex; flex-direction: column; justify-content: space-between; align-items: center; height: 100%;
-        margin-left: 392px; padding: clamp(12px, 3.4svh, 40px) 32px 14px; text-align: center; }
+        margin-left: calc(var(--panel-w) + 20px); padding: clamp(12px, 3.4svh, 40px) 32px 14px; text-align: center; }
 .side header { max-width: 620px; cursor: auto; text-wrap: balance; text-shadow: 0 1px 10px rgba(12, 8, 34, .8); }
 .side h1 img { width: clamp(300px, 52svh, 500px); margin: 0 auto; }
 .ask { margin: 2px 0 6px; font: 600 clamp(21px, 3.5svh, 30px)/1.5 var(--serif); word-break: keep-all; overflow-wrap: anywhere; }
@@ -60,16 +60,23 @@ a { color: inherit; text-underline-offset: .28em; text-decoration-thickness: 1px
 .said .rest { opacity: 0; }
 .how { font-size: 14px; line-height: 1.6; color: rgba(255, 255, 255, .82); transition: opacity .4s; }
 .played-on .how { opacity: 0; }
-/* On the line's left end, as in the game: the line runs under it at 228 of the picture's 324 rows. */
-.sticker { position: absolute; z-index: 1; left: 0; top: 41px; width: 91px; margin-top: -84px; padding: 0; border: 0; background: none; cursor: pointer;
-           transition: opacity .3s; }
+/* On the line's left end, as in the game: the line runs under it at 228 of the picture's 324 rows. It can be
+   taken to the other end, or anywhere (site.js moves it from here). */
+.sticker { position: absolute; z-index: 1; left: 0; top: 41px; width: 91px; margin-top: -84px; padding: 0; border: 0; background: none; cursor: grab;
+           touch-action: none; transition: opacity .3s; }
+.sticker img { pointer-events: none; }  /* or the browser drags a copy of the picture */
+.sticker.moving { cursor: grabbing; }
+.stage:not(.by-keys) .sticker:focus-visible { outline: none; }
+.sticker[data-at="right"]:not(.moving) { left: calc(100% - 91px); }
+.sticker[data-at="right"] img { scale: -1 1; }
 .sticker:disabled { opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .3s; }
 
 /* The program's panel is glass over the game; here the stage is what shows through it. */
-.panel { position: absolute; left: 20px; top: 0; bottom: 0; width: 372px; height: min(680px, 100% - 40px); margin: auto 0;
+.panel { position: absolute; left: 20px; top: 0; bottom: 0; width: var(--panel-w); height: min(680px, 100% - 40px); margin: auto 0;
          border: 0; border-radius: 18px; background: none; backdrop-filter: blur(26px) saturate(1.3); box-shadow: 0 24px 60px -12px rgba(0, 0, 0, .5);
          color-scheme: light; visibility: hidden; opacity: 0; transform: translateX(-30px);
          transition: opacity .35s, transform .45s cubic-bezier(.2, .8, .3, 1), visibility 0s .45s; }
+@media (min-width: 900px) { .panel.sized { top: var(--panel-top); bottom: auto; height: min(var(--panel-h), 100% - var(--panel-top) - 20px); margin: 0; } }
 .open .panel { visibility: visible; opacity: 1; transform: none; transition-delay: 0s; }
 
 /* ------------------------------------------------------------------ the pages between */

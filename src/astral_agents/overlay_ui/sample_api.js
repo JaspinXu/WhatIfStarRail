@@ -101,6 +101,11 @@
   window.webApi = () => {
     let figure = "elio", theme = "light";
     const page = (message) => window.parent.postMessage(message, window.location.origin);
+    // On a phone the frame takes the screen's whole width: there is nothing to size.
+    const room = window.parent.matchMedia("(min-width: 900px)");
+    const fit = () => document.documentElement.toggleAttribute("data-fixed", !room.matches);
+    room.addEventListener("change", fit);
+    fit();
     const capture = { running: true, state: "running", saved: null, backlog: 0, blocker: "", error: "", elsewhere: "" };
     return {
       page,
@@ -109,6 +114,9 @@
       set_theme: async (name) => { theme = name; page({ theme }); },
       collapse: async () => page({ collapse: true }),
       release_focus: async () => {},
+      resize_start: async () => page({ resize: "start" }),
+      resize_by: async (dx, dy) => page({ resize: [dx, dy] }),
+      resize_end: async () => {},
       toggle_capture: async () => ({ ok: false, error: "这是网页上的示例。装到电脑上以后，它会自己找到游戏，开始记录台词。" }),
     };
   };

@@ -60,8 +60,31 @@ async function visit(width, height) {
   result.sticker = !one("#sticker").disabled;
   inner("#figure").click();
   await until("the other sticker", () => one("#sticker img").src.endsWith("/march-perch.webp"));
-  one("#sticker").click();
+  // Dragged, it stays where it is put and stands there; by the line it lies down at the nearer end. Neither opens the panel.
+  const sticker = one("#sticker"), rule = one(".rule").getBoundingClientRect(), pose = () => one("#sticker img").getAttribute("src").slice(6);
+  const drag = async (node, event, dx, dy) => {  // no real pointer here, so nothing to capture
+    node.setPointerCapture = () => {};
+    const at = (type, x, y) => node.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, clientX: x, clientY: y, screenX: x, screenY: y }));
+    at("pointerdown", 300, 300); at("pointermove", 300 + dx / 2, 300 + dy / 2); at("pointermove", 300 + dx, 300 + dy); at("pointerup", 300 + dx, 300 + dy);
+    if (event) node.click();
+    await wait(30);
+  };
+  const from = sticker.getBoundingClientRect();
+  await drag(sticker, true, 30, -200);
+  const aside = sticker.getBoundingClientRect();
+  result.aside = [Math.round(aside.left - from.left), Math.round(aside.top - from.top), pose(), open()];
+  await drag(sticker, true, rule.right - aside.right, from.top - aside.top + 20);
+  const back = sticker.getBoundingClientRect();
+  result.back = [Math.round(back.right - rule.right), Math.round(back.top - from.top), pose(), sticker.dataset.at, open()];
+  sticker.click();
   await until("the panel again", open);
+  // The corner sizes the panel, its top where it was; on a phone there is no room for it.
+  const before = one("#panel").getBoundingClientRect();
+  await drag(inner("#grip"), false, 60, -70);
+  await wait(50);
+  const after = one("#panel").getBoundingClientRect();
+  result.sized = [after.width - before.width, after.height - before.height, after.top - before.top].map(Math.round);
+  result.corner = inner("#grip").getBoundingClientRect().width > 0;
   frame.remove();
   return result;
 }
@@ -99,3 +122,12 @@ def test_the_panel_fits_the_screen_and_comes_and_goes(visits):
     for visit in visits:
         assert visit["inside"] and visit["sideways"] <= 0 and not visit["cut"], visit
         assert visit["sticker"], "collapsed, there is something to click to have it back"
+
+
+def test_the_sticker_goes_where_it_is_put_and_the_panel_can_be_sized(visits):
+    for visit in visits:
+        assert visit["aside"] == [30, -200, "march.webp", False], visit["size"]
+        assert visit["back"] == [0, 0, "march-perch.webp", "right", False], visit["size"]
+        phone = visit["size"][0] < 900
+        assert visit["corner"] is not phone
+        assert visit["sized"] == ([0, 0, 0] if phone else [60, -70, 0]), visit["size"]

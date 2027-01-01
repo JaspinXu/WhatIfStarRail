@@ -10,7 +10,6 @@
    Nothing moves on its own while the player reads the game; motion only answers a click. */
 :root {
   --glass: rgba(243, 245, 252, .9);
-  --veil: 243, 245, 252;              /* the glass, as a colour to fade to */
   --sheet: #f6f7fc;                   /* where something has to cover what is under it */
   --bubble: #fff;
   --wash: rgba(30, 35, 74, .055);
@@ -40,7 +39,6 @@
 }
 [data-theme="dark"] {
   --glass: rgba(27, 29, 44, .86);
-  --veil: 27, 29, 44;
   --sheet: #262940;
   --bubble: rgba(255, 255, 255, .1);
   --wash: rgba(255, 255, 255, .07);
@@ -118,23 +116,12 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
   border-radius: 18px; overflow: hidden; background: var(--glass); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .5);
 }
 [data-theme="dark"] .panel { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .09); }
-.panel > :not(.panel-art):not(.toast):not(.grip):not(.setup):not(.menu) { position: relative; z-index: 1; }
-
-/* The speaker stands at the right of the line, and is gone into the glass before the words begin. */
-.panel-art {
-  position: absolute; inset: 0 0 auto; height: 186px; pointer-events: none; display: none;
-  background: no-repeat 6% 32% / 150% auto;
-  -webkit-mask: linear-gradient(90deg, transparent 16%, #000 62%), linear-gradient(180deg, #000 50%, transparent 92%); -webkit-mask-composite: source-in;
-  mask: linear-gradient(90deg, transparent 16%, #000 62%), linear-gradient(180deg, #000 50%, transparent 92%); mask-composite: intersect;
-}
-.panel.has-art .panel-art { display: block; }
+.panel > :not(.toast):not(.edge):not(.setup):not(.menu) { position: relative; z-index: 1; }
 
 .bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 40px; padding: 0 8px 0 16px; }
 .bar-actions { display: flex; gap: 2px; }
 .icon { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; color: var(--ink-2); }
-.has-art .icon { background: rgba(var(--veil), .62); }  /* over bright or busy art */
 .icon:hover, .icon[aria-expanded="true"] { background: var(--wash-2); color: var(--ink); }
-.has-art .icon:hover, .has-art .icon[aria-expanded="true"] { background: rgba(var(--veil), .95); }
 .icon svg { width: 18px; height: 18px; }
 .icon .dots { stroke-width: 2.6; }
 
@@ -172,19 +159,15 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 
 /* ------------------------------------------------------------- the moment */
 .moment { padding: 4px 16px 8px; max-height: 44vh; overflow-y: auto; }
-.has-art .moment { padding-top: 62px; }
 .moment-speaker { display: flex; align-items: center; gap: 8px; width: fit-content; margin: 0; font-size: 18px; font-weight: 700; line-height: 1.4; }
 .moment-speaker.has-note { cursor: pointer; }
 .moment-speaker.has-note:hover { text-decoration: underline dotted; text-decoration-thickness: 1.5px; text-underline-offset: 5px; }
-.moment-speaker .face { display: none; }  /* the art above says who; where there is none, the face does */
-.panel:not(.has-art) .moment-speaker .face { display: grid; }
 .moment.is-fork .moment-speaker { font-size: 15px; }
 .moment.is-fork .moment-speaker::before, .moment.is-choice .moment-speaker::before { content: ""; flex: none; width: 4px; height: 16px; border-radius: 2px; background: var(--if); }
 .moment-line {
   margin: 4px 0 0; font-size: 15px; line-height: 1.65; color: var(--ink);
   max-height: 6.6em; overflow-y: auto; white-space: pre-wrap; text-wrap: pretty;
 }
-.has-art :is(.moment-speaker, .moment-line) { text-shadow: 0 0 6px rgba(var(--veil), .9), 0 0 2px rgba(var(--veil), .9); }
 .moment.is-fork .moment-line, .moment.is-screen .moment-line { font-size: 13.5px; color: var(--ink-2); }
 
 /* Back, on, and which of the two the panel is doing now. Following the game is the rule and says so quietly. */
@@ -385,19 +368,22 @@ textarea:focus { outline: none; }
 .sample span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sample i { flex: none; font-style: normal; font-variant-numeric: tabular-nums; }
 .sample button { flex: none; font-weight: 600; color: var(--link); }
-.has-art .sample { text-shadow: 0 0 5px rgba(var(--veil), 1), 0 0 2px rgba(var(--veil), 1); }
+.is-sample .moment { padding-top: 8px; }
 .panel.is-sample { grid-template-rows: auto auto auto minmax(0, 1fr) auto; }
-.is-sample.has-art .moment { padding-top: 44px; }
 /* In the game the player clicks to the next line; here this button is that click. */
 .is-sample .moment-tools { background: none; gap: 2px; }
 .is-sample .follow { padding: 0 12px; border-radius: 13px; color: var(--on-main); font-weight: 600; background: var(--main); }
-/* The website has no window to size or close, no studio, no screen to read. */
-[data-web] :is(#read, #studio, #perch, #quit, #grip, #sample-exit) { display: none; }
+/* The website has no window to close, no studio, no screen to read; on a phone there is no room to size it. */
+[data-web] :is(#read, #studio, #perch, #quit, #sample-exit), [data-fixed] .edge { display: none; }
 
-/* Bottom-right corner: drag to make the panel wider, narrower, taller or shorter. */
-.grip { position: absolute; right: 0; bottom: 0; width: 18px; height: 18px; cursor: nwse-resize; z-index: 6; touch-action: none; opacity: 0; transition: opacity .16s;
-  background: radial-gradient(circle at 0 0, transparent 11px, var(--ink-3) 11.5px 13px, transparent 13.5px); }
-.panel:hover .grip { opacity: .7; }
+/* The right edge, the lower edge and the corner size the panel, like any window's. Only the corner shows,
+   and it shows all the time: hidden until the pointer was there, people took the size for fixed. */
+.edge { position: absolute; z-index: 6; touch-action: none; }
+.edge[data-edge="x"] { top: 40px; right: 0; bottom: 22px; width: 5px; cursor: ew-resize; }
+.edge[data-edge="y"] { left: 18px; right: 22px; bottom: 0; height: 5px; cursor: ns-resize; }
+.edge[data-edge="xy"] { right: 0; bottom: 0; width: 22px; height: 22px; cursor: nwse-resize; opacity: .6; transition: opacity .16s;
+  background: linear-gradient(135deg, transparent 50%, var(--ink-3) 50% 56%, transparent 56% 68%, var(--ink-3) 68% 74%, transparent 74%) 5px 5px / 11px 11px no-repeat; }
+.edge[data-edge="xy"]:hover { opacity: 1; }
 
 button { transition: background-color .14s ease-out, color .14s ease-out, scale .12s ease-out; }
 :is(.icon, .who, .provider, .follow, .step, .send, .whatif-toggle, .quick button, .untaken button):active:not(:disabled) { scale: .95; }
@@ -407,8 +393,6 @@ button { transition: background-color .14s ease-out, color .14s ease-out, scale 
    speaker steps back and what is left of the height goes to the conversation. The line itself is on the
    screen beside the panel. */
 @media (max-height: 560px) {
-  .panel-art { height: 130px; opacity: .55; }
-  .panel.has-art .moment { padding-top: 2px; }
   .moment { padding-bottom: 8px; }
   .moment-line { font-size: 14px; line-height: 1.6; max-height: 4.8em; }
   .untaken { margin-top: 6px; }
