@@ -46,7 +46,7 @@
     return svg;
   }
   const faceOf = (name) => ((state.snap && state.snap.node && state.snap.node.faces) || {})[name] || {};
-  // The official avatar with the path as a small badge; no avatar: the path glyph; neither: the first character.
+  // The official avatar; no avatar: the path glyph; neither: the first character.
   function face(name) {
     const info = faceOf(name), path = PATHS[info.path] ? info.path : "";
     const b = el("b", "face");
@@ -56,7 +56,6 @@
       img.src = info.avatar; img.alt = ""; img.decoding = "async";
       b.classList.add("has-avatar");
       b.append(img);
-      if (path) { const badge = el("i", "badge"); badge.append(glyph(path)); b.append(badge); }
     } else if (path) {
       b.classList.add("has-glyph");
       b.append(glyph(path));
@@ -70,6 +69,12 @@
     const info = faceOf(name);
     if (name && (info.avatar || PATHS[info.path])) node.replaceChildren(face(name), el("span", "", name));
     else node.textContent = name;
+  }
+
+  // Who a reply is from: always a face, in front of the bubble.
+  function signed(node, name) {
+    if (name) node.replaceChildren(face(name), el("span", "", name));
+    else node.textContent = "";
   }
 
   // ------------------------------------------------------------ orb
@@ -142,6 +147,18 @@
     else toast(`换成${figureName()}了，收起面板就能看到。`);
   }
   const otherFigure = () => (state.figure === "march" ? "elio" : "march");
+
+  // Light over the game unless the player likes it dark.
+  function showTheme(theme) {
+    document.documentElement.dataset.theme = theme === "dark" ? "dark" : "light";
+    $("theme").setAttribute("aria-checked", String(theme === "dark"));
+  }
+
+  function openMenu(open) {
+    $("menu").hidden = !open;
+    $("more").setAttribute("aria-expanded", String(open));
+    if (open) $("figure-text").textContent = `换成${FIGURES[otherFigure()]}`;
+  }
 
   function setMode(expanded) {
     state.expanded = expanded;
@@ -240,11 +257,12 @@
       state.hotkeysNoted = true;
       $("orb").title = `${taken.join("、")} 被别的程序占用了：点${figureName()}展开面板，拖动换位置，右键换形态`;
     }
-    $("perch").setAttribute("aria-pressed", String(!!snap.perch));
+    $("perch").setAttribute("aria-checked", String(!!snap.perch));
+    if (!state.theming) showTheme(snap.theme);
     if (state.expanded) {
       if (taken.length && !state.hotkeysToasted) {
         state.hotkeysToasted = true;
-        toast(`快捷键 ${taken.join("、")} 被别的程序占用了：收起后点${figureName()}展开，读画面点右上角的取景框。`);
+        toast(`快捷键 ${taken.join("、")} 被别的程序占用了：收起后点${figureName()}展开，读画面在右上角的「⋯」里。`);
       }
       renderPanel(snap);
       stepAside(snap);
@@ -506,7 +524,7 @@
       if (WEB) api.page({ moment: node.id });
     }
     renderCast(node.cast, node.speaker);
-    renderTerms(node.terms || []);
+    renderTerms(node.terms || [], node.kind === "capture" ? node.speaker : "");
     $("whatif-toggle").hidden = !!sample && !sample.changes(node.id);
     if (sample) $("sample-at").textContent = sample.at(node.id) ? `${sample.at(node.id)} / ${sample.size}` : "如果";
     // What is offered above the text box depends on the moment: the replies not taken, the example's own questions.
@@ -542,12 +560,18 @@
   }
 
   // 智库: names and terms in this line, already filtered to the player's progress.
-  function renderTerms(terms) {
-    const key = terms.map((t) => t.name).join("|");
+  // The speaker's own entry opens from the name above the line, not from a second copy of it below.
+  function renderTerms(all, speaker) {
+    const own = all.find((t) => t.name === speaker), terms = all.filter((t) => t !== own);
+    const key = `${own ? speaker : ""}|${terms.map((t) => t.name).join("|")}`;
     if (key === state.termsKey) return;
     state.termsKey = key;
     state.term = null;
     $("term-note").hidden = true;
+    const name = $("speaker");
+    name.classList.toggle("has-note", !!own);
+    name.title = own ? `${own.kind}：${own.name}` : "";
+    name.onclick = own ? () => toggleTerm(own, name) : null;
     $("terms").replaceChildren(...terms.map((t) => {
       const b = el("button", "term", t.name);
       b.type = "button";
@@ -587,8 +611,9 @@
       b.style.setProperty("--hue", hue(name));
       b.setAttribute("aria-pressed", String(name === state.actor));
       b.append(face(name), el("span", "", name));
-      const path = PATHS[faceOf(name).path];
-      if (path) b.title = `${name} · 命途「${path}」`;
+      const info = faceOf(name), path = PATHS[info.path];
+      b.title = path ? `${name} · 命途「${path}」` : name;
+      if (path && info.avatar) b.append(glyph(info.path));
       b.addEventListener("click", () => { state.actor = name; state.whatif = false; syncComposer(); refresh(); });
       return b;
     }));
@@ -650,6 +675,8 @@
       items = [...items, end];
     }
     thread.replaceChildren(...items.filter((n) => !left.length || !n.matches(".hint")), ...left);
+    thread.classList.toggle("is-solo", state.actor !== GROUP);
+    $("panel").classList.toggle("is-fresh", !thread.querySelector(".msg.me"));
     const story = thread.querySelector(".story:last-child");  // nothing said about it yet: read it first
     if (story) thread.scrollTop += story.getBoundingClientRect().top - thread.getBoundingClientRect().top - 14;  // clear of the fade
     else if (toEnd || left.length) scrollThread();
@@ -815,7 +842,7 @@
     if (who === "them") {
       const person = speaker ?? (state.actor === GROUP ? "" : state.actor || "");
       const name = el("span", "who-name"), body = el("span", "body", text);
-      nameTag(name, person);
+      signed(name, person);
       m.dataset.who = person;
       m.append(name, body);
     } else {
@@ -868,6 +895,7 @@
     state.streamBody = reply.querySelector(".body");
     waitFor(state.streamBody, whatif ? "正在改写" : (group ? "大家在想" : `${actor}在想`));
     thread.append(...(goesOn ? [reply] : [said, reply]));
+    $("panel").classList.remove("is-fresh");
     scrollThread();
     $("send").disabled = true;
     if (!again) $("input").value = "";
@@ -1041,7 +1069,7 @@
     }
     const m = body.parentElement;
     m.dataset.who = name;
-    nameTag(m.querySelector(".who-name"), name);
+    signed(m.querySelector(".who-name"), name);
     waitFor(body, `${name}在想`);
     scrollThread();
   }
@@ -1060,7 +1088,8 @@
     if (!state.whatif) state.prefill = null;
     $("whatif-toggle").setAttribute("aria-pressed", String(state.whatif));
     $("composer").classList.toggle("is-whatif", state.whatif);
-    $("send").textContent = state.whatif ? "写下这个如果" : "发送";
+    $("send").title = state.whatif ? "写下这个如果" : "发送";
+    $("send").setAttribute("aria-label", $("send").title);
     $("quick").replaceChildren(...suggestions().map((q) => {
       const b = el("button", "", q);
       b.type = "button";
@@ -1087,19 +1116,28 @@
       if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); }
     });
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") { if (state.setup) closeSetup(); else api.collapse(); }
+      if (e.key === "Escape") { if (!$("menu").hidden) openMenu(false); else if (state.setup) closeSetup(); else api.collapse(); }
       const typing = e.target.closest && e.target.closest("textarea, input");
       if (!typing && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { e.preventDefault(); step(e.key === "ArrowLeft" ? -1 : 1); }
     });
     $("collapse").addEventListener("click", () => api.collapse());
     $("figure").addEventListener("click", () => pickFigure(otherFigure()));
     $("perch").addEventListener("click", async () => {
-      const on = await api.set_perch($("perch").getAttribute("aria-pressed") !== "true");
-      $("perch").setAttribute("aria-pressed", String(!!on));
+      const on = await api.set_perch($("perch").getAttribute("aria-checked") !== "true");
+      $("perch").setAttribute("aria-checked", String(!!on));
       toast(on ? `剧情对话时，${figureName()}会趴在名字下面那条线上；也可以直接拖到线的另一头。` : `${figureName()}回到自己的位置，不再趴到对话线上。`);
     });
     $("orb").addEventListener("contextmenu", (e) => { e.preventDefault(); pickFigure(otherFigure()); });
     $("studio").addEventListener("click", () => api.open_studio());
+    $("theme").addEventListener("click", () => {
+      const theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+      state.theming = true;  // a snapshot taken before the choice must not undo it
+      showTheme(theme);
+      api.set_theme(theme).finally(() => { state.theming = false; });
+    });
+    $("more").addEventListener("click", () => openMenu($("menu").hidden));
+    $("menu").addEventListener("click", (e) => { if (!e.target.closest("#quit")) openMenu(false); });  // closing the assistant asks once more, in place
+    document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#menu, #more")) openMenu(false); });
     $("read").addEventListener("click", readScreen);
     setupGrip();
     // Touching the panel means the player is here: it stays open. Letting go anywhere but
@@ -1114,8 +1152,8 @@
     $("quit").addEventListener("click", () => {
       const quit = $("quit");
       if (armed) { api.quit(); return; }
-      quit.classList.add("is-armed"); quit.title = "再点一次关闭（记录会一起停止）";
-      armed = setTimeout(() => { armed = null; quit.classList.remove("is-armed"); quit.title = "关闭悬浮助手"; }, 2500);
+      quit.classList.add("is-armed"); $("quit-text").textContent = "再点一次关闭，记录会一起停止";
+      armed = setTimeout(() => { armed = null; quit.classList.remove("is-armed"); $("quit-text").textContent = "关闭悬浮助手"; }, 2500);
     });
     $("capture").addEventListener("click", async () => {
       const r = await api.toggle_capture();

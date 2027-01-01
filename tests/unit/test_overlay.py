@@ -7,7 +7,7 @@ import pytest
 from astral_agents.capture_service import CaptureService, ProcessLock
 from astral_agents.companion import StoryStore
 from astral_agents.companion_models import CaptureProfile, IngestEvent
-from astral_agents.overlay import FIGURES, OverlayApi, _premise, parse_hotkey
+from astral_agents.overlay import FIGURES, PANEL, OverlayApi, _premise, parse_hotkey
 
 
 def capture(store, text, n, cast="开拓者"):
@@ -93,7 +93,8 @@ def test_public_surface_hides_internals(tmp_path, offline):
     assert public == {"snapshot", "chats", "group_chats", "ask", "ask_group", "whatif", "toggle_capture",
                       "toggle_panel", "collapse", "release_focus", "resize_start", "resize_by", "resize_end",
                       "drag_start", "drag_by", "drag_end", "open_studio", "quit", "read_screen", "undo_read",
-                      "model_setup", "find_models", "connect_model", "open_key_page", "set_figure", "set_perch"}
+                      "model_setup", "find_models", "connect_model", "open_key_page", "set_figure", "set_theme",
+                      "set_perch"}
 
 
 def test_the_player_picks_who_stands_at_the_edge(tmp_path, offline):
@@ -103,6 +104,13 @@ def test_the_player_picks_who_stands_at_the_edge(tmp_path, offline):
     assert OverlayApi(tmp_path / "overlay.sqlite").snapshot()["figure"] == "march"  # remembered
     assert api.set_figure("../secret") == "march"  # only the drawn ones; it becomes a file name
 
+
+def test_the_panel_is_light_until_the_player_picks_dark(tmp_path, offline):
+    api, *_ = make_api(tmp_path)
+    assert api.snapshot(brief=True)["theme"] == "light"
+    assert api.set_theme("dark") == "dark" and api.snapshot(brief=True)["theme"] == "dark"
+    assert OverlayApi(tmp_path / "overlay.sqlite").snapshot()["theme"] == "dark"  # remembered
+    assert api.set_theme("sepia") == "dark"
 
 
 def test_a_message_to_everyone_is_answered_in_turn(tmp_path, offline):
@@ -503,17 +511,17 @@ def test_the_orb_starts_left_and_the_panel_stays_above_the_subtitles(tmp_path, o
     # Star Rail keeps the left edge clear in dialogue; choices and the party list are on the right.
     assert api._orb_position() == (12, 540)
     x, y, w, h = api._panel_rect()
-    assert (x, w, h) == (12, 392, 760) and y + h <= 1080 - 12
+    assert (x, w, h) == (12, *PANEL) and y + h <= 1080 - 12
     framed = CaptureProfile(left=230, top=756, width=1459, height=259, auto=False)
     store.save_setting("capture_profile", framed.model_dump())
     x, y, w, h = api._panel_rect()
-    assert (y, h) == (12, 756 - 12 - 12)  # as tall as the game's own subtitle leaves it
+    assert (y, h) == (756 - 12 - PANEL[1], PANEL[1])  # clear of the game's own subtitle
     framed = CaptureProfile(left=100, top=500, width=1000, height=200, auto=False)
     store.save_setting("capture_profile", framed.model_dump())
-    assert api._panel_rect()[1:] == (12, 392, 476)  # shorter rather than covering the line
+    assert api._panel_rect()[1:] == (12, PANEL[0], 476)  # shorter rather than covering the line
     store.save_setting("overlay_orb", {"x": 1700, "y": 410})
     x, *_ = api._panel_rect()
-    assert x == 1700 + 80 - 392  # opens towards the middle, clear of the region on the right
+    assert x == 1700 + 80 - PANEL[0]  # opens towards the middle, clear of the region on the right
 
 
 def test_the_panel_opens_itself_only_on_the_very_first_launch(tmp_path, offline, monkeypatch):

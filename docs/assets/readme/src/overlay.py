@@ -19,6 +19,7 @@ from pathlib import Path
 from PIL import Image
 from render import ROOT, UI, screenshots
 
+from astral_agents import overlay
 from astral_agents.companion import StoryStore
 from astral_agents.companion_models import IngestEvent
 from astral_agents.overlay import MARGIN, ORB, PERCH, PERCH_ROW, OverlayApi
@@ -37,8 +38,8 @@ ANSWER = ("敢啊，这有什么不敢的！——喂，别又用那种眼神看
 
 # The screen in the units windows are placed in, and the part of it the frame still shows.
 SCREEN, SHOWN = (1536, 864), (1485, 835)
-PANEL = (392, 804)  # dragged taller than it opens: beside this line, not over it
-REPLY_TOP = 484  # where the answer starts in that panel
+PANEL = overlay.PANEL
+REPLY_TOP = 296  # where the answer starts in that panel
 RULE = (SCREEN[0] * (SUBTITLE_BOX[0] + SUBTITLE_BOX[2] * RULE_ENDS[0]),
         SCREEN[1] * (SUBTITLE_BOX[1] + SUBTITLE_BOX[3] * RULE_ROW))
 STICKER = (round(RULE[0] - PERCH["elio"][0]), round(RULE[1] - PERCH_ROW))  # OverlayApi._perch_spot, left
@@ -56,19 +57,18 @@ if (location.search.includes("panel")) setTimeout(() => {
   window.overlay.receive("mode", null, {expanded: true});
   setTimeout(() => document.activeElement && document.activeElement.blur(), 300);
 }, 50);
-else document.head.insertAdjacentHTML("beforeend", "<style>html, body { background: transparent !important; }</style>");
 </script>"""
 
-# The collapsed page is see-through only when its iframe has the page's own color scheme (dark);
-# otherwise Chrome backs it with an opaque canvas.
+# A page is see-through in an iframe only when both have the same color scheme; otherwise Chrome
+# backs it with an opaque canvas.
 SHOT = f"""<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><style>
 :root {{ color-scheme: light; }}
 html, body {{ margin: 0; width: {SHOWN[0]}px; height: {SHOWN[1]}px; overflow: hidden; background: #0b0d1c; }}
 body {{ position: relative; }}
 .scene {{ position: absolute; left: 0; top: 0; width: 100%; height: 100%; }}
-.panel {{ position: absolute; left: {MARGIN}px; top: {MARGIN}px; width: {PANEL[0]}px; height: {PANEL[1]}px; border: 0; border-radius: 8px;
-         box-shadow: 0 16px 44px rgba(0, 0, 0, .45); }}
-.orb {{ position: absolute; left: {STICKER[0]}px; top: {STICKER[1]}px; width: {ORB[0]}px; height: {ORB[1]}px; border: 0; color-scheme: dark; }}
+.panel {{ position: absolute; left: {MARGIN}px; top: {MARGIN}px; width: {PANEL[0]}px; height: {PANEL[1]}px; border: 0; border-radius: 18px;
+         backdrop-filter: blur(26px) saturate(1.3); }}  /* Windows does this behind the real one (overlay._frost) */
+.orb {{ position: absolute; left: {STICKER[0]}px; top: {STICKER[1]}px; width: {ORB[0]}px; height: {ORB[1]}px; border: 0; }}
 .pointer {{ position: absolute; left: {STICKER[0] + 24}px; top: {STICKER[1] + 66}px; width: 28px; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .5)); }}
 body.closed .panel, body.open .orb, body.open .pointer {{ display: none; }}
 </style></head><body class="STATE">
@@ -109,7 +109,7 @@ def main():
         closed, opened = screenshots(site, ["closed.html", "open.html"], SHOWN, scale=2)
     # The start of the answer, for the figure of how it works (flow.py).
     left, top = 2 * (MARGIN + 8), 2 * (MARGIN + REPLY_TOP)
-    opened.crop((left, top, left + 752, top + 184)).save(
+    opened.crop((left, top, left + 712, top + 184)).save(
         HERE / "flow-answer.webp", "WEBP", quality=90, method=6)
     frames = [shot.resize((1600, 900), Image.LANCZOS) for shot in (closed, opened)]
     frames[0].save(OUT, "WEBP", save_all=True, append_images=frames[1:], duration=[2200, 5200], loop=3,

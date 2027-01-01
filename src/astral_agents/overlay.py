@@ -63,6 +63,7 @@ ORB = (80, 108)  # the collapsed assistant: a character sticker, not a round but
 # Who stands there (<figure>.webp and <figure>-<pose>.webp in overlay_ui). Elio first: he has
 # read every way the story can go, which is what this project lets the player do.
 FIGURES = ("elio", "march")
+THEMES = ("light", "dark")  # how the panel looks; light unless the player says otherwise
 # On the dialogue's hairline (<figure>-perch.webp), PERCH_ROW down the sticker: where the line's
 # left end falls in it, and how far in the tail or the legs reach below. The longest line of
 # dialogue starts 19 px in from that end, so no words are covered. At the right end the picture
@@ -70,7 +71,7 @@ FIGURES = ("elio", "march")
 PERCH = {"elio": (6, 19), "march": (24, 39)}
 PERCH_ROW = 76
 SNAP = 60
-PANEL = (392, 760)  # where there is room above the subtitles: on a 1080p screen 732, on a laptop less
+PANEL = (372, 640)  # where there is room above the subtitles: on a 1080p screen 732, on a laptop less
 MIN_PANEL_HEIGHT = 420
 MIN_PANEL_WIDTH = 320
 MAX_PANEL_WIDTH = 760
@@ -91,7 +92,7 @@ ART = UI_DIR / "art"  # <lore id>.webp, refreshed by scripts/avatars.py
 STREAM_FLUSH = 0.05  # seconds; batch tokens so the page is not flooded with tiny updates
 REMOTE_OWNER_TTL = 3.0  # seconds between remote capture lock probes when idle
 _SNAPSHOT_SETTINGS = (
-    "model", "model_setup_dismissed", "overlay_figure", "overlay_perch", "lore_progress", "capture_profile",
+    "model", "model_setup_dismissed", "overlay_figure", "overlay_theme", "overlay_perch", "lore_progress", "capture_profile",
 )
 _REQUEST_ID = re.compile(r"[A-Za-z0-9_-]{6,40}")
 
@@ -219,6 +220,7 @@ class OverlayApi:
             "focused": self._focused(),
             "hotkeys_taken": self._hotkeys_taken,
             "figure": figure,
+            "theme": theme if (theme := settings.get("overlay_theme")) in THEMES else THEMES[0],
             "perch": perch,  # the end the player chose, "" for none
             "perched": self._perched,
         }
@@ -574,6 +576,15 @@ class OverlayApi:
 
     # ----------------------------------------------------------------- window
 
+    def _theme(self):
+        saved = self._store.setting("overlay_theme")
+        return saved if saved in THEMES else THEMES[0]
+
+    def set_theme(self, name):
+        if name in THEMES:
+            self._store.save_setting("overlay_theme", name)
+        return self._theme()
+
     def toggle_panel(self):
         self._set_expanded(not self._expanded)
         return self._expanded
@@ -912,7 +923,7 @@ def launch(database, *, hotkey=HOTKEY, read_hotkey=READ_HOTKEY, capturable=False
     window = webview.create_window(
         OVERLAY_TITLE, url=str(UI_DIR / "index.html"), js_api=api,
         width=ORB[0], height=ORB[1], x=x, y=y, min_size=ORB, frameless=True, easy_drag=False,
-        on_top=True, resizable=False, shadow=False, background_color="#0e1029")
+        on_top=True, resizable=False, shadow=False, background_color="#f3f5fc")
     api._window = window
     before = _foreground()  # the game, when the tray opens the assistant over it
     window.events.before_show += lambda: _prepare(window, capturable)
@@ -1051,6 +1062,23 @@ def _touches(box, spots, reach=24):
     return any(min(xs) - reach <= x <= max(xs) + reach and min(ys) - reach <= y <= max(ys) + reach for x, y in spots)
 
 
+def _frost(hwnd, on):
+    """The game behind the panel, blurred, so that its light comes through and its detail does not. The
+    page cannot do this (it sees only itself); Windows can, for any window, in front or not. Where it
+    does not, the panel's glass is opaque enough to read on."""
+    import ctypes
+
+    class Accent(ctypes.Structure):
+        _fields_ = [("state", ctypes.c_int), ("flags", ctypes.c_int), ("color", ctypes.c_uint), ("animation", ctypes.c_int)]
+
+    class Attribute(ctypes.Structure):
+        _fields_ = [("which", ctypes.c_int), ("data", ctypes.c_void_p), ("size", ctypes.c_size_t)]
+
+    accent = Accent(4 if on else 0, 0, 0x01FFFFFF, 0)  # ACCENT_ENABLE_ACRYLICBLURBEHIND / off
+    attribute = Attribute(19, ctypes.cast(ctypes.byref(accent), ctypes.c_void_p), ctypes.sizeof(accent))  # WCA_ACCENT_POLICY
+    ctypes.windll.user32.SetWindowCompositionAttribute(ctypes.c_void_p(hwnd), ctypes.byref(attribute))
+
+
 def _shape(window, kind, perch=None):
     """The collapsed assistant takes clicks only around the sticker: its empty corners belong to
     the game. The panel (``kind`` None) keeps Windows 11's rounded corners. ``perch``, on the
@@ -1066,9 +1094,10 @@ def _shape(window, kind, perch=None):
         value = ctypes.c_uint(value)
         ctypes.windll.dwmapi.DwmSetWindowAttribute(ctypes.c_void_p(hwnd), attribute, ctypes.byref(value), 4)
 
-    # Windows 11 draws a hairline around every window: fine on the panel, a box around the sticker.
-    dwm(34, 0xFFFFFFFE if kind else 0xFFFFFFFF)  # DWMWA_BORDER_COLOR: none / default
+    dwm(34, 0xFFFFFFFE)  # DWMWA_BORDER_COLOR: none. Windows 11 would draw a hairline around the window, a box around the sticker.
     dwm(33, 1 if kind else 2)  # corners: DWMWCP_DONOTROUND / DWMWCP_ROUND
+    with contextlib.suppress(Exception):
+        _frost(hwnd, not kind)
     if perch:  # above the line all of it (and the paws on it), below only what hangs outside
         side, reach = perch
         scale = _scale(window)

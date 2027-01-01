@@ -99,13 +99,14 @@
 
   // The website (site/) shows the panel in a frame: what the program would do with its window, the page around it does.
   window.webApi = () => {
-    let figure = "elio";
+    let figure = "elio", theme = "light";
     const page = (message) => window.parent.postMessage(message, window.location.origin);
     const capture = { running: true, state: "running", saved: null, backlog: 0, blocker: "", error: "", elsewhere: "" };
     return {
       page,
-      snapshot: async () => ({ capture, live: false, latest: null, expanded: true, figure, perch: "", perched: "", hotkeys_taken: [] }),
+      snapshot: async () => ({ capture, live: false, latest: null, expanded: true, figure, theme, perch: "", perched: "", hotkeys_taken: [] }),
       set_figure: async (name) => { figure = name; page({ figure }); },
+      set_theme: async (name) => { theme = name; page({ theme }); },
       collapse: async () => page({ collapse: true }),
       release_focus: async () => {},
       toggle_capture: async () => ({ ok: false, error: "这是网页上的示例。装到电脑上以后，它会自己找到游戏，开始记录台词。" }),

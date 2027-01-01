@@ -72,7 +72,8 @@
   }
   addEventListener("message", (e) => {
     if (e.source !== panel.contentWindow || e.origin !== location.origin) return;
-    const { moment, collapse, figure, install } = e.data;
+    const { moment, collapse, figure, theme, install } = e.data;
+    if (theme) panel.style.colorScheme = theme;  // an iframe is see-through only in its page's own scheme
     // A "what if" changes nothing here: in the game, too, the story stays what it was.
     if (moment && order.includes(moment) && (moment !== at || !heard)) {
       const first = !heard;

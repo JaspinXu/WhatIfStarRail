@@ -13,7 +13,7 @@ import pytest
 from astral_agents.overlay import MIN_PANEL_HEIGHT, MIN_PANEL_WIDTH, PANEL, UI_DIR
 
 # As it opens on a full-HD screen (above the subtitles) at 100, 125 and 150 %, and as small as it can be dragged.
-SIZES = [(PANEL[0], 732), (PANEL[0], 581), (PANEL[0], 480), (MIN_PANEL_WIDTH, MIN_PANEL_HEIGHT)]
+SIZES = [PANEL, (PANEL[0], 581), (PANEL[0], 480), (MIN_PANEL_WIDTH, MIN_PANEL_HEIGHT)]
 
 DRIVE = r"""
 const SIZES = %s, said = [], heard = [];
@@ -38,13 +38,21 @@ async function play(width, height) {
   };
   const look = (when) => {
     const root = frame.contentDocument.documentElement;
-    return { when, tools: all("#moment .moment-tools button").filter((b) => !b.hidden).every(seen), send: seen(one("#send")),
+    return { when, tools: all("#moment .moment-tools button, #whatif-toggle").filter((b) => !b.hidden).every(seen), send: seen(one("#send")),
              sideways: root.scrollWidth - root.clientWidth, thread: one("#thread").clientHeight };
   };
   const talk = () => all("#thread > *").map((n) => n.matches(".story") ? "story" : n.matches(".me") ? `me: ${n.textContent}`
     : n.matches(".them") ? `${n.dataset.who}: ${n.querySelector(".body").textContent}` : "note");
   const looks = [];
   await at("1 / 8");
+  one("#more").click();  // what used to be six icons in the bar, in words
+  const menu = { inside: one("#menu").getBoundingClientRect().left >= 0 && one("#menu").getBoundingClientRect().bottom <= height, says: one("#menu").innerText };
+  const light = getComputedStyle(one("#panel")).backgroundColor;
+  one("#theme").click(); await until("the dark look", () => one("html").dataset.theme === "dark");
+  await wait(1200);  // it stays when the program is asked again
+  menu.kept = one("html").dataset.theme === "dark";
+  menu.closed = one("#menu").hidden; menu.dark = getComputedStyle(one("#panel")).backgroundColor !== light;
+  one("#theme").click();
   looks.push(look("the first line"));
   one("#quick button").click(); await settled();
   const chat = talk();
@@ -75,7 +83,7 @@ async function play(width, height) {
   one("#next").click(); await at("2 / 8");
   one("#prev").click(); await at("1 / 8");
   frame.remove();
-  return { size: [width, height], chat, note, group, story, looks, ways };
+  return { size: [width, height], menu, chat, note, group, story, looks, ways };
 }
 (async () => {
   try { for (const [w, h] of SIZES) said.push(await play(w, h)); }
@@ -108,6 +116,13 @@ def test_the_buttons_are_in_reach_at_every_size(played):
     # What a reply needs: some seven lines on a laptop at 150 %, a page on a desktop.
     first = {tuple(p["size"]): p["looks"][0]["thread"] for p in played["said"]}
     assert first[SIZES[0]] >= 220 and first[SIZES[1]] >= 170 and first[SIZES[2]] >= 120, first
+
+
+def test_the_rest_is_in_a_menu_that_fits_and_goes_away(played):
+    for play in played["said"]:
+        menu = play["menu"]
+        assert menu["inside"] and menu["closed"] and menu["dark"] and menu["kept"], play["size"]
+        assert "换成" in menu["says"] and "深色" in menu["says"], "in words, not as icons to be guessed"
 
 
 def test_a_branch_can_be_read_from_its_start_to_its_end(played):
