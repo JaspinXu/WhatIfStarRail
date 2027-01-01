@@ -13,11 +13,10 @@
 <p><a href="https://jaspinxu.github.io/WhatIfStarRail/"><b>在浏览器里先试一段，不用安装</b></a></p>
 
 <p>
-<a href="https://github.com/JaspinXu/WhatIfStarRail/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/JaspinXu/WhatIfStarRail/ci.yml?branch=main&label=CI&logo=githubactions&logoColor=white" alt="CI status"></a>
-<img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white" alt="Python 3.11+">
-<img src="https://img.shields.io/badge/Windows-悬浮助手-0078D4?logo=windows&logoColor=white" alt="Windows overlay">
-<a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue" alt="MIT License"></a>
-<a href="https://github.com/JaspinXu/WhatIfStarRail"><img src="https://img.shields.io/github/stars/JaspinXu/WhatIfStarRail?style=flat&logo=github&label=Stars&color=E9C46A" alt="GitHub stars"></a>
+<a href="https://github.com/JaspinXu/WhatIfStarRail/releases/latest"><img src="https://img.shields.io/github/v/release/JaspinXu/WhatIfStarRail?label=%E6%9C%80%E6%96%B0%E7%89%88&amp;color=6a4be0&amp;style=flat-square" alt="最新版本"></a>
+<a href="#快速开始"><img src="https://img.shields.io/badge/%E7%B3%BB%E7%BB%9F-Windows%2010%20%2F%2011-54506b?style=flat-square" alt="需要 Windows 10 或 11"></a>
+<a href="https://github.com/JaspinXu/WhatIfStarRail/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/JaspinXu/WhatIfStarRail/ci.yml?branch=main&amp;label=%E6%B5%8B%E8%AF%95&amp;style=flat-square" alt="测试"></a>
+<a href="LICENSE"><img src="https://img.shields.io/badge/%E4%BB%A3%E7%A0%81%E8%AE%B8%E5%8F%AF%E8%AF%81-MIT-86610f?style=flat-square" alt="代码采用 MIT 许可证"></a>
 </p>
 
 <a href="#快速开始"><b>快速开始</b></a> ·
