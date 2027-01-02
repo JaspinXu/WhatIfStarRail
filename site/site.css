@@ -88,7 +88,7 @@ h2::after { content: ""; position: absolute; inset: auto 0 0; height: 1px; backg
 h2 img { position: absolute; left: 0; bottom: -36px; width: 91px; max-width: none; }
 
 .real { margin-top: 38px; }
-.real img { width: 100%; border-radius: 10px; box-shadow: 0 30px 60px -30px rgba(27, 29, 58, .6); }
+.real img, .real video { display: block; width: 100%; height: auto; border-radius: 10px; background: var(--dusk); box-shadow: 0 30px 60px -30px rgba(27, 29, 58, .6); }
 figcaption { margin-top: 12px; color: var(--ink-3); font-size: 15px; text-align: center; text-wrap: balance; }
 
 /* The story runs on along its track; every "what if" leaves it. */

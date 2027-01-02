@@ -10,7 +10,7 @@
 <p>边玩《崩坏：星穹铁道》，边和这一幕里的人物说话；或者写一句「如果」，让故事驶上另一条星轨。<br>
 <sub>A fan-made story companion for Honkai: Star Rail. Talk to anyone in the scene, then rewrite the moment.</sub></p>
 
-<p><a href="https://jaspinxu.github.io/WhatIfStarRail/"><b>在浏览器里先试一段，不用安装</b></a></p>
+<p><a href="https://jaspinxu.github.io/WhatIfStarRail/"><b>在浏览器里先试一段，不用安装</b></a>&emsp;<a href="https://jaspinxu.github.io/WhatIfStarRail/#film"><b>看一分半的视频</b></a>（含 4.8 剧情）&emsp;<a href="https://jaspinxu.github.io/WhatIfStarRail/film/en.mp4">Watch it in English</a></p>
 
 <p>
 <a href="https://github.com/JaspinXu/WhatIfStarRail/releases/latest"><img src="https://img.shields.io/github/v/release/JaspinXu/WhatIfStarRail?label=%E6%9C%80%E6%96%B0%E7%89%88&amp;color=6a4be0&amp;style=flat-square" alt="最新版本"></a>
